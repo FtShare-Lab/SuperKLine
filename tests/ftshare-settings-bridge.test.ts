@@ -176,7 +176,7 @@ test('failed key resolution withdraws the old credential and never logs provider
     settings.service.apiKey.resolve=async()=>{throw Error('secret-key provider response')}
     settings.publish('next-key')
     await waitFor(async()=>!(await exists(file)) && warnings.length===1,'failed rotation left old key active')
-    assert.deepEqual(warnings,['FTShare settings credential publication failed'])
+    assert.deepEqual(warnings,['FtShare settings credential publication failed'])
   } finally {await bridge.dispose()}
 })
 

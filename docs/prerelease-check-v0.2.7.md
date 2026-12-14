@@ -174,7 +174,7 @@ export npm_config_cache="$PWD/.runtime/npm-cache"
 
 - 真实浏览器内的 UI 交互与视觉验收（`docs/USER_EXPERIENCE_ACCEPTANCE.md` 的 B/C/D 组）。
 - 双 AI 并发归属、分栏/浮窗长时组合、老版本 profile 升级（`docs/release-acceptance-checklist-v0.2.0.md` 的 A/B/C 组）。
-- 带 FTShare API Key 的付费接口（分钟 K / 新闻 / 板块等）；本次仅验证匿名免费指数行情。
+- 带 FtShare API Key 的付费接口（分钟 K / 新闻 / 板块等）；本次仅验证匿名免费指数行情。
 - Windows / Ubuntu 上的安装矩阵（由 `install.yml` 覆盖）。
 - v4 实时分钟 K 线的真实数据正确性（仅做了协议与回退路径的静态检查）。
 

@@ -1,6 +1,6 @@
 # Provenance
 
-The standalone MCP server includes adapted OHLCV normalization, FTShare provider,
+The standalone MCP server includes adapted OHLCV normalization, FtShare provider,
 and deterministic indicator code originally developed in the MIT-licensed
 `ft-kline-view` project. The code is maintained in this repository so users do
 not need another MCP server or checkout at runtime.

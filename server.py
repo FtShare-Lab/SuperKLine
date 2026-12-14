@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Standalone DeepSeek Harness K-line MCP server.
 
-This server owns the optional FTShare fetch adapter and deterministic indicator layer.
+This server owns the optional FtShare fetch adapter and deterministic indicator layer.
 It does not spawn, import, or discover another MCP server.
 """
 
@@ -71,7 +71,7 @@ from core.symbol_identity import resolve_identity
 from core.result_pages import json_text, paged_result, read_data_page
 from tools.scan import ScanRequest, scan_symbols
 from tools.watchlist import get_watchlist_state, save_watchlist_state
-try:  # Built-in free fallback feeds (optional; independent of FTShare)
+try:  # Built-in free fallback feeds (optional; independent of FtShare)
     from tools.free_sources import free_source_status as builtin_free_source_status
 except Exception:  # noqa: BLE001
     builtin_free_source_status = None
@@ -86,7 +86,7 @@ mcp = FastMCP(
         "for calculations while keeping group memberships. Never read watchlist files directly. "
         "Only call analyze_kline on selected symbols when a chart is requested. "
         "analyze_kline performs one configured-source fetch, deterministic calculations, "
-        "and chart generation against one row set. FTShare is optional: when another tool "
+        "and chart generation against one row set. FtShare is optional: when another tool "
         "or application already has OHLCV rows, call analyze_kline_rows exactly once. "
         "Never call health, fetch_candles, "
         "or calc_metrics as a preflight or follow-up; never use shell, filesystem, "
@@ -563,24 +563,24 @@ async def search_symbols_tool(
 
 @mcp.tool(name="configure_ftshare")
 async def configure_ftshare(
-    api_key: Annotated[str | None, Field(description="FTShare API Key；留空可清除当前配置")]=None,
+    api_key: Annotated[str | None, Field(description="FtShare API Key；留空可清除当前配置")]=None,
     test_connection: Annotated[bool, Field(description="配置后是否发起一次最小连接测试")]=True,
     persist: Annotated[bool, Field(description="是否保存到本机，默认保存")]=True,
 ) -> types.CallToolResult:
-    """Configure FTShare without returning the key; results include safe capability status."""
+    """Configure FtShare without returning the key; results include safe capability status."""
     data = configure_ftshare_api_key(api_key, test_connection=test_connection, persist=persist)
     if not data.get("ok"):
-        return _result(data, str(data.get("message") or data.get("error") or "FTShare 配置失败"), error=True)
-    return _result(data, str(data.get("message") or "FTShare 配置已更新"))
+        return _result(data, str(data.get("message") or data.get("error") or "FtShare 配置失败"), error=True)
+    return _result(data, str(data.get("message") or "FtShare 配置已更新"))
 
 
 @mcp.tool(name="test_ftshare_connection")
 async def test_ftshare_connection_tool() -> types.CallToolResult:
-    """Test the current anonymous/API-key FTShare connection without changing it."""
+    """Test the current anonymous/API-key FtShare connection without changing it."""
     data = test_ftshare_connection()
     if not data.get("ok"):
-        return _result(data, str(data.get("message") or data.get("error") or "FTShare 连接失败"), error=True)
-    return _result(data, str(data.get("message") or "FTShare 连接成功"))
+        return _result(data, str(data.get("message") or data.get("error") or "FtShare 连接失败"), error=True)
+    return _result(data, str(data.get("message") or "FtShare 连接成功"))
 
 
 @mcp.tool(name="market_pulse")

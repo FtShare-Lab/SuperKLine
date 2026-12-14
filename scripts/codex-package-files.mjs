@@ -37,7 +37,7 @@ const allowlist = [
   'docs/images/news-refresh-loading-v0.6.14.jpg', 'docs/images/news-service-error-v0.6.14.jpg',
   'docs/drawing-interaction-acceptance-2026-11-18.md',
   'docs/price-pattern-rules-v1.md', 'docs/price-pattern-samples-v1.md',
-  'docs/automatic-drawing.md', 'docs/superkline-migration.md', 'docs/npm-release.md', 'docs/watchlist-workflows.md',
+  'docs/automatic-drawing.md', 'docs/watchlist-sharing.md', 'docs/superkline-migration.md', 'docs/npm-release.md', 'docs/watchlist-workflows.md',
   'docs/guide.md', 'docs/guide.en.md', 'docs/drawing-examples.md', 'docs/drawing-examples.en.md', 'docs/chart-functions.md', 'docs/provider-adaptation.md', 'PROVENANCE.md', 'docs/release-acceptance-v0.5.0.md',
   'docs/images/market-overview-v0.6.9.png',
   'docs/images/main-chart-comparison-v0.6.9.png',

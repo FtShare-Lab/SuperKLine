@@ -16,7 +16,7 @@
       "interface": {
         "displayName": "Super K-Line",
         "shortDescription": "免费行情数据 · Free market data",
-        "developerName": "FTShare-Lab",
+        "developerName": "FtShare-Lab",
         "category": "Productivity",
         "websiteURL": "https://github.com/FTShare-Lab/SuperKLine",
         "composerIcon": "./assets/ft-kline.svg",
@@ -28,7 +28,7 @@
     }
   },
   "author": {
-    "name": "FTShare-Lab",
+    "name": "FtShare-Lab",
     "url": "https://github.com/FTShare-Lab"
   },
   "homepage": "https://github.com/FTShare-Lab/SuperKLine#readme",

@@ -115,11 +115,11 @@ class ProviderNeutralTests(unittest.TestCase):
     def test_external_rows_bypass_ftshare_adapter(self):
         async def run():
             with patch("server.publish_chart", return_value=("session-bypass", "http://127.0.0.1:8765")), patch(
-                "tools.fetch._ftshare_market_api", side_effect=AssertionError("rows must not fetch FTShare")
+                "tools.fetch._ftshare_market_api", side_effect=AssertionError("rows must not fetch FtShare")
             ), patch(
-                "tools.fetch.configure_ftshare_api_key", side_effect=AssertionError("rows must not configure FTShare")
+                "tools.fetch.configure_ftshare_api_key", side_effect=AssertionError("rows must not configure FtShare")
             ), patch(
-                "tools.fetch.search_symbols", side_effect=AssertionError("rows must not search FTShare")
+                "tools.fetch.search_symbols", side_effect=AssertionError("rows must not search FtShare")
             ), patch(
                 "server.fetch_candles", side_effect=AssertionError("rows must not use provider fetch")
             ), patch(
@@ -262,7 +262,7 @@ class ProviderNeutralTests(unittest.TestCase):
             "os.environ", {"FTSHARE_API_KEY_FILE": str(Path(directory) / "credentials.json")}, clear=True
         ), patch(
             "tools.fetch.test_ftshare_connection",
-            return_value={"ok": True, "message": "FTShare 连接成功", "configured": True},
+            return_value={"ok": True, "message": "FtShare 连接成功", "configured": True},
         ):
             configured = configure_ftshare_api_key("lifecycle-key", test_connection=True, persist=True)
             self.assertTrue(configured["ok"])
@@ -507,7 +507,7 @@ class ProviderNeutralTests(unittest.TestCase):
             "os.environ", {"FTSHARE_API_KEY_FILE": str(Path(directory) / "credentials.json")}, clear=True
         ), patch(
             "tools.fetch.test_ftshare_connection",
-            return_value={"ok": False, "error": "invalid_key", "message": "FTShare API Key 校验失败"},
+            return_value={"ok": False, "error": "invalid_key", "message": "FtShare API Key 校验失败"},
         ):
             result = configure_ftshare_api_key("bad-key", test_connection=True, persist=True)
         self.assertFalse(result["ok"])

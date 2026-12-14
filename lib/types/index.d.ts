@@ -1,9 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { type FtshareSettingsService } from './ftshare-settings-bridge.ts';
+import { type WatchlistSharingConfig } from './watchlist-sharing.ts';
 export declare const name = "dsh-kline-sidebar";
 export declare const inject: string[];
 interface WebServerContext {
     effect(callback: () => () => void, label: string): void;
+    provide?(name: string, value: unknown): unknown;
     inject?(deps: string[], callback: (ctx: WebServerContext) => void): unknown;
     systemPrompt?: {
         context(input: {
@@ -25,6 +27,8 @@ interface WebServerContext {
         }): () => void;
     };
 }
-export declare function apply(ctx: WebServerContext): void;
+export declare function apply(ctx: WebServerContext, config?: {
+    watchlistSharing?: WatchlistSharingConfig;
+}): void;
 export declare function runtimeDirectory(env?: NodeJS.ProcessEnv): string;
 export {};

@@ -3,7 +3,7 @@
 - 开发依赖 DOMPurify 统一锁定至 3.5.1，修复两条模板表达式重解析漏洞。通过 pnpm 补丁替换侧栏编辑器和 Mermaid 预编译文件中的旧清洗器，保留现有侧栏和旧版 DSH 的兼容性；新增实际内嵌清洗器的漏洞回归测试。
 - 开发依赖 cross-spawn 更新至 7.1.1、ws 8.x 更新至 8.23.0；依赖审计已通过，Dependabot #30／#31 已自动标记为 fixed。
 - 安装验收等待后端准备完成，保留认证和异常失败检查，减少启动时序导致的误报；仓库采用固定的 test → main 验收与 merge commit 流程。
-- 补齐 FTShare 文档、SDK／MCP 来源说明和指南入口的 UTM 校验，统一 `utm_source=dsh_kline`；同步中英文 README、FT 金融工作台组合安装入口、社群说明与 Codex 公开副本。
+- 补齐 FtShare 文档、SDK／MCP 来源说明和指南入口的 UTM 校验，统一 `utm_source=dsh_kline`；同步中英文 README、FT 金融工作台组合安装入口、社群说明与 Codex 公开副本。
 - 整理此前未提交的 12 月 2 日维护验收记录，并将已合并但尚未发行的变更归入本版。
 
 本版不改变行情接口、绘图算法或宿主认证行为。侧栏与 DOMPurify 属于开发依赖，不包含在 K-Line 发行包中；其他 DSH 应用独立安装的侧栏仍需其维护者更新。

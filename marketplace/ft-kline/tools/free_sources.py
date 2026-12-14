@@ -1,7 +1,7 @@
 """Built-in free market-data fallback for dsh_kline.
 
-FTShare is the primary, promoted provider. This module is a *fallback* that
-keeps basic broad-market data visible when the current FTShare plan cannot
+FtShare is the primary, promoted provider. This module is a *fallback* that
+keeps basic broad-market data visible when the current FtShare plan cannot
 serve it (anonymous/free tier without HK/US/index entitlements).
 
 Design rules (mirror docs/provider-adaptation.md):
@@ -11,7 +11,7 @@ Design rules (mirror docs/provider-adaptation.md):
   JSON K-line/quote feeds). No scraping of HTML.
 - Every row keeps the canonical OHLCV shape (close-time, unix seconds) and the
   response carries ``source`` + ``source_url`` so callers can label the data as
-  free fallback instead of silently pretending it came from FTShare.
+  free fallback instead of silently pretending it came from FtShare.
 - Bounded requests, short in-process cache, silent degradation on failure:
   a transient free-source error must never break the primary chart.
 
@@ -48,7 +48,7 @@ _USER_AGENT = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 )
 
-# Eastmoney broad-market indices that the FTShare free/anonymous tier commonly
+# Eastmoney broad-market indices that the FtShare free/anonymous tier commonly
 # cannot serve. key = dsh_kline canonical symbol, value = eastmoney secid.
 EM_INDEX_SECIDS: dict[str, str] = {
     "000001.XSHG": "1.000001",  # 上证指数
@@ -440,7 +440,7 @@ def _parse_tencent_index(code: str, market: str, text: str) -> dict[str, Any] | 
 def fetch_tencent_ticker_items() -> list[dict[str, Any]]:
     """Fetch real-time broad-index quotes for the bottom market strip.
 
-    Returns the same item shape the FTShare ticker path uses, so the view
+    Returns the same item shape the FtShare ticker path uses, so the view
     renders identically. Empty list when the source is unreachable.
     """
     cache_key = ("tencent_ticker", "all")
@@ -479,5 +479,5 @@ def free_source_status() -> dict[str, Any]:
         "index_kline_count": len(EM_INDEX_NAMES),
         "ticker_symbols": tencent_symbols(),
         "ticker_count": len(tencent_symbols()),
-        "note": "仅供免费基础体验，行情可能延迟，请勿用于交易决策。正式/实时数据请使用 FTShare。",
+        "note": "仅供免费基础体验，行情可能延迟，请勿用于交易决策。正式/实时数据请使用 FtShare。",
     }

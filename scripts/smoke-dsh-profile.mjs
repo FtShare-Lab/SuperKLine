@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { waitForBackendReady } from './smoke-service-readiness.mjs'
+import { prepareWatchlistConsumer, exerciseWatchlistConsumer } from './smoke-watchlist-consumer.mjs'
 
 const project = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const archive = resolve(process.argv[2] || '')
@@ -65,6 +66,7 @@ const env = {
   COREPACK_ENABLE_PROJECT_SPEC: '0',
   FTSHARE_API_KEY: '',
   FTSHARE_API_KEY_FILE: join(scratch, 'no-credentials.json'),
+  DSH_KLINE_SETTINGS_KEY_FILE: '',
 }
 
 const install = spawnSync(process.execPath, [dshBin, 'plugin', '--profile', 'web', 'add', installArchive], {
@@ -79,18 +81,23 @@ if (nested) {
   const profileRoot = join(dshHome, 'profiles', 'web', 'node_modules', 'superkline')
   await assert.rejects(readFile(join(profileRoot, 'package.json')), { code: 'ENOENT' })
 }
+const watchlistConsumer = process.argv.includes('--watchlist-sharing')
+  ? await prepareWatchlistConsumer(join(dshHome,'profiles','web'),project,scratch) : undefined
 
-const child = spawn(process.execPath, [dshBin, '--profile', 'web', '--no-open', '--port', '0'], {
-  cwd: project,
-  env,
-  stdio: ['ignore', 'pipe', 'pipe'],
-  windowsHide: true,
-})
 let output = ''
 let errors = ''
-child.stdout.on('data', chunk => { output += chunk.toString() })
-child.stderr.on('data', chunk => { errors += chunk.toString() })
-const exited = new Promise(resolveExit => child.once('exit', (code, signal) => resolveExit({ code, signal })))
+let child
+let exited
+function startHost() {
+  output = ''; errors = ''
+  child = spawn(process.execPath, [dshBin, '--profile', 'web', '--no-open', '--port', '0'], {
+    cwd: project, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+  })
+  child.stdout.on('data', chunk => { output += chunk.toString() })
+  child.stderr.on('data', chunk => { errors += chunk.toString() })
+  exited = new Promise(resolveExit => child.once('exit', (code, signal) => resolveExit({ code, signal })))
+}
+startHost()
 
 function scrub(text) {
   return text.replace(/([?&]token=)[^\s]+/g, '$1[redacted]')
@@ -112,7 +119,9 @@ async function waitForServiceLocator() {
   while (Date.now() < deadline) {
     if (child.exitCode !== null) throw new Error(`DSH exited before the MCP service became ready (${child.exitCode}):\n${scrub(errors)}`)
     try {
-      const services = (await readdir(serviceDirectory)).filter(name => name.endsWith('.json'))
+      // A stopped host can leave its locator behind. Never count that stale
+      // file as another service belonging to the restarted host.
+      const services = (await readdir(serviceDirectory)).filter(name => name === `${child.pid}.json`)
       if (services.length === 1) {
         const locator = JSON.parse(await readFile(join(serviceDirectory, services[0]), 'utf8'))
         const health = await fetch(`${locator.service_url}/healthz`).catch(() => null)
@@ -188,6 +197,38 @@ try {
   assert.equal(JSON.parse(await readFile(join(env.DSH_KLINE_STATE_DIR,'watchlist-v1.json'),'utf8')).items[0].symbol,'TEST.X')
   const configuration=await post('configure_ftshare',{api_key:'',test_connection:false,persist:false})
   assert.equal(configuration.ok,true,'owner settings must work without writing real credentials')
+  if (watchlistConsumer) {
+    const beforeRestart = await exerciseWatchlistConsumer(watchlistConsumer,post,webUrl,headers)
+    child.kill()
+    await Promise.race([exited,new Promise((_,reject)=>{
+      const timer=setTimeout(()=>reject(Error('sharing test host did not stop')),10000);timer.unref()
+    })])
+    startHost()
+    await waitUntilReady()
+    await waitForServiceLocator()
+    // This is a new host, provider service, backend and consumer instance.
+    // The consumer must re-read the same collection; old page refs must fail.
+    const restored = await watchlistConsumer('snapshot')
+    assert.deepEqual(restored,beforeRestart.snapshot,'host restart must retain the shared snapshot and scope')
+    const oldCursor = await watchlistConsumer('items',{cursor:beforeRestart.cursor})
+    assert.equal(oldCursor.error,'watchlist_cursor_invalid')
+    console.log('PASS actual host restart preserves the shared collection and storage scope; old cursors are rejected')
+    child.kill()
+    await Promise.race([exited,new Promise((_,reject)=>{
+      const timer=setTimeout(()=>reject(Error('sharing test host did not stop')),10000);timer.unref()
+    })])
+    const policy=join(dshHome,'profiles','web','cordis.patch.yml')
+    await writeFile(policy,(await readFile(policy,'utf8')).replace('      enabled: true','      enabled: false'))
+    startHost()
+    await waitUntilReady()
+    assert.equal((await watchlistConsumer('capabilities')).read,false)
+    const denied=await watchlistConsumer('snapshot')
+    assert.equal(denied.error,'watchlist_permission_denied')
+    assert.equal('items' in denied,false)
+    assert.equal((await watchlistConsumer('refresh')).error,'watchlist_sharing_not_enabled')
+    assert.deepEqual(JSON.parse(await readFile(join(env.DSH_KLINE_STATE_DIR,'watchlist-v1.json'),'utf8')),beforeRestart.state)
+    console.log('PASS owner disables sharing across a restart; consumer access is denied and existing watchlist is unchanged')
+  }
   assert.equal(locator.ok, true)
   assert.ok(Number.isSafeInteger(locator.process_id) && locator.process_id > 0)
   console.log(`PASS isolated DSH Web ${nested ? 'nested bundle' : 'direct'} install + MCP/chart startup + authenticated routes + anonymous/cross-site rejection`)

@@ -37,7 +37,7 @@ from core.referral import ftshare_referral_url
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
 from tools.baostock_source import SOURCE as BAOSTOCK_SOURCE, SOURCE_URL as BAOSTOCK_SOURCE_URL, eligible_stock_code, fetch_stock_daily
 
-try:  # Built-in free fallback source; never required for the FTShare path.
+try:  # Built-in free fallback source; never required for the FtShare path.
     from tools.free_sources import (
         EM_INDEX_NAMES,
         SOURCE_LABEL,
@@ -108,7 +108,7 @@ _FTSHARE_TRANSPORT_STATE: dict[str, dict[str, Any]] = {}
 FTSHARE_GATEWAY_BASE_URL = "https://ftai.chat/ftshare-gateway/"
 
 # This is deliberately a small, explicit registry rather than a runtime
-# discovery mechanism.  Only paths verified against the FTShare gateway docs
+# discovery mechanism.  Only paths verified against the FtShare gateway docs
 # are candidates for automatic fallback; an upstream response can never add a
 # new URL or execute code in this process.
 FT_CONTRACTS: dict[str, dict[str, Any]] = {
@@ -151,7 +151,7 @@ FT_CONTRACTS: dict[str, dict[str, Any]] = {
         "candidates": ["sdk"],
         "candidate_verification": {"sdk": False},
     },
-    # 全球指数日K线（FTShare 免费版套餐内含，覆盖 100.HSI/100.NDX 等）。
+    # 全球指数日K线（FtShare 免费版套餐内含，覆盖 100.HSI/100.NDX 等）。
     # 该端点只回日K，周/月/季/年在 fetch.py 本地聚合。
     "global_index_daily": {
         "doc": "https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3",
@@ -298,7 +298,7 @@ def _maybe_inject_local_ftshare() -> str | None:
 _INJECTED_FTSHARE_PATH = _maybe_inject_local_ftshare()
 
 # Credential provenance is intentionally process-local and never returned with
-# a path or a value.  It lets the UI explain why FTShare is already connected
+# a path or a value.  It lets the UI explain why FtShare is already connected
 # without guessing at, or scanning, a user's shell, .env files, or keychain.
 _FTSHARE_RUNTIME_CREDENTIAL_SOURCE: str | None = None
 _FTSHARE_RUNTIME_FILE_KEY: str | None = None
@@ -332,9 +332,9 @@ def _ftshare_key_path() -> Path:
 
 
 def _ftshare_settings_key_path() -> Path | None:
-    """Credential file published by the DSH FTShare settings bridge.
+    """Credential file published by the DSH FtShare settings bridge.
 
-    The DSH host writes it when the FTShare settings plugin is installed and
+    The DSH host writes it when the FtShare settings plugin is installed and
     the launcher points this process at it.  Without that file this process
     resolves credentials exactly as it did before the bridge existed.
     """
@@ -346,7 +346,7 @@ def _ftshare_credential_files() -> tuple[tuple[Path, str], ...]:
     """Credential files in precedence order, each with its provenance label.
 
     An explicit ``FTSHARE_API_KEY_FILE`` stays authoritative for hosts and
-    tests that set one; otherwise a Key saved in the DSH FTShare settings
+    tests that set one; otherwise a Key saved in the DSH FtShare settings
     outranks the one this plugin stored for itself.
     """
     if _memory_only_credentials():
@@ -414,7 +414,7 @@ def _load_persisted_ftshare_key() -> bool:
 
 
 def _refresh_persisted_ftshare_key() -> None:
-    """Follow file-backed credentials before each FTShare client is created.
+    """Follow file-backed credentials before each FtShare client is created.
 
     The DSH bridge can replace or clear its file while this process runs, so a
     Key change applies without restarting the MCP server.  A Key the host
@@ -466,7 +466,7 @@ def _ftshare_credential_source() -> str:
 def _write_persisted_ftshare_key(value: str) -> None:
     path = _ftshare_key_path()
     if path.is_symlink():
-        raise OSError("FTShare credential path must not be a symbolic link")
+        raise OSError("FtShare credential path must not be a symbolic link")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if _uses_posix_permissions():
         os.chmod(path.parent, 0o700)
@@ -506,7 +506,7 @@ def _replace_credential_file(source: str | Path, destination: str | Path) -> Non
 def _remove_persisted_ftshare_key() -> None:
     path = _ftshare_key_path()
     if path.is_symlink():
-        raise OSError("FTShare credential path must not be a symbolic link")
+        raise OSError("FtShare credential path must not be a symbolic link")
     try:
         path.unlink()
     except FileNotFoundError:
@@ -605,7 +605,7 @@ def _adaptive_ftshare_call(contract: str, market: Any, params: dict[str, Any]) -
         if transport == "http_get":
             get_method = getattr(market, "get", None)
             if not callable(get_method):
-                last_error = AttributeError("FTShare GET transport is unavailable")
+                last_error = AttributeError("FtShare GET transport is unavailable")
                 continue
         for retry in range(3):
             try:
@@ -638,7 +638,7 @@ def _adaptive_ftshare_call(contract: str, market: Any, params: dict[str, Any]) -
                     symbols = request_params.get("symbols")
                     method = getattr(market, "stock_realtime_minute_kline", None)
                     if not callable(method):
-                        raise AttributeError("FTShare v4 realtime-minute SDK method is unavailable")
+                        raise AttributeError("FtShare v4 realtime-minute SDK method is unavailable")
                     result = method(symbols=symbols, as_dataframe=as_dataframe)
                 else:
                     if transport == "http_get":
@@ -672,7 +672,7 @@ def _adaptive_ftshare_call(contract: str, market: Any, params: dict[str, Any]) -
                     break
                 break
     if last_error is None:
-        last_error = RuntimeError(f"FTShare {contract} has no available transport")
+        last_error = RuntimeError(f"FtShare {contract} has no available transport")
     _FTSHARE_TRANSPORT_STATE[contract] = {"transport": None, "last_ok": False}
     raise last_error
 
@@ -700,7 +700,7 @@ def _ftshare_stock_minutes(market: Any, **params: Any) -> Any:
 
 
 def _ftshare_stock_realtime_minutes(market: Any, *, symbol: str) -> Any:
-    """Fetch the current A-share minute session through FTShare v4.
+    """Fetch the current A-share minute session through FtShare v4.
 
     V4 is intentionally not a generic replacement for v2: the endpoint is
     realtime-stock-only and exposes ``symbols`` rather than history windows.
@@ -726,14 +726,14 @@ def _ftshare_index_minutes(market: Any, **params: Any) -> Any:
 
 
 def _ftshare_etf_candlesticks(market: Any, **params: Any) -> Any:
-    """Call FTShare's ETF-native daily-history endpoint.
+    """Call FtShare's ETF-native daily-history endpoint.
 
     Keep this small adapter separate from the stock transport fallback: the
     endpoint has the same candle envelope but a distinct provider contract.
     """
     method = getattr(market, "etf_candlesticks", None)
     if not callable(method):
-        raise AttributeError("FTShare etf_candlesticks is unavailable")
+        raise AttributeError("FtShare etf_candlesticks is unavailable")
     result = method(**params)
     _FTSHARE_TRANSPORT_STATE["etf_candles"] = {"transport": "sdk", "last_ok": True}
     return result
@@ -743,7 +743,7 @@ def _ftshare_etf_minutes(market: Any, **params: Any) -> Any:
     """Call ETF minutes without falling back to the stock-minute contract."""
     method = getattr(market, "etf_minutes", None)
     if not callable(method):
-        raise AttributeError("FTShare etf_minutes is unavailable")
+        raise AttributeError("FtShare etf_minutes is unavailable")
     result = method(**params)
     _FTSHARE_TRANSPORT_STATE["etf_minutes"] = {"transport": "sdk", "last_ok": True}
     return result
@@ -762,7 +762,7 @@ def ftshare_status() -> dict[str, Any]:
         "credential_source": credential_source,
         # Only a key explicitly saved by this running plugin can be safely
         # removed from this UI.  Environment, externally supplied files, and a
-        # Key owned by the DSH FTShare settings remain owned by the host/user.
+        # Key owned by the DSH FtShare settings remain owned by the host/user.
         "can_clear": credential_source == "plugin_store",
         "contracts": _ftshare_contract_status(),
     }
@@ -879,10 +879,10 @@ def data_source_capability_contract() -> dict[str, Any]:
 
 
 def ftshare_index_kline_available() -> bool:
-    """Whether A-share index K-line history is available from the FTShare adapter.
+    """Whether A-share index K-line history is available from the FtShare adapter.
 
     The adapter only calls verified provider contracts (see
-    docs/provider-adaptation.md). FTShare SDK 1.0.7 exposes the
+    docs/provider-adaptation.md). FtShare SDK 1.0.7 exposes the
     documented A-share index endpoint ``index_candlesticks``
     (api/v1/market/data/index-candlesticks) which was verified with live
     daily data (free tier) and registered in FT_CONTRACTS, so daily-or-larger
@@ -898,13 +898,13 @@ def configure_ftshare_api_key(
     test_connection: bool = True,
     persist: bool = True,
 ) -> dict[str, Any]:
-    """Configure FTShare for this process and optionally persist it locally."""
+    """Configure FtShare for this process and optionally persist it locally."""
     global _FTSHARE_RUNTIME_CREDENTIAL_SOURCE, _FTSHARE_RUNTIME_FILE_KEY
     value = (api_key or "").strip()
     if any(ord(char) < 32 or ord(char) == 127 for char in value):
-        return {"ok": False, "error": "invalid_api_key", "message": "FTShare API Key 包含不可用字符"}
+        return {"ok": False, "error": "invalid_api_key", "message": "FtShare API Key 包含不可用字符"}
     if len(value) > 512:
-        return {"ok": False, "error": "invalid_api_key", "message": "FTShare API Key 长度不受支持"}
+        return {"ok": False, "error": "invalid_api_key", "message": "FtShare API Key 长度不受支持"}
     try:
         # A temporary key only changes this process.  It must not erase the
         # user's saved credential: that would make a one-off connection test
@@ -917,11 +917,11 @@ def configure_ftshare_api_key(
                     return {
                         "ok": False,
                         "error": "external_credential_managed",
-                        "message": "当前 FTShare 凭据由宿主环境或外部文件管理，插件不会清除它。",
+                        "message": "当前 FtShare 凭据由宿主环境或外部文件管理，插件不会清除它。",
                     }
                 _remove_persisted_ftshare_key()
     except OSError:
-        return {"ok": False, "error": "credential_persist_failed", "message": "无法保存 FTShare 本机配置"}
+        return {"ok": False, "error": "credential_persist_failed", "message": "无法保存 FtShare 本机配置"}
     if value:
         os.environ["FTSHARE_API_KEY"] = value
         _FTSHARE_RUNTIME_CREDENTIAL_SOURCE = "plugin_store" if persist else "session"
@@ -940,7 +940,7 @@ def configure_ftshare_api_key(
         "can_clear": bool(value and persist),
     }
     if not test_connection:
-        result["message"] = "FTShare 配置已更新（已保存到本机）" if value and persist else "FTShare 配置已更新（仅当前 dsh 进程有效）"
+        result["message"] = "FtShare 配置已更新（已保存到本机）" if value and persist else "FtShare 配置已更新（仅当前 dsh 进程有效）"
         return result
     connection = test_ftshare_connection()
     result.update({key: value for key, value in connection.items() if key != "ok"})
@@ -954,7 +954,7 @@ def configure_ftshare_api_key(
         )
     if not result["ok"]:
         result["message"] = (
-            f"FTShare API Key 已{'保存' if result['key_saved'] else '配置'}，但校验失败："
+            f"FtShare API Key 已{'保存' if result['key_saved'] else '配置'}，但校验失败："
             f"{connection.get('message') or '请检查 Key 和数据权限。'}"
         )
     return result
@@ -965,20 +965,20 @@ def _ftshare_capability_message(capabilities: dict[str, str], *, persistent: boo
     daily = capabilities.get("daily")
     minute = capabilities.get("minute")
     if daily == "available" and minute == "auth_required":
-        return "FTShare 日 K 已验证可用；分钟 K 需要配置有效 API Key 及相应数据权限。"
+        return "FtShare 日 K 已验证可用；分钟 K 需要配置有效 API Key 及相应数据权限。"
     if daily == "available" and minute in {"insufficient_quota", "capability_limited"}:
-        return f"FTShare API Key {saved}并验证通过。当前套餐可使用日 K；分钟 K 暂未开通，请按需升级对应套餐。"
+        return f"FtShare API Key {saved}并验证通过。当前套餐可使用日 K；分钟 K 暂未开通，请按需升级对应套餐。"
     if daily == "available" and minute == "available":
-        return f"FTShare API Key {saved}并验证通过，当前日 K 与分钟 K 均可用。"
+        return f"FtShare API Key {saved}并验证通过，当前日 K 与分钟 K 均可用。"
     if daily == "available":
-        return "FTShare 日 K 已验证可用；分钟 K 暂未验证成功，请稍后重试。"
-    return "FTShare 尚未验证到可用行情，请检查连接状态。"
+        return "FtShare 日 K 已验证可用；分钟 K 暂未验证成功，请稍后重试。"
+    return "FtShare 尚未验证到可用行情，请检查连接状态。"
 
 
 def test_ftshare_connection() -> dict[str, Any]:
     """Probe basic daily access first, then separately probe minute access."""
     if not ftshare_available():
-        return {"ok": False, "error": "ftshare_not_installed", "message": "FTShare SDK 未安装"}
+        return {"ok": False, "error": "ftshare_not_installed", "message": "FtShare SDK 未安装"}
     capabilities: dict[str, str] = {"daily": "unavailable", "minute": "not_tested"}
     try:
         market = _ftshare_market_api(timeout=8)
@@ -1034,7 +1034,7 @@ def _classify_ftshare_error(exc: Exception) -> tuple[str, str]:
     safe_raw = raw.replace(configured_key, "<redacted>") if configured_key else raw
     status_match = re.search(r"HTTP(?:\s+Error)?\s+(\d{3})", safe_raw, re.IGNORECASE)
     # The SDK also raises FtshareAPIError for HTTP-200 business errors.
-    # Its text is "FTShare API error 403", not "HTTP 403"; use the structured
+    # Its text is "FtShare API error 403", not "HTTP 403"; use the structured
     # code so permission/rate-limit failures are not reported as connectivity.
     structured_status = getattr(exc, "status_code", None) or (
         status_match.group(1) if status_match else getattr(exc, "code", None)
@@ -1042,33 +1042,33 @@ def _classify_ftshare_error(exc: Exception) -> tuple[str, str]:
     status = str(structured_status) if structured_status is not None else ""
     if status in {"401", "403"}:
         if re.search(r"未携带|缺少|missing|required|not provided", raw, re.IGNORECASE):
-            return "auth_required", "FTShare 未收到 API Key，请检查配置后重试。"
+            return "auth_required", "FtShare 未收到 API Key，请检查配置后重试。"
         if re.search(r"格式|非法|invalid|malformed", raw, re.IGNORECASE):
-            return "invalid_key", "FTShare API Key 校验失败，请检查 Key 是否完整后重试。"
+            return "invalid_key", "FtShare API Key 校验失败，请检查 Key 是否完整后重试。"
         if re.search(r"额度|配额|quota|permission|route_not_allowed|权限|订阅|套餐|upgrade|plan", safe_raw, re.IGNORECASE):
             if not configured_key:
-                return "capability_limited", "FTShare 当前匿名访问无权使用此接口；可配置具备相应权限的 Key，或使用其他数据源。"
-            return "capability_limited", "FTShare 当前凭据或套餐无权访问此项数据，请检查该接口的访问权限。"
-        return "auth_required", "FTShare API Key 未通过校验，请检查配置或数据权限。"
+                return "capability_limited", "FtShare 当前匿名访问无权使用此接口；可配置具备相应权限的 Key，或使用其他数据源。"
+            return "capability_limited", "FtShare 当前凭据或套餐无权访问此项数据，请检查该接口的访问权限。"
+        return "auth_required", "FtShare API Key 未通过校验，请检查配置或数据权限。"
     if status == "429":
-        return "rate_limited", "FTShare 请求过于频繁，请稍后重试。"
+        return "rate_limited", "FtShare 请求过于频繁，请稍后重试。"
     if status.startswith("5"):
-        return "upstream_error", "FTShare 服务暂时不可用，请稍后重试。"
+        return "upstream_error", "FtShare 服务暂时不可用，请稍后重试。"
     if isinstance(exc, (TimeoutError, ConnectionError)) or re.search(
         r"timed out|timeout|connection reset|connection refused|name or service not known",
         safe_raw,
         re.IGNORECASE,
     ):
-        return "upstream_unavailable", "FTShare 暂时无法连接，请检查网络后重试。"
+        return "upstream_unavailable", "FtShare 暂时无法连接，请检查网络后重试。"
     if isinstance(exc, (AttributeError, TypeError)) or re.search(
         r"unexpected keyword|no attribute|contract mismatch", safe_raw, re.IGNORECASE
     ):
-        return "sdk_contract_mismatch", "FTShare SDK 与当前接口契约不一致，请升级插件后重试。"
+        return "sdk_contract_mismatch", "FtShare SDK 与当前接口契约不一致，请升级插件后重试。"
     if status == "405":
-        return "ftshare_endpoint_unavailable", "FTShare 分钟线校验接口暂不可用，请稍后重试。"
+        return "ftshare_endpoint_unavailable", "FtShare 分钟线校验接口暂不可用，请稍后重试。"
     if status == "400":
-        return "request_rejected", "FTShare 接口拒绝了请求，请检查标的市场、代码和参数；这不表示 API Key 无效。"
-    return "ftshare_connection_failed", f"FTShare 连接失败：{safe_raw}"
+        return "request_rejected", "FtShare 接口拒绝了请求，请检查标的市场、代码和参数；这不表示 API Key 无效。"
+    return "ftshare_connection_failed", f"FtShare 连接失败：{safe_raw}"
 
 
 def _interval_to_sdk(unit: str) -> str:
@@ -1078,7 +1078,7 @@ def _interval_to_sdk(unit: str) -> str:
         "day": "Day",
         "week": "Week",
         "month": "Month",
-        # FTShare exposes Month and Year, but not a native quarter enum.
+        # FtShare exposes Month and Year, but not a native quarter enum.
         # Quarter bars are aggregated from monthly candles below.
         "quarter": "Month",
         "year": "Year",
@@ -1096,7 +1096,7 @@ def _normalize_raw(raw: Any) -> list[dict[str, Any]]:
     """Single ingest path shared with calc/draw (close-time bar, seconds)."""
     from core.rows import normalize_rows
 
-    # Some FTShare POST endpoints return the decoded service envelope even
+    # Some FtShare POST endpoints return the decoded service envelope even
     # with ``as_dataframe=False``; GET endpoints commonly return the extracted
     # list. Keep the SDK-specific envelope handling at this adapter boundary.
     payload: Any = raw
@@ -1194,7 +1194,7 @@ def _index_candles_provider_unavailable_result(symbol: str) -> dict[str, Any]:
         "error": "index_candles_provider_unavailable",
         "error_code": "index_candles_provider_unavailable",
         "message": (
-            "The installed FTShare SDK exposes this A-share index identity but not a verified "
+            "The installed FtShare SDK exposes this A-share index identity but not a verified "
             "A-share index K-line history endpoint. No stock fallback was used, so a same-code "
             "equity cannot be mislabeled as the index."
         ),
@@ -1251,7 +1251,7 @@ def _is_hk_symbol(symbol: str) -> bool:
 def _is_etf_symbol(symbol: str) -> bool:
     """Return whether an explicitly-qualified mainland symbol is an ETF.
 
-    The FTShare ETF endpoint documents Shanghai 5xxxxx and Shenzhen 15/16xxxx
+    The FtShare ETF endpoint documents Shanghai 5xxxxx and Shenzhen 15/16xxxx
     identifiers.  We deliberately require the exchange suffix: a bare
     six-digit code can be a mutual fund, an equity, or an ETF and must not be
     guessed into the wrong data product.
@@ -1266,7 +1266,7 @@ def _is_etf_symbol(symbol: str) -> bool:
 
 
 def _etf_minute_symbol(symbol: str) -> str:
-    """Use the short exchange suffix required by FTShare's ETF minute API."""
+    """Use the short exchange suffix required by FtShare's ETF minute API."""
     normalized = _canonical_market_symbol(symbol)
     if normalized.endswith(".XSHG"):
         return f"{normalized[:-5]}.SH"
@@ -1316,7 +1316,7 @@ def _aggregate_interval(
 
 
 def _fetch_us_daily_candles(market: Any, symbol: str, limit: int) -> Any:
-    """Use FTShare's dedicated US history endpoint instead of stock_candlesticks.
+    """Use FtShare's dedicated US history endpoint instead of stock_candlesticks.
 
     The generic endpoint is optimized for mainland symbols and can return an
     incomplete US slice. With neither date supplied the live endpoint returns
@@ -1347,10 +1347,10 @@ def _fetch_us_daily_candles(market: Any, symbol: str, limit: int) -> Any:
 
 
 def _fetch_hk_candles(market: Any, symbol: str, interval: str, limit: int, adjust: str) -> Any:
-    """Use FTShare's dedicated HK history endpoint when it supports the period."""
+    """Use FtShare's dedicated HK history endpoint when it supports the period."""
     method = getattr(market, "hk_candlesticks", None)
     if not callable(method):
-        raise AttributeError("FTShare hk_candlesticks is unavailable")
+        raise AttributeError("FtShare hk_candlesticks is unavailable")
     normalized = str(interval or "day").strip().lower()
     if normalized not in {"day", "week", "month", "quarter", "year"}:
         raise ValueError(f"HK endpoint does not support {normalized}")
@@ -1361,7 +1361,7 @@ def _fetch_hk_candles(market: Any, symbol: str, interval: str, limit: int, adjus
     days_per_bar = {"day": 1.5, "week": 8, "month": 32, "quarter": 92, "year": 370}[normalized]
     lookback_days = max(30, int(int(limit) * days_per_bar))
     adjustment = _adjust_to_sdk(adjust) or "none"
-    # FTShare's HK endpoint accepts compact exchange dates (YYYYMMDD), unlike
+    # FtShare's HK endpoint accepts compact exchange dates (YYYYMMDD), unlike
     # its US endpoint. ISO dates yield a 400 even when the account has access.
     raw = method(
         trade_code=symbol,
@@ -1376,15 +1376,15 @@ def _fetch_hk_candles(market: Any, symbol: str, interval: str, limit: int, adjus
         adjust_kind=adjustment,
         as_dataframe=False,
     )
-    # The current FTShare HK endpoint can return a successful but stale archive
+    # The current FtShare HK endpoint can return a successful but stale archive
     # response (for example, 2010 bars for a live request). Treat that as an
     # upstream failure so the view never labels unrelated stale data as current.
     rows = _normalize_raw(raw)
     if len(rows) < 2:
-        raise RuntimeError("FTShare HK history returned fewer than two valid candles")
+        raise RuntimeError("FtShare HK history returned fewer than two valid candles")
     latest = datetime.fromtimestamp(int(rows[-1]["time"]), tz=ZoneInfo("Asia/Hong_Kong")).date()
     if latest < datetime.now(ZoneInfo("Asia/Hong_Kong")).date() - timedelta(days=45):
-        raise RuntimeError(f"FTShare HK history is stale (latest bar: {latest.isoformat()})")
+        raise RuntimeError(f"FtShare HK history is stale (latest bar: {latest.isoformat()})")
     return raw
 
 
@@ -1394,7 +1394,7 @@ def _until_ms() -> int:
 
 
 def _history_since_ms(limit: int, interval: str) -> int:
-    """Return a conservative single-page start within FTShare's 12-month cap."""
+    """Return a conservative single-page start within FtShare's 12-month cap."""
     normalized = str(interval or "day").strip().lower()
     days_per_bar = {
         "day": 3,
@@ -1427,7 +1427,7 @@ def _fetch_calendar_history(
         raw = fetch_page(
             market, symbol=symbol, interval_unit="Day", interval_value=1,
             adjust_kind=adjust_kind, since_ts_millis=max(0, until_ms - 360 * 86_400_000),
-            # FTShare stock/index candlesticks accepts at most 1,000 rows per
+            # FtShare stock/index candlesticks accepts at most 1,000 rows per
             # request. Keep long ranges paged rather than sending the former
             # 4,000-row local display limit to the provider (HTTP 400).
             until_ts_millis=until_ms, limit=1000, as_dataframe=False,
@@ -1488,7 +1488,7 @@ def _fetch_global_index_history(
     interval: str,
     limit: int,
 ) -> list[dict[str, Any]]:
-    """Fetch FTShare global-index history (endpoint global_index_daily_kline).
+    """Fetch FtShare global-index history (endpoint global_index_daily_kline).
 
     The endpoint only serves daily bars for secids like ``100.HSI`` /
     ``100.NDX``. Larger periods are aggregated by the caller from this daily
@@ -1598,7 +1598,7 @@ def _fetch_index_history_minutes(
         }
         if len(local_dates) >= sessions:
             break
-        # Do not page from the first 5-minute bar (09:35).  FTShare then
+        # Do not page from the first 5-minute bar (09:35).  FtShare then
         # returns only an overlapping 09:30--09:35 boundary bar.  Page from
         # the preceding trading-day close so every request starts on a clean
         # session boundary and can contribute complete historical days.
@@ -1690,7 +1690,7 @@ def _ftshare_unavailable_result() -> dict[str, Any]:
         "error": "ftshare_not_installed",
         "message": (
             "ftshare is not importable in this MCP process. "
-            "Install the FTShare SDK with the interpreter that starts this MCP "
+            "Install the FtShare SDK with the interpreter that starts this MCP "
             "(see scripts/bootstrap.sh), or supply your own OHLCV rows through "
             "analyze_kline_rows."
         ),
@@ -1784,7 +1784,7 @@ def _cached_candle_fallback(
             "cached": True,
             "cache_age_seconds": age,
             "freshness": "recent_cached_fallback",
-            "message": "FTShare is temporarily unavailable; showing the most recent cached candles.",
+            "message": "FtShare is temporarily unavailable; showing the most recent cached candles.",
             "upstream_error": str(error)[:500],
         }
     )
@@ -1861,7 +1861,7 @@ def _canonical_directory_symbol(symbol: Any, *, market: Any = None, default_mark
     if default_text == "US" or market_text == "105" or value.upper().startswith("105."):
         code = value.split(".", 1)[1] if "." in value else value
         return f"{code.upper()}.US"
-    # FTShare's directory commonly uses .SH/.SZ/.BJ while candle requests and
+    # FtShare's directory commonly uses .SH/.SZ/.BJ while candle requests and
     # the browser workspace use .XSHG/.XSHE/.BJSE. Normalize once at the
     # directory boundary so names resolve consistently everywhere.
     canonical = _canonical_market_symbol(value)
@@ -2056,7 +2056,7 @@ def _fetch_us_symbol_directory(market: Any) -> list[dict[str, str]]:
     """Page the US directory with pacing instead of triggering a gateway burst."""
     method = getattr(market, "eastmoney_us_stock_list", None)
     if not callable(method):
-        raise AttributeError("eastmoney_us_stock_list is unavailable in the installed FTShare client")
+        raise AttributeError("eastmoney_us_stock_list is unavailable in the installed FtShare client")
     items: list[dict[str, str]] = []
     for page in range(1, 200):
         last_error: Exception | None = None
@@ -2066,7 +2066,7 @@ def _fetch_us_symbol_directory(market: Any) -> list[dict[str, str]]:
                 raw = method(as_dataframe=False, page=page, page_size=200)
                 rows = _rows_from_directory_response(raw)
                 break
-            except Exception as exc:  # noqa: BLE001 - normalize FTShare's typed HTTP errors
+            except Exception as exc:  # noqa: BLE001 - normalize FtShare's typed HTTP errors
                 last_error = exc
                 if not _is_retryable_ftshare_status(exc) or attempt == 3:
                     break
@@ -2214,7 +2214,7 @@ def symbol_directory(*, force_refresh: bool = False) -> dict[str, Any]:
         }
 
     seed = [dict(item) for item in _SYMBOL_DIRECTORY_SEED]
-    # Public HK/US directories do not depend on the FTShare SDK or a key.
+    # Public HK/US directories do not depend on the FtShare SDK or a key.
     market = None
     client_unavailable = False
     if ftshare_available():
@@ -2236,12 +2236,12 @@ def symbol_directory(*, force_refresh: bool = False) -> dict[str, Any]:
         ("etf_description_all", "ETF", {}, True),
     )
     fetched_groups: list[list[dict[str, str]]] = []
-    errors: list[str] = ["FTShare client unavailable; public directories remain enabled."] if client_unavailable else []
+    errors: list[str] = ["FtShare client unavailable; public directories remain enabled."] if client_unavailable else []
     completed_markets: set[str] = set()
     for method_name, default_market, kwargs, is_complete in source_specs:
         method = getattr(market, method_name, None)
         if not callable(method):
-            errors.append(f"{method_name}: unavailable in installed FTShare client")
+            errors.append(f"{method_name}: unavailable in installed FtShare client")
             continue
         # The gateway rate-limits aggressively; a single 429 previously cost the
         # whole mainland directory until the next scheduled refresh.  Retry with
@@ -2265,7 +2265,7 @@ def symbol_directory(*, force_refresh: bool = False) -> dict[str, Any]:
                 errors.append(f"{method_name}: {exc}")
                 break
 
-    # The installed FTShare SDK has no all-HK-instruments endpoint.  Keep this
+    # The installed FtShare SDK has no all-HK-instruments endpoint.  Keep this
     # independent from the SDK batch so a temporary public-directory failure
     # cannot prevent A-share / ETF / US snapshots from being saved.
     try:
@@ -2321,7 +2321,7 @@ def symbol_directory(*, force_refresh: bool = False) -> dict[str, Any]:
             "items": items,
             "source": "ftshare+public_directories",
             "provider_mode": "builtin",
-            "provider_id": "FTShare and public symbol directories",
+            "provider_id": "FtShare and public symbol directories",
             "coverage": _directory_coverage(
                 items,
                 complete_markets=completed_for_coverage,
@@ -2351,7 +2351,7 @@ def symbol_directory(*, force_refresh: bool = False) -> dict[str, Any]:
             "count": len(merged),
             "source": "public_directories" if market is None else "ftshare+public_directories",
             "provider_mode": "builtin",
-            "provider_id": "Public symbol directories" if market is None else "FTShare and public symbol directories",
+            "provider_id": "Public symbol directories" if market is None else "FtShare and public symbol directories",
             "coverage": _directory_coverage(
                 merged,
                 complete_markets=completed_markets,
@@ -2377,7 +2377,7 @@ def symbol_directory(*, force_refresh: bool = False) -> dict[str, Any]:
         "count": len(items),
         "source": "cache" if cached else "seed",
         "provider_mode": "builtin" if cached else "seed",
-        "provider_id": "FTShare SDK" if cached else "seed",
+        "provider_id": "FtShare SDK" if cached else "seed",
         "coverage": _directory_coverage(items, partial_markets={item["market"] for item in seed}),
         "stale": True,
         "refreshed": False,
@@ -2468,7 +2468,7 @@ def search_symbols(query: str, *, limit: int = 8, market: str | None = None) -> 
         results.append(result)
 
     # Use the last local directory snapshot first. It is available without an
-    # API key and avoids sending every search to FTShare's keyed search route.
+    # API key and avoids sending every search to FtShare's keyed search route.
     # Search must stay local and fast. The app refreshes this directory in the
     # background; never block a keystroke on a full provider-directory request.
     directory = _read_symbol_directory_cache()
@@ -2542,8 +2542,8 @@ MARKET_TICKER_SOURCES = (
     {"market": "US", "name": "标普500", "symbol": "100.SPX", "kind": "global", "timezone": "America/New_York", "open": "09:30", "close": "16:00"},
     {"market": "US", "name": "道琼斯", "symbol": "100.DJIA", "kind": "global", "timezone": "America/New_York", "open": "09:30", "close": "16:00"},
 )
-# Global index identities (secid "100.*") served by the official FTShare
-# `global_index_daily_kline` endpoint (free tier, per FTShare docs). Kept as a
+# Global index identities (secid "100.*") served by the official FtShare
+# `global_index_daily_kline` endpoint (free tier, per FtShare docs). Kept as a
 # small explicit registry; never auto-extended from upstream responses.
 GLOBAL_INDEX_SOURCES = {
     "100.HSI": "恒生指数",
@@ -2608,7 +2608,7 @@ def _ticker_item(source: Mapping[str, str], raw: Any) -> dict[str, Any] | None:
 def _market_status(source: Mapping[str, str], now: datetime) -> str:
     """Return the intentionally conservative delayed/closed label for a feed.
 
-    FTShare's compact index endpoints are daily snapshots, so we never label
+    FtShare's compact index endpoints are daily snapshots, so we never label
     them as real-time. During a local market session the snapshot is useful but
     delayed; outside it the display is explicitly marked as closed.
     """
@@ -2638,7 +2638,7 @@ def _symbol_market_status(symbol: str, now: datetime | None = None) -> str:
 def _candle_freshness(symbol: str, rows: list[dict[str, Any]], *, now: datetime | None = None) -> dict[str, Any]:
     """Describe candle freshness without claiming a real-time provider feed.
 
-    FTShare OHLCV responses do not expose a universal quote timestamp.  We can
+    FtShare OHLCV responses do not expose a universal quote timestamp.  We can
     still report the latest supplied bar and whether it belongs to the current
     exchange session; callers should treat ``delayed`` as end-of-bar data, not a
     tick-level quote.
@@ -2666,7 +2666,7 @@ def _candle_freshness(symbol: str, rows: list[dict[str, Any]], *, now: datetime 
 
 
 def _ftshare_ticker_rows(market: Any, source_info: Mapping[str, Any]) -> list[dict[str, Any]] | None:
-    """Official FTShare rows for one bottom-strip index.
+    """Official FtShare rows for one bottom-strip index.
 
     A-share indices use ``index_candlesticks``; global indices (100.*) use
     ``global_index_daily_kline``. Rows are normalized to the canonical shape
@@ -2726,7 +2726,7 @@ def _last_market_ticker(symbol: str, now: float) -> dict[str, Any] | None:
 def fetch_market_ticker(symbols: list[str] | tuple[str, ...] | None = None) -> dict[str, Any]:
     """Fetch a compact A/HK/US index ticker, degrading silently per source.
 
-    With a configured Key, FTShare official feeds are tried first: A-share
+    With a configured Key, FtShare official feeds are tried first: A-share
     indices via ``index_candlesticks`` and global indices via
     ``global_index_daily_kline``. The existing Tencent feed may fill supported
     gaps when those endpoints fail or no Key is configured. Neither source is
@@ -2747,7 +2747,7 @@ def fetch_market_ticker(symbols: list[str] | tuple[str, ...] | None = None) -> d
         if not requested_symbols or str(source_info["symbol"]).upper() in requested_symbols
     )
 
-    # An installed SDK is not an authenticated account.  Anonymous FTShare
+    # An installed SDK is not an authenticated account.  Anonymous FtShare
     # attempts can stall the first index card before the usable free feed runs.
     if ftshare_available() and _ftshare_credential_source() != "none":
         try:
@@ -2763,7 +2763,7 @@ def fetch_market_ticker(symbols: list[str] | tuple[str, ...] | None = None) -> d
             # official rows that were already retrieved successfully.
             pass
 
-    # Use the free feed only for the indexes FTShare did not return; replacing
+    # Use the free feed only for the indexes FtShare did not return; replacing
     # the whole strip used to turn a transient single-index error into a five
     # index response.
     free_by_symbol: dict[str, dict[str, Any]] = {}
@@ -2803,13 +2803,13 @@ def fetch_market_ticker(symbols: list[str] | tuple[str, ...] | None = None) -> d
 def _latest_session_close_millis(timezone_name: str) -> int:
     """Return the latest weekday close in the exchange timezone.
 
-    FTShare's minute endpoint expects a completed session boundary more
+    FtShare's minute endpoint expects a completed session boundary more
     reliably than a wall-clock timestamp late at night. Exchange holidays are
     harmless here: an empty chunk simply advances to the preceding session.
     """
     now = datetime.now(ZoneInfo(timezone_name))
     # US sessions can include 16:00--20:00 ET after-hours bars. Requesting the
-    # fully completed extended session preserves them when FTShare provides
+    # fully completed extended session preserves them when FtShare provides
     # them, while the returned per-bar session label remains the source of truth.
     close_by_timezone = {
         "Asia/Shanghai": (15, 0),
@@ -2880,7 +2880,7 @@ def _complete_intraday_session_dates(
 ) -> set[Any]:
     """Return exchange dates that contain a usable, full intraday session.
 
-    The FTShare history API is inclusive at the beginning of a natural-date
+    The FtShare history API is inclusive at the beginning of a natural-date
     window.  A request ending on Friday can therefore include only a single
     15:00 bar from Wednesday.  That bar is a valid candle, but it is *not* a
     day of history and must neither count toward a 5D chart nor become the
@@ -2949,7 +2949,7 @@ def _fetch_candles_ftshare(
 
     Notes:
     - The SDK accepts lowercase adjustment enum values: none/forward/backward.
-    - Quarterly bars are aggregated from monthly candles because FTShare does
+    - Quarterly bars are aggregated from monthly candles because FtShare does
       not expose a native Quarter variant.
     - ``limit`` is roughly calendar-days lookback on ftshare; we do **not**
       overfetch/correct here (keep the new MCP thin). Agent wanting N bars
@@ -2981,7 +2981,7 @@ def _fetch_candles_ftshare(
     # same-code equity.
     is_index = _broad_index_for_symbol(sym) is not None
     # Global indices (100.HSI / 100.NDX / 100.SPX …) use the dedicated
-    # FTShare `global_index_daily_kline` endpoint (free tier per docs).
+    # FtShare `global_index_daily_kline` endpoint (free tier per docs).
     is_global_index = sym in GLOBAL_INDEX_SOURCES
     is_etf = _is_etf_symbol(sym)
 
@@ -3002,7 +3002,7 @@ def _fetch_candles_ftshare(
             "ok": False,
             "error": "intraday_provider_unavailable",
             "error_code": "intraday_provider_unavailable",
-            "message": "当前 FTShare 股票分钟接口仅支持沪深北标的，不支持美股；这不代表 API Key 无效。",
+            "message": "当前 FtShare 股票分钟接口仅支持沪深北标的，不支持美股；这不代表 API Key 无效。",
             "symbol": sym,
             "source": "ftshare",
             "next_action": "请选择美股日线或更长周期；分时数据可通过其他数据源的 rows 接入。",
@@ -3013,7 +3013,7 @@ def _fetch_candles_ftshare(
             "ok": False,
             "error": "intraday_provider_unavailable",
             "error_code": "intraday_provider_unavailable",
-            "message": "The current FTShare Python SDK has no verified Hong Kong minute-candle endpoint.",
+            "message": "The current FtShare Python SDK has no verified Hong Kong minute-candle endpoint.",
             "symbol": sym,
             "source": "ftshare",
             "next_action": "Use daily-or-larger Hong Kong candles, or pass verified minute rows from another provider.",
@@ -3024,7 +3024,7 @@ def _fetch_candles_ftshare(
             "ok": False,
             "error": "intraday_provider_unavailable",
             "error_code": "intraday_provider_unavailable",
-            "message": "FTShare global-index K-lines are daily only; minute bars are not served for this index.",
+            "message": "FtShare global-index K-lines are daily only; minute bars are not served for this index.",
             "symbol": sym,
             "source": "ftshare",
             "next_action": "Use daily-or-larger candles for the global index, or pass verified minute rows from another provider.",
@@ -3081,7 +3081,7 @@ def _fetch_candles_ftshare(
                         limit=lim,
                     )
             elif is_global_index:
-                # Global index daily history: the FTShare endpoint returns
+                # Global index daily history: the FtShare endpoint returns
                 # daily bars only; weekly/monthly/quarterly/yearly views are
                 # aggregated locally below, mirroring the US daily-only path.
                 raw = _fetch_global_index_history(
@@ -3095,14 +3095,14 @@ def _fetch_candles_ftshare(
             elif _is_hk_symbol(sym) and normalized_interval in {"day", "week", "month", "quarter", "year"}:
                 raw = _fetch_hk_candles(market, sym, normalized_interval, lim, adjust)
             elif normalized_interval == "minute":
-                # FTShare minute history is restricted to short natural-date
+                # FtShare minute history is restricted to short natural-date
                 # windows. Page backwards from the latest session close and retain
                 # the requested number of *trading* sessions after de-duplication.
                 # This is intentionally not a calendar-day slice: a 5D chart means
                 # five sessions even across a weekend.
                 cutoff = _latest_session_close_millis(exchange_timezone)
                 unique: dict[int, dict[str, Any]] = {}
-                # FTShare rejects windows that span more than three natural
+                # FtShare rejects windows that span more than three natural
                 # days. Keep each page to two days and walk backwards until the
                 # requested number of trading sessions has been collected.
                 page_window_days = 2
@@ -3250,7 +3250,7 @@ def _fetch_candles_ftshare(
             and normalized_interval != "minute"
         )
         empty_error = (
-            "当前 FTShare 暂未返回该港股/美股标的的足够日线数据；请检查标的代码、数据覆盖与账户权限，"
+            "当前 FtShare 暂未返回该港股/美股标的的足够日线数据；请检查标的代码、数据覆盖与账户权限，"
             "或切换到其他数据源。这不一定是 API Key 配置问题。"
             if market_data_unavailable
             else "当前数据源返回的有效 K 线不足两根，请检查标的代码、数据权限或切换数据源后重试。"
@@ -3298,12 +3298,12 @@ def _fetch_candles_ftshare(
     }
     if _is_us_symbol(sym) and normalized_interval != "minute" and (adjust or "none").strip().lower() != "none":
         result["adjust_requested"] = (adjust or "none").strip().lower()
-        result["warning"] = "FTShare US daily history is returned unadjusted; adjust was not applied."
+        result["warning"] = "FtShare US daily history is returned unadjusted; adjust was not applied."
     if is_global_index and adjust != "none":
-        result.update(adjust_requested=adjust, warning="FTShare global-index history is unadjusted; adjust was not applied.")
+        result.update(adjust_requested=adjust, warning="FtShare global-index history is unadjusted; adjust was not applied.")
     if normalized_interval == "minute":
         sessions_seen = sorted({str(row.get("session") or "") for row in rows if row.get("session")})
-        result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FTShare."
+        result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FtShare."
         result["sessions"] = sessions_seen
     _cache_candles(cache_key, result)
     return result
@@ -3314,9 +3314,9 @@ def _free_index_candles_result(
 ) -> dict[str, Any] | None:
     """Built-in free fallback for broad-market index daily K-lines.
 
-    Used only when FTShare cannot serve a broad-market index (anonymous/free
+    Used only when FtShare cannot serve a broad-market index (anonymous/free
     tier). Returns None when the symbol is not covered or the free source is
-    unavailable, so the caller keeps its original FTShare error untouched.
+    unavailable, so the caller keeps its original FtShare error untouched.
     """
     sym = _canonical_market_symbol(symbol)
     if not sym:
@@ -3351,7 +3351,7 @@ def _free_index_candles_result(
             source_name, source_url, source_label = "tencent_free", TENCENT_SOURCE_URL, TENCENT_LABEL
     if not free_rows or len(free_rows) < 2:
         return None
-    # Aggregation helpers mirror the FTShare path (week/month/quarter/year).
+    # Aggregation helpers mirror the FtShare path (week/month/quarter/year).
     rows = list(free_rows)
     if normalized_interval == "quarter":
         rows = _aggregate_quarters(rows, timezone_name="Asia/Shanghai")
@@ -3383,7 +3383,7 @@ def _free_index_candles_result(
         "freshness": freshness["freshness"],
         "notice": (
             f"当前展示为{source_label}数据（免费大盘行情）。"
-            "接入 FTShare Key 后可获得分钟K、新闻与官方数据能力。"
+            "接入 FtShare Key 后可获得分钟K、新闻与官方数据能力。"
         ),
         "fallback_from": "ftshare",
     }
@@ -3499,7 +3499,7 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
     if error:
         return {"ok": False, **error}
     # A new MCP process may fetch before health/status has loaded the saved key.
-    # Resolve host-owned credentials before choosing FTShare versus free routes.
+    # Resolve host-owned credentials before choosing FtShare versus free routes.
     _refresh_persisted_ftshare_key()
     result = _fetch_candles_provider(canonical, interval=interval, interval_value=interval_value,
                                     session_count=session_count, limit=limit, adjust=adjust)
@@ -3541,7 +3541,7 @@ def _fetch_candles_provider(
 ) -> dict[str, Any]:
     """Public candle entry with bounded, explicitly scoped free fallbacks.
 
-    Configured FTShare remains first. Without a key, eligible沪深 A-share
+    Configured FtShare remains first. Without a key, eligible沪深 A-share
     stock daily history goes directly to BaoStock and then Tencent's public
     JSON K-line feed. Indexes use their separate free feeds.
     """
@@ -3574,7 +3574,7 @@ def _fetch_candles_provider(
                 "ftshare_key_configured": False,
             }
         # Use the public index providers before constructing an anonymous
-        # FTShare client.  This keeps a key-less request from consuming the
+        # FtShare client.  This keeps a key-less request from consuming the
         # keyed/anonymous SDK path when a supported index is available free.
         free_index = _free_index_candles_result(symbol, interval=interval, limit=limit, adjust=adjust)
         if free_index is not None:
@@ -3639,7 +3639,7 @@ def _fetch_candles_provider(
             **primary,
             "error": "free_index_unavailable", "error_code": "free_index_unavailable",
             "source": "unavailable",
-            "message": "公开指数行情源暂未返回数据，FTShare 匿名接口也不可用。请稍后重试。",
+            "message": "公开指数行情源暂未返回数据，FtShare 匿名接口也不可用。请稍后重试。",
             "attempted_sources": ["eastmoney_free", "tencent_free", "ftshare"],
             "upstream_error_code": primary.get("error_code") or primary.get("error"),
         }
@@ -3667,7 +3667,7 @@ _US_INCOME_FIELD_MAP = {
 
 
 def _pivot_us_income_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Turn FTShare U.S. ``ind_name`` / ``ind_value`` records into report rows."""
+    """Turn FtShare U.S. ``ind_name`` / ``ind_value`` records into report rows."""
     groups: dict[tuple[str, str], dict[str, Any]] = {}
     for row in rows:
         end_date = str(row.get("end_date") or row.get("report_date") or "").strip()
@@ -3699,7 +3699,7 @@ def _workspace_value(row: Mapping[str, Any], *keys: str) -> Any:
 
 
 def _intelligence_item(row: Mapping[str, Any], *, fallback: str = "--") -> dict[str, str]:
-    """Normalize heterogeneous FTShare rows into a small, stable UI record."""
+    """Normalize heterogeneous FtShare rows into a small, stable UI record."""
     title = _workspace_value(
         row, "name", "stock_name", "security_name", "sector_name", "industry_name",
         "concept_name", "title", "event_name", "symbol", "stock_code", "code",
@@ -3732,7 +3732,7 @@ def _intelligence_item(row: Mapping[str, Any], *, fallback: str = "--") -> dict[
 
 
 def _intelligence_number(value: Any) -> float | None:
-    """Accept the numeric strings commonly returned by FTShare data APIs."""
+    """Accept the numeric strings commonly returned by FtShare data APIs."""
     if isinstance(value, bool) or value in (None, ""):
         return None
     try:
@@ -3758,7 +3758,7 @@ def _intelligence_items(rows: list[dict[str, Any]], *, limit: int = 8, fallback:
 
 
 def _latest_intelligence_rows(rows: list[dict[str, Any]], *, limit: int = 1) -> list[dict[str, Any]]:
-    """Keep the newest provider records; several FTShare endpoints are oldest-first."""
+    """Keep the newest provider records; several FtShare endpoints are oldest-first."""
     ordered = sorted(
         rows,
         key=lambda row: str(_workspace_value(row, "trade_date", "date", "time", "event_time") or ""),
@@ -3950,7 +3950,7 @@ def _abnormal_trading_items(rows: list[dict[str, Any]], *, market: Any = None, l
         name = str(_workspace_value(row, "symbol_name", "stock_name", "name") or "").strip()
         # Detail rows do not always repeat the security name. Prefer the
         # overview enrichment above, then use the existing local directory / a
-        # targeted FTShare lookup rather than exposing a bare code as a name.
+        # targeted FtShare lookup rather than exposing a bare code as a name.
         if not name or name.upper() in {symbol.upper(), symbol.split(".", 1)[0].upper()}:
             resolved = _symbol_name(market, symbol)
             if resolved and str(resolved).upper() not in {symbol.upper(), symbol.split(".", 1)[0].upper()}:
@@ -4024,7 +4024,7 @@ def _read_intelligence_section(
     method_name: str,
     **kwargs: Any,
 ) -> list[dict[str, Any]]:
-    """Read an optional FTShare endpoint without breaking adjacent sections."""
+    """Read an optional FtShare endpoint without breaking adjacent sections."""
     method = getattr(market_client, method_name, None)
     if not callable(method):
         errors.setdefault(section, []).append({"code": "unsupported", "message": f"missing endpoint: {method_name}"})
@@ -4047,15 +4047,15 @@ def _provider_unavailable_intelligence(kind: str, *, symbol: str = "") -> dict[s
     key_configured = _ftshare_credential_source() != "none"
     result = {
         "ok": True,
-        "source": {"name": "FTShare", "status": "unavailable"},
+        "source": {"name": "FtShare", "status": "unavailable"},
         "sections": {section: {"state": "unsupported", "errors": []} for section in sections},
         "ftshare_key_configured": key_configured,
         "unavailable_reason": "key_not_configured" if not key_configured else "provider_unavailable",
     }
     if symbol:
         result["symbol"] = symbol
-    result[kind] = {"message": "This section needs an FTShare key with access to its endpoint; search and supported key-less candles are independent."
-                    if not key_configured else "The FTShare provider is unavailable in this runtime."}
+    result[kind] = {"message": "This section needs an FtShare key with access to its endpoint; search and supported key-less candles are independent."
+                    if not key_configured else "The FtShare provider is unavailable in this runtime."}
     return result
 
 
@@ -4233,7 +4233,7 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
     result = {
         "ok": True,
         "cached": False,
-        "source": {"name": "FTShare", "status": "retrieved", "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
+        "source": {"name": "FtShare", "status": "retrieved", "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
         "market_pulse": pulse,
         "sections": {
             "breadth": _intelligence_section_state([*up_rows, *down_rows], errors.get("breadth", [])) if "breadth" in requested else {"state": "deferred", "errors": []},
@@ -4287,7 +4287,7 @@ def fetch_market_board_detail(
             "ok": True,
             "board": {"name": label or code, "code": code, "kind": requested_kind, "snapshot": {}, "history": [], "members": []},
             "sections": {"board": _intelligence_section_state([], errors.get("board", [])), "members": {"state": "source_dependent", "errors": []}},
-            "source": {"name": "FTShare", "status": "empty"},
+            "source": {"name": "FtShare", "status": "empty"},
         }
     resolved_name = str(_workspace_value(board, "sector_name", "board_name") or label)
     resolved_kind = str(_workspace_value(board, "sector_type", "board_type") or requested_kind).lower()
@@ -4314,7 +4314,7 @@ def fetch_market_board_detail(
             "board": _intelligence_section_state([board, *history_rows], errors.get("board", [])),
             "members": {"state": "source_dependent", "errors": []},
         },
-        "source": {"name": "FTShare", "status": "retrieved", "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
+        "source": {"name": "FtShare", "status": "retrieved", "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
     }
 
 
@@ -4332,7 +4332,7 @@ def fetch_security_intelligence(symbol: str, *, name: str | None = None, refresh
         return {
             "ok": True,
             "symbol": sym,
-            "source": {"name": "FTShare", "status": "not_applicable"},
+            "source": {"name": "FtShare", "status": "not_applicable"},
             "security_intelligence": {"name": name or sym, "instrument_type": "index", "sector": {}, "flows": [], "events": []},
             "sections": {section: {"state": "not_applicable", "errors": []} for section in ("sector", "flows", "events")},
         }
@@ -4340,7 +4340,7 @@ def fetch_security_intelligence(symbol: str, *, name: str | None = None, refresh
         return {
             "ok": True,
             "symbol": sym,
-            "source": {"name": "FTShare", "status": "not_applicable"},
+            "source": {"name": "FtShare", "status": "not_applicable"},
             "security_intelligence": {"name": name or sym, "instrument_type": "etf", "sector": {}, "flows": [], "events": []},
             "sections": {"sector": {"state": "not_applicable", "errors": []}, "flows": {"state": "unsupported", "errors": []}, "events": {"state": "not_applicable", "errors": []}},
         }
@@ -4356,7 +4356,7 @@ def fetch_security_intelligence(symbol: str, *, name: str | None = None, refresh
         return {
             "ok": True,
             "symbol": sym,
-            "source": {"name": "FTShare", "status": "limited"},
+            "source": {"name": "FtShare", "status": "limited"},
             "security_intelligence": {"name": name or sym, "instrument_type": "stock", "sector": {}, "flows": [], "events": []},
             "sections": {section: {"state": "unsupported", "errors": []} for section in ("sector", "flows", "events")},
         }
@@ -4403,7 +4403,7 @@ def fetch_security_intelligence(symbol: str, *, name: str | None = None, refresh
         "ok": True,
         "cached": False,
         "symbol": sym,
-        "source": {"name": "FTShare", "status": "retrieved", "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
+        "source": {"name": "FtShare", "status": "retrieved", "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")},
         "security_intelligence": intelligence,
         "sections": {
             "sector": _intelligence_section_state([*basic_rows, *industry_rows, *peer_rows], errors.get("sector", [])),
@@ -4469,7 +4469,7 @@ def _workspace_financials(rows: list[dict[str, Any]]) -> dict[str, Any]:
     metrics: list[dict[str, str]] = []
     for index, row in enumerate(rows[:8]):
         period = _workspace_value(row, "report_date", "end_date", "period", "report_period", "report_type_cn", "date") or "--"
-        # FTShare's wide A-share income records use t_revenue/n_profit while
+        # FtShare's wide A-share income records use t_revenue/n_profit while
         # other adapters commonly use total_revenue/net_income. Keep both
         # families so a valid record never becomes a row of placeholder values.
         revenue = _workspace_value(row, "total_operate_income", "total_revenue", "t_revenue", "revenue", "operating_revenue")
@@ -4520,7 +4520,7 @@ def _workspace_holders(rows: list[dict[str, Any]]) -> dict[str, Any]:
 def _workspace_overview_metrics(
     financials: Mapping[str, Any], balance_rows: list[dict[str, Any]], cashflow_rows: list[dict[str, Any]]
 ) -> list[dict[str, str]]:
-    """Build a compact factual company snapshot from FTShare wide tables."""
+    """Build a compact factual company snapshot from FtShare wide tables."""
     metrics = list(financials.get("metrics") or [])[:2]
     balance = balance_rows[0] if balance_rows else {}
     cashflow = cashflow_rows[0] if cashflow_rows else {}
@@ -4559,7 +4559,7 @@ def _workspace_overview_details(
 ) -> list[dict[str, str]]:
     """Normalize the factual fields that make an equity profile actionable.
 
-    FTShare endpoints use different field names across source families. Keep a
+    FtShare endpoints use different field names across source families. Keep a
     compact, de-duplicated list so the frontend can omit unavailable fields
     instead of rendering a table full of placeholders.
     """
@@ -4619,7 +4619,7 @@ def _workspace_overview_details(
 
 
 def _workspace_optional_rows(market: Any, method_name: str, **kwargs: Any) -> list[dict[str, Any]]:
-    """Call an optional FTShare endpoint without making its availability fatal."""
+    """Call an optional FtShare endpoint without making its availability fatal."""
     method = getattr(market, method_name, None)
     if not callable(method):
         return []
@@ -4627,7 +4627,7 @@ def _workspace_optional_rows(market: Any, method_name: str, **kwargs: Any) -> li
 
 
 def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: bool = False) -> dict[str, Any]:
-    """Load FTShare news and company data into the provider-neutral app schema.
+    """Load FtShare news and company data into the provider-neutral app schema.
 
     This is deliberately independent from ``fetch_candles``: a slow or missing
     company endpoint must never delay the chart.  Each section is best-effort,
@@ -4671,7 +4671,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
         pass
     errors: list[str] = []
     section_errors: dict[str, list[dict[str, Any]]] = {}
-    # FTShare rate limits apply to the account rather than one endpoint. Once
+    # FtShare rate limits apply to the account rather than one endpoint. Once
     # the provider asks us to slow down, do not turn one company page into a
     # burst of identical requests and errors; the UI will retain available data
     # and make one background retry after the short cooldown.
@@ -4680,7 +4680,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
     def read_section(section: str, method_name: str, **kwargs: Any) -> list[dict[str, Any]]:
         nonlocal rate_limited_until
         if time.monotonic() < rate_limited_until:
-            message = "FTShare 请求过于频繁，请稍后重试。"
+            message = "FtShare 请求过于频繁，请稍后重试。"
             section_errors.setdefault(section, []).append({"code": "rate_limited", "message": message})
             errors.append(f"{method_name}: {message}")
             return []
@@ -4767,7 +4767,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
         "website": str(_workspace_value(basic, "website", "url", "company_website") or "--"),
         "employees": str(_workspace_value(basic, "employees", "employee_count") or "--"),
         "description": str(_workspace_value(basic, "company_profile", "description", "introduction", "business_scope") or "--"),
-        # Company profile fields are not available for every FTShare market
+        # Company profile fields are not available for every FtShare market
         # adapter. Reuse factual, latest reported financial metrics rather
         # than rendering an empty Company page in that case.
         "metrics": overview_metrics,
@@ -4782,7 +4782,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
     workspace = {
         "symbol": sym,
         "source": {
-            "name": "FTShare",
+            "name": "FtShare",
             "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
             "status": "partial" if errors else "retrieved",
             "retrieved_at": int(time.time()),

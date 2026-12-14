@@ -19,7 +19,7 @@
 ## 更新
 
 - **DeepSeek Harness Desktop**：在应用内插件页／市场更新，完成后重启应用。
-- **Codex**：刷新已添加的 FTShare 插件源并更新插件，再重新打开 Codex。桌面图表依宿主 MCP Apps 能力提供；CLI 仅返回数据与分析。
+- **Codex**：刷新已添加的 FtShare 插件源并更新插件，再重新打开 Codex。桌面图表依宿主 MCP Apps 能力提供；CLI 仅返回数据与分析。
 - 独立 Web profile：`dsh plugin --profile web add @ftshare-lab/dsh-kline@0.7.1`；该命令不用于 Desktop profile。
 
 [完整更新日志](../CHANGELOG.md) · [验收记录](release-acceptance-v0.7.1.md)

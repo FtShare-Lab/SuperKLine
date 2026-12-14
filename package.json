@@ -110,7 +110,9 @@
     "docs/watchlist-workflows.md",
     "docs/dsh-0.3-compatibility.md",
     "docs/release-notes-v0.8.1.md",
-    "docs/release-acceptance-v0.8.1.md"
+    "docs/release-acceptance-v0.8.1.md",
+    "docs/watchlist-sharing.md",
+    "examples/watchlist-reader.mjs"
   ],
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -125,7 +127,11 @@
     },
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json",
-    "./locale/*.json": "./locale/*.json"
+    "./locale/*.json": "./locale/*.json",
+    "./watchlist": {
+      "types": "./lib/types/watchlist-sharing.d.ts",
+      "default": "./lib/watchlist-sharing.js"
+    }
   },
   "dsh": {
     "bundle": {
@@ -201,7 +207,8 @@
     "publish:npm": "node ./scripts/publish-npm.mjs",
     "sync:npm-mirror": "node ./scripts/sync-npm-mirror.mjs",
     "verify:market-search": "node ./scripts/check-market-discovery.mjs",
-    "doctor:install": "node ./scripts/dsh-kline-doctor.mjs"
+    "doctor:install": "node ./scripts/dsh-kline-doctor.mjs",
+    "verify:brand": "node scripts/check-brand-spelling.mjs"
   },
   "devDependencies": {
     "@deepseek-ai/dsh": "0.1.5-rc.2",

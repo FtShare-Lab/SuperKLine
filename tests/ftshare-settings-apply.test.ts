@@ -55,7 +55,7 @@ function settingsHost(key: string | undefined, disposers: Array<() => void>) {
   })
 }
 
-test('a host without the FTShare settings service loads unchanged and writes nothing', async () => {
+test('a host without the FtShare settings service loads unchanged and writes nothing', async () => {
   apply(hostContext())
   await new Promise(resolve => setTimeout(resolve, 50))
   assert.equal(await exists(file), false)

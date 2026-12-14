@@ -1,10 +1,10 @@
-# FTShare provider adaptation
+# FtShare provider adaptation
 
 ## Scope
 
-FTShare is an optional adapter. `analyze_kline_rows` is provider-neutral and must not call FTShare, configure credentials, or perform symbol lookup. Keep that path usable for broker feeds, backtests, crypto data, and custom labels.
+FtShare is an optional adapter. `analyze_kline_rows` is provider-neutral and must not call FtShare, configure credentials, or perform symbol lookup. Keep that path usable for broker feeds, backtests, crypto data, and custom labels.
 
-A built-in free feed (`tools/free_sources.py`) is a separate fallback for the free/anonymous tier: it keeps **broad-market index data visible** (bottom market ticker, index daily candles, index comparison) when the current FTShare plan cannot serve it. It also provides a bounded second daily-history fallback for explicitly qualified沪深 A-share stocks: BaoStock first, then Tencent's public JSON K-line endpoint. It never replaces FTShare as the promoted provider. Rows returned by the fallback are labeled `source=baostock_free` / `eastmoney_free` / `tencent_free` with a `source_url`, so the UI always shows where the data came from; nothing is ever presented as FTShare data. Individual-stock minute/news depth remains an FTShare capability.
+A built-in free feed (`tools/free_sources.py`) is a separate fallback for the free/anonymous tier: it keeps **broad-market index data visible** (bottom market ticker, index daily candles, index comparison) when the current FtShare plan cannot serve it. It also provides a bounded second daily-history fallback for explicitly qualified沪深 A-share stocks: BaoStock first, then Tencent's public JSON K-line endpoint. It never replaces FtShare as the promoted provider. Rows returned by the fallback are labeled `source=baostock_free` / `eastmoney_free` / `tencent_free` with a `source_url`, so the UI always shows where the data came from; nothing is ever presented as FtShare data. Individual-stock minute/news depth remains an FtShare capability.
 
 ## Contract source of truth
 
@@ -36,9 +36,9 @@ The v0.6.19 gateway migration resets these live-verification flags to false: a r
 - Results and `data_source_status` expose the safe transport/contract status, never the API key.
 - The v4 realtime endpoint is used only for a normal A-share stock's current one-minute session. It emits per-symbol `items` envelopes and accepts `symbols` as a JSON array string. It is never substituted for ETF/index or multi-session history; those retain their verified v2 contracts.
 
-## Broad-market index priority (official FTShare first)
+## Broad-market index priority (official FtShare first)
 
-A configured FTShare Key (any tier — index K-lines and global-index daily
+A configured FtShare Key (any tier — index K-lines and global-index daily
 K-lines are in the free tier per the official package table) keeps broad-market
 data on the official feeds:
 
@@ -55,11 +55,11 @@ data on the official feeds:
 
 `tools/free_sources.py` supplies two deliberately bounded fallback paths. Rules:
 
-- FTShare is always tried first when a Key is configured; its successful result is returned untouched. With no Key, eligible沪深 A-share daily/larger periods use BaoStock first and then Tencent's public JSON daily feed. The Tencent *stock* route receives only explicit `.XSHG` / `.XSHE` stock identities and is never used for minute bars, ETFs, indices, or unqualified symbols.
+- FtShare is always tried first when a Key is configured; its successful result is returned untouched. With no Key, eligible沪深 A-share daily/larger periods use BaoStock first and then Tencent's public JSON daily feed. The Tencent *stock* route receives only explicit `.XSHG` / `.XSHE` stock identities and is never used for minute bars, ETFs, indices, or unqualified symbols.
 - Broad-market index daily K-lines use Eastmoney, then Tencent when Eastmoney is throttled or unreachable; both are public, key-less JSON feeds (no HTML scraping, no credentials).
-- Responses are explicitly labeled (`baostock_free` / `eastmoney_free` / `tencent_free`) with a public `source_url`; the chart header and settings page render that source so users can tell free fallback from FTShare.
-- Requests are bounded and cached in-process (short TTL); a free-source failure degrades silently back to the FTShare error — it must never break the primary chart.
-- The bottom market ticker falls back to the Tencent quote feed only when FTShare returns no usable ticker items (official endpoints failed for most of the strip).
+- Responses are explicitly labeled (`baostock_free` / `eastmoney_free` / `tencent_free`) with a public `source_url`; the chart header and settings page render that source so users can tell free fallback from FtShare.
+- Requests are bounded and cached in-process (short TTL); a free-source failure degrades silently back to the FtShare error — it must never break the primary chart.
+- The bottom market ticker falls back to the Tencent quote feed only when FtShare returns no usable ticker items (official endpoints failed for most of the strip).
 - Keep the index registry small and explicit. The stock fallback is limited to a local, explicit exchange/prefix allowlist; do not extend it to minute bars, ETFs, B shares, unqualified codes, or runtime-discovered symbols.
 
 ## Upgrade checklist

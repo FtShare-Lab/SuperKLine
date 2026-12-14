@@ -6,7 +6,7 @@ The **only** place that multiplies by 1000 is the view (klinecharts needs ms).
 Bar time (v1, pinned to 8001):
 Canonical ``time`` = bar **close** timestamp. When the upstream source provides
 an explicit start timestamp, ``open_time`` retains it as optional metadata.
-  FTShare: prefer ``ts_millis`` (close), never silently prefer ``ts_millis_open``.
+  FtShare: prefer ``ts_millis`` (close), never silently prefer ``ts_millis_open``.
   Day bars: open/close same calendar day → fine.
   Minute bars: close-time shifts marks by ~1 interval — known landmine; v1 is
   day-first. Document only; do not switch to open without migrating 8001 marks.
@@ -69,21 +69,21 @@ def _pick_raw_time(raw: dict[str, Any]) -> Any:
 
     Semantic lock: every accepted field is interpreted as **close** time.
     If a data source puts open-time under ``ts``/``timestamp`` without also
-    providing the FTShare close/open pair, the caller must align it first —
+    providing the FtShare close/open pair, the caller must align it first —
     otherwise marks silently drift vs 8001.
 
     Priority (locked):
-      0. FTShare pair present (both ``ts_millis`` + ``ts_millis_open``):
+      0. FtShare pair present (both ``ts_millis`` + ``ts_millis_open``):
          **always** ``ts_millis`` (close). Beats generic ``ts``/``time`` so a
          coincidental open-named ``ts`` cannot steal the bar clock.
       1. Explicit host canonical: ``time`` / ``timestamp`` / ``ts``
-      2. FTShare close alone: ``ts_millis``
+      2. FtShare close alone: ``ts_millis``
       3. Last resort open: ``ts_millis_open`` only if close missing
     """
     has_close = raw.get("ts_millis") is not None and raw.get("ts_millis") != ""
     has_open = raw.get("ts_millis_open") is not None and raw.get("ts_millis_open") != ""
 
-    # FTShare contract detected → force close. Do not let generic ``ts`` win.
+    # FtShare contract detected → force close. Do not let generic ``ts`` win.
     if has_close and has_open:
         return raw.get("ts_millis")
 

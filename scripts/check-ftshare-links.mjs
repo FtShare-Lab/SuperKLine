@@ -65,11 +65,11 @@ export async function checkFtshareLinks(root = fileURLToPath(new URL('..', impor
     links += result.links
     issues.push(...result.issues.map(value => `${file}: ${value}`))
   }
-  if (!links || issues.length) throw Error(`FTShare links must use current destinations and carry utm_source=dsh_kline and all four UTM fields:\n${issues.join('\n')}`)
+  if (!links || issues.length) throw Error(`FtShare links must use current destinations and carry utm_source=dsh_kline and all four UTM fields:\n${issues.join('\n')}`)
   return { files: files.length, links }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const result = await checkFtshareLinks()
-  console.log(`FTShare referral links verified: ${result.links} links in ${result.files} files`)
+  console.log(`FtShare referral links verified: ${result.links} links in ${result.files} files`)
 }

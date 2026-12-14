@@ -1,4 +1,4 @@
-"""Bounded, keyless Tencent HK/US daily history; no FTShare or A-share routes.
+"""Bounded, keyless Tencent HK/US daily history; no FtShare or A-share routes.
 
 Prices are vendor-adjusted; volumes remain historical session shares, including
 across splits. A day is anchored at 16:00 exchange time (not an execution tick).

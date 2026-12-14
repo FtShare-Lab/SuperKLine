@@ -106,7 +106,7 @@ def fetch_stock_daily(symbol: str, *, limit: int, adjust: str) -> list[dict[str,
             return deepcopy(cached[1])
     request = {"code": code, "limit": wanted, "adjustflag": _ADJUST_FLAGS[adjust]}
     # The fallback needs no account credential. Do not inherit the host's
-    # FTShare key, DSH tokens, or unrelated secrets into the child process.
+    # FtShare key, DSH tokens, or unrelated secrets into the child process.
     child_env = {
         key: value for key, value in os.environ.items()
         if not re.search(r"(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AUTH)", key, re.IGNORECASE)

@@ -8,6 +8,7 @@ switching conversations or restarting an individual MCP process.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import tempfile
 import threading
@@ -103,6 +104,66 @@ def get_watchlist_state() -> dict[str, Any]:
         except (OSError, TypeError, ValueError):
             raw = None
         return _normalize_state(raw)
+
+
+def read_watchlist_snapshot() -> dict[str, Any]:
+    """Strict read for the public read-only service; never repair or write state.
+
+    The original client reader keeps its legacy recovery behavior. External
+    consumers must distinguish an absent collection from unreadable/corrupt
+    storage instead of treating either failure as an empty watchlist.
+    """
+    path = _state_path()
+    scope = {
+        "kind": "configured_storage" if str(os.environ.get("DSH_KLINE_STATE_DIR") or "").strip() else "local_user",
+        "id": hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:32],
+    }
+    with _LOCK:
+        try:
+            with path.open("rb") as handle:
+                body = handle.read(256 * 1024 + 1)
+        except FileNotFoundError:
+            return {"ok": True, "schema_version": 1, "scope": scope, "watchlist": _default_state()}
+        except OSError:
+            return {"ok": False, "error": "watchlist_storage_unreadable", "message": "无法读取自选，请检查原插件的存储权限。"}
+        try:
+            if len(body) > 256 * 1024:
+                raise ValueError("oversized watchlist")
+            raw = json.loads(body)
+            if not isinstance(raw, dict):
+                raise ValueError("invalid watchlist")
+            if type(raw.get("version", 1)) is not int or raw.get("version", 1) != 1:
+                return {"ok": False, "error": "watchlist_schema_unsupported", "message": "自选存储版本不受支持，请更新插件后重试。"}
+            for key in ("revision", "updated_at"):
+                value = raw.get(key, 0)
+                if type(value) is not int or not 0 <= value <= 9_007_199_254_740_991:
+                    raise ValueError("invalid version metadata")
+            groups, items = raw.get("groups"), raw.get("items")
+            if not isinstance(groups, list) or not isinstance(items, list) or len(groups) > MAX_GROUPS or len(items) > MAX_ITEMS:
+                raise ValueError("invalid collection")
+            seen = set()
+            for group in groups:
+                if not isinstance(group, dict) or not isinstance(group.get("id"), str) or not group["id"].strip() or len(group["id"]) > 48:
+                    raise ValueError("invalid group")
+                if group["id"] in seen or not isinstance(group.get("name"), str) or not group["name"].strip() or len(group["name"]) > 24:
+                    raise ValueError("invalid group name")
+                seen.add(group["id"])
+            seen.add("default")  # The legacy reader inserts this group.
+            memberships = set()
+            for item in items:
+                if not isinstance(item, dict) or not isinstance(item.get("symbol"), str) or not item["symbol"].strip() or len(item["symbol"]) > 64:
+                    raise ValueError("invalid item")
+                group_id = item.get("groupId", item.get("group_id", "default"))
+                key = (item["symbol"].strip().upper(), group_id)
+                if group_id not in seen or key in memberships or not isinstance(item.get("name", ""), str) or len(item.get("name", "")) > 80:
+                    raise ValueError("invalid membership")
+                memberships.add(key)
+            normalized = _normalize_state(raw)
+            if len(normalized["items"]) != len(items) or len(normalized["groups"]) != len(groups) + (0 if any(group["id"] == "default" for group in groups) else 1):
+                raise ValueError("lossy normalization")
+            return {"ok": True, "schema_version": 1, "scope": scope, "watchlist": normalized}
+        except (ValueError, TypeError, UnicodeError):
+            return {"ok": False, "error": "watchlist_storage_invalid", "message": "自选存储格式无效，请在原插件中检查或恢复；未改动文件。"}
 
 
 def save_watchlist_state(state: Any) -> dict[str, Any]:

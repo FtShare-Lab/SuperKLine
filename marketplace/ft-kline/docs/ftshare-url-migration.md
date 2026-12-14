@@ -1,4 +1,4 @@
-# FTShare 地址迁移 · v0.6.19
+# FtShare 地址迁移 · v0.6.19
 
 官网入口迁往 `https://ftai.chat/`，API Key 管理使用 `https://ftai.chat/api-keys`，接口文档使用 `https://ftai.chat/ftshare-gateway/doc/`。设置、欢迎页和帮助中的注册／登录返回 Key 管理页；顶部与市场页来源链接继续进入官网。
 
@@ -8,7 +8,7 @@ DSH／Codex 的动态入口、页面静态备用链接、README、指南和 Pyth
 
 SDK 1.0.7 仍内置旧官方网关。K-Line 在创建客户端时将其旧官方默认地址替换为 `https://ftai.chat/ftshare-gateway/`，不修改 SDK 全局配置；自定义 `FTSHARE_BASE_URL`／SDK 配置保持不变。接口相对路径、API Key 请求头、超时与原有同网关重试规则不变；API 请求不加 UTM，不尝试新旧网关来规避 401／403／429。
 
-本插件没有直接连接远程 FTShare MCP 网关的配置，现有 MCP 来源说明仍指向官方源码仓库；因此不添加新的 MCP/OAuth 集成。其他产品的网关限流器不在本插件内。
+本插件没有直接连接远程 FtShare MCP 网关的配置，现有 MCP 来源说明仍指向官方源码仓库；因此不添加新的 MCP/OAuth 集成。其他产品的网关限流器不在本插件内。
 
 ## 验证边界
 

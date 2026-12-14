@@ -28,7 +28,7 @@ test('settings default theme and language to following the host', () => {
   assert.match(html, /observeHostPreferences\(\)/)
 })
 
-test('FTShare setup explains automatic credential sources without rendering secrets', () => {
+test('FtShare setup explains automatic credential sources without rendering secrets', () => {
   assert.match(html, /id="ftshareAdapterHint"/)
   assert.match(html, /id="settingsSectionFtshare"/)
   assert.match(html, /id="ftshareManageBtn"/)

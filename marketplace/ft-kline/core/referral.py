@@ -1,4 +1,4 @@
-"""UTM for human-facing FTShare links, never for market-data requests."""
+"""UTM for human-facing FtShare links, never for market-data requests."""
 from __future__ import annotations
 
 import re

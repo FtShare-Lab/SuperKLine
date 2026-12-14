@@ -80,7 +80,7 @@ test('Node and Python apply the same whitelist, unknown fallback, interval relat
       data_provenance: { provider: 'external', transformation: 'none' } })),
     ...['week', 'month', 'quarter', 'year'].map(interval => state({ interval })),
     state({ source_interval: 'minute' }), state({ source_interval: '' }),
-    ...['https://example.test/?key=test-secret', 'mcp', { secret: 'test-secret' }, 'FTShare'].map(provider => state({
+    ...['https://example.test/?key=test-secret', 'mcp', { secret: 'test-secret' }, 'FtShare'].map(provider => state({
       data_provenance: { provider, transformation: 'local_aggregation', aggregation: { timezone: 'Asia/Shanghai' } } })),
     ...['UTC', 'America/New_York', 'Asia/Hong_Kong', 'Etc/GMT+8', '../test-secret', 'Invalid/Zone', null, {}].map(timezone => state({
       data_provenance: { provider: 'tencent_free', transformation: 'local_aggregation', aggregation: { timezone } } })),
@@ -119,7 +119,7 @@ test('actual collector distinguishes native week, daily fetch and local week; in
   assert.equal(read().ui_interval, 'day'); assert.equal(read().interval, 'minute')
   assert.equal(read().data_provenance.transformation, 'none')
   delete context.lastChartPayload.data_meta
-  assert.equal(read().data_provenance.provider, 'unknown') // not the global FTShare badge
+  assert.equal(read().data_provenance.provider, 'unknown') // not the global FtShare badge
   context.lastChartPayload.symbol = 'OTHER.X'
   assert.equal(read().state, 'loading'); assert.equal(read().data_provenance.provider, 'unknown')
 })
