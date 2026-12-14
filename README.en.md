@@ -173,16 +173,16 @@ Add the plugin source and install from a terminal:
 
 ```bash
 codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add ft-kline@ftshare
+codex plugin add superkline@ftshare
 ```
 
 **Ask your agent to install it:** Paste this into a Codex session with plugin-management access:
 
 ```text
-Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install ft-kline@ftshare. If already installed, update it without duplicating the source or plugin, and preserve existing settings. Tell me when approval or a restart is needed.
+Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install superkline@ftshare. Update an existing installation; if it still uses ft-kline, follow the repository migration notes and enable only one copy. Preserve existing settings. Tell me when approval or a restart is needed.
 ```
 
-Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID remains `ft-kline@ftshare`; `superkline` is the npm installation name for DSH.**
+Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
 
 ### Requirements and other installation methods
 

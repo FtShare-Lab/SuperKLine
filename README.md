@@ -173,16 +173,16 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 
 ```bash
 codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add ft-kline@ftshare
+codex plugin add superkline@ftshare
 ```
 
 **让 Agent 代装：** 也可复制以下提示到支持插件管理的 Codex：
 
 ```text
-请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 ft-kline@ftshare。已有则更新，不重复添加源或插件，保留现有配置。需要授权或重启时提示我。
+请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 superkline@ftshare。已有则更新；若仍是旧标识 ft-kline，先按仓库迁移说明切换，仅启用一份并保留现有配置。需要授权或重启时提示我。
 ```
 
-重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识仍为 `ft-kline@ftshare`；`superkline` 是 DSH 的 npm 安装名。**
+重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
 
 ### 运行环境与其他安装方式
 

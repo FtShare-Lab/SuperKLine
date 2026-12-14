@@ -50,12 +50,12 @@ for (const mode of ['desktop', 'cli']) {
   if (catalog.tools.some(tool => tool.name === 'prepare_chart_edit') !== (mode === 'desktop')) throw new Error('Startup mode catalogs are not isolated')
 }
 const marketplace = JSON.parse(readStoredEntry('.agents/plugins/marketplace.json'))
-if (marketplace.name !== 'ftshare-local' || marketplace.plugins?.[0]?.name !== 'ft-kline' || marketplace.plugins[0].source?.path !== './') {
+if (marketplace.name !== 'ftshare-local' || marketplace.plugins?.[0]?.name !== 'superkline' || marketplace.plugins[0].source?.path !== './') {
   throw new Error('Codex archive must include a usable local marketplace at its root')
 }
 const pluginManifests = ['plugin.json', '.codex-plugin/plugin.json'].map(name => JSON.parse(readStoredEntry(name)))
 for (const manifest of pluginManifests) {
-  if (manifest.name !== 'ft-kline' || manifest.version !== packageManifest.version) throw new Error('Codex plugin ID/version is not synchronized')
+  if (manifest.name !== 'superkline' || manifest.version !== packageManifest.version) throw new Error('Codex plugin ID/version is not synchronized')
 }
 const resourceUri = pluginManifests[0]?.extensions?.['com.openai']?.mcpApps?.resourceUri
 if (resourceUri !== 'ui://ft-kline/chart-v8' || !readStoredEntry('codex_runtime/state.py').toString('utf8').includes(`APP_RESOURCE_URI = "${resourceUri}"`)) {

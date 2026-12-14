@@ -179,7 +179,7 @@ def test_codex_package_has_an_explicit_isolated_allowlist_and_plugin_manifest():
     manifest = (ROOT / "plugins" / "ft-kline" / "mcp.json").read_text(encoding="utf-8")
     assert "chart_service.py" not in packer
     assert "${PLUGIN_ROOT}/scripts/run-ft-kline.mjs" in manifest
-    assert '"name": "ft-kline"' in (ROOT / "plugins" / "ft-kline" / "plugin.json").read_text(encoding="utf-8")
+    assert '"name": "superkline"' in (ROOT / "plugins" / "ft-kline" / "plugin.json").read_text(encoding="utf-8")
     assert "chart_service.py" in verifier
 
 

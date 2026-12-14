@@ -6,7 +6,7 @@
 
 ## Use with Codex
 
-The plugin displays as **Super K-Line** and keeps its Codex installation ID `ft-kline`. It is available from the **FTShare** marketplace (`ftshare`). Add the GitHub source once, install the plugin, and use the same source for updates. No ZIP download or source build is required. This is a project-maintained marketplace, not a listing in OpenAI's official public plugin directory.
+The plugin displays as **Super K-Line**. The installation ID is `superkline` in the **FtShare** marketplace (`ftshare`). The GitHub steps below require a source containing the new identity; pinned old tags and published ZIPs retain their original identity. Existing users should first read the [migration notes](superkline-migration.md#codex-plugin-id-transition). No ZIP download or source build is required. This is a project-maintained marketplace, not a listing in OpenAI's official public plugin directory.
 
 ### Install and verify
 
@@ -15,7 +15,7 @@ The plugin displays as **Super K-Line** and keeps its Codex installation ID `ft-
 
 ```bash
 codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add ft-kline@ftshare
+codex plugin add superkline@ftshare
 ```
 
 3. Reopen Codex and ask for a daily chart and its data source. During first-time preparation, ask to check Super K-Line runtime status. Desktop users can expand the chart card, search symbols and use the drawing workbench; CLI returns data and analysis.
@@ -33,10 +33,10 @@ Refresh the existing source, install its current plugin version, then reopen Cod
 
 ```bash
 codex plugin marketplace upgrade ftshare
-codex plugin add ft-kline@ftshare
+codex plugin add superkline@ftshare
 ```
 
-If you previously installed `ft-kline@ftshare-local` from a ZIP, disable that old installation in the Plugins page before enabling `ft-kline@ftshare`, so two sources do not expose duplicate tools. The GitHub source needs access to GitHub; first launch also downloads Python dependencies.
+If you previously installed `ft-kline@ftshare`, `ft-kline@ftshare-local`, or the ZIP-based `superkline@ftshare-local`, disable that installation in the Plugins page before enabling `superkline@ftshare`, so two sources do not expose duplicate tools. See the [migration notes](superkline-migration.md#codex-plugin-id-transition) for the identity change and pinned old tags. The GitHub source needs access to GitHub; first launch also downloads Python dependencies.
 
 ### Install a fixed release ZIP
 

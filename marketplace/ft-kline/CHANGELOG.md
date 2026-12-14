@@ -2,6 +2,11 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## 未发布
+
+- Codex 安装标识统一为 `superkline@ftshare`（ZIP 本地源为 `superkline@ftshare-local`）；保留 MCP、资源和存储标识。插件改名需要停用旧安装，不将目录刷新描述为自动改名。
+- 补充固定旧版本标签的源切换到 `main` 的步骤；已发布的 v0.8.1 ZIP 继续使用原标识，不改写发布资产。
+
 ## 0.8.1 - 2026-12-14
 
 - README 直接提供 DSH 包名 `superkline`、Codex 安装方法及可复制给 Agent 的安装提示，移除中转安装网页，下载链接直达 GitHub Releases。

@@ -7,9 +7,9 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const check = process.argv.slice(2).includes('--check')
 if (process.argv.slice(2).some(arg => arg !== '--check')) throw new Error('Usage: node scripts/sync-codex-marketplace.mjs [--check]')
 const catalog = JSON.parse(await readFile(resolve(root, '.agents/plugins/marketplace.json'), 'utf8'))
-const entry = catalog.plugins?.find(plugin => plugin.name === 'ft-kline')
+const entry = catalog.plugins?.find(plugin => plugin.name === 'superkline')
 if (catalog.name !== 'ftshare' || entry?.source?.source !== 'local' || entry.source.path !== './marketplace/ft-kline' ||
-    entry.policy?.installation !== 'AVAILABLE' || !entry.category) throw new Error('Invalid public FTShare marketplace entry')
+    entry.policy?.installation !== 'AVAILABLE' || !entry.category) throw new Error('Invalid public FtShare marketplace entry')
 const destination = resolve(root, entry.source.path)
 const records = await codexPackageFiles(root)
 const expected = new Set(records.map(record => record.path))
@@ -40,4 +40,4 @@ for (const record of records) {
   else { await mkdir(dirname(target), { recursive: true }); await writeFile(target, record.data) }
 }
 if (stale.length) throw new Error(`Stale public plugin snapshot (${stale.join(', ')}). Run pnpm sync:codex-marketplace and commit the result.`)
-console.log(`Public FTShare marketplace ${check ? 'verified' : 'synchronized'}: ${records.length} standalone plugin files`)
+console.log(`Public FtShare marketplace ${check ? 'verified' : 'synchronized'}: ${records.length} standalone plugin files`)
