@@ -1,6 +1,6 @@
 # 跨插件只读自选接口 v1
 
-状态：本次源码已实现，尚未发布到 npm。已发布的 `superkline@0.8.1` 不包含本服务或 `superkline/watchlist` 类型导出，须等待后续发行版本。
+版本要求：`superkline@0.8.2` 起提供本服务及 `superkline/watchlist` 类型导出；`0.8.1` 及更早版本不包含该接口。正式分发状态以 GitHub Release 与 npm 为准。
 
 Super K-Line 在 DeepSeek Harness 内提供 Cordis 服务 `superkline.watchlist.v1`。其他受信任插件可读取同一份自选，无需模型中转、复制自选文件、访问私有 HTTP 路由或读取凭据。它不打开图表，也不修改收藏夹或发起交易。
 

@@ -40,14 +40,14 @@ codex plugin add superkline@ftshare
 
 ### 固定版本 ZIP 安装
 
-如需固定在发布版本，也可从 [v0.8.1 发布页](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.1) 下载 `ft-kline-v0.8.1.zip` 和同名 SHA-256 文件，核对后解压到长期保留的目录。将下面路径换成实际解压目录；含空格时保留引号：
+如需固定在发布版本，也可从 [v0.8.2 发布页](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.2) 下载 `ft-kline-v0.8.2.zip` 和同名 SHA-256 文件，核对后解压到长期保留的目录。将下面路径换成实际解压目录；含空格时保留引号：
 
 ```bash
-codex plugin marketplace add "/absolute/path/ft-kline-v0.8.1"
+codex plugin marketplace add "/absolute/path/ft-kline-v0.8.2"
 codex plugin add ft-kline@ftshare-local
 ```
 
-重新打开 Codex 后即可使用。ZIP 源标识为 `ftshare-local`，与公开 GitHub 源 `ftshare` 分开维护。DSH 沿用 `dsh-kline-v0.8.1.tgz` 安装包及下文的 DSH 安装方式。
+重新打开 Codex 后即可使用。ZIP 源标识为 `ftshare-local`，与公开 GitHub 源 `ftshare` 分开维护。DSH 沿用 `dsh-kline-v0.8.2.tgz` 安装包及下文的 DSH 安装方式。
 
 ### 首次准备与运行模式
 
@@ -75,7 +75,7 @@ Codex 依次使用：
 
 v0.6.12 见[发布说明](release-notes-v0.6.12.md)、[验收记录](release-acceptance-v0.6.12.md)与[npm 发布准备](npm-release.md)。
 
-已发布版本内容、自动化验证和桌面验收见 [v0.8.1 发布说明](release-notes-v0.8.1.md) 与 [验收说明](release-acceptance-v0.8.1.md)。
+已发布版本内容、自动化验证和桌面验收见 [v0.8.2 发布说明](release-notes-v0.8.2.md) 与 [验收说明](release-acceptance-v0.8.2.md)。
 
 ## 开始使用 DSH 版
 

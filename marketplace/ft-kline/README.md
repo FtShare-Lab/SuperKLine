@@ -141,7 +141,7 @@
 
 [![DSH 自选分组与标的](docs/images/superkline/watchlist.png)](docs/images/superkline/watchlist.png)
 
-**跨插件自选共享（尚未发布）：** 当前源码为 DeepSeek Harness 提供只读接口，可让其他受信任插件读取同一份分组与标的。本机用户需先开启共享，并可限制分组；Codex 自选仍限当前连接。见[接入说明](docs/watchlist-sharing.md)。
+**跨插件自选共享（0.8.2 起）：** 当前源码为 DeepSeek Harness 提供只读接口，可让其他受信任插件读取同一份分组与标的。本机用户需先开启共享，并可限制分组；Codex 自选仍限当前连接。见[接入说明](docs/watchlist-sharing.md)。
 
 ## 安装
 
