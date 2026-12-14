@@ -182,7 +182,7 @@ codex plugin add superkline@ftshare
 Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install superkline@ftshare. Update an existing installation; if it still uses ft-kline, follow the repository migration notes and enable only one copy. Preserve existing settings. Tell me when approval or a restart is needed.
 ```
 
-Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition-pending) to avoid enabling both installations.**
+Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
 
 ### Requirements and other installation methods
 

@@ -6,7 +6,7 @@
 
 ## 在 Codex 中使用
 
-Codex 插件目录中的显示名为 **Super K-Line**，本分支的安装标识为 `superkline`，公开源名称为 **FtShare**（标识 `ftshare`）。标识切换尚未上线；正式源切换后可按以下步骤安装，旧版用户先看[迁移说明](superkline-migration.md#codex-插件标识切换待上线)。无需下载 ZIP 或构建源码。该源由本项目维护，尚未上架 OpenAI 官方公共插件目录。
+Codex 插件目录中的显示名为 **Super K-Line**，安装标识为 `superkline`，公开源名称为 **FtShare**（标识 `ftshare`）。本指南的 GitHub 源步骤对应含新标识的代码；固定旧标签和已发布 ZIP 仍使用原标识，旧版用户先看[迁移说明](superkline-migration.md#codex-插件标识切换)。无需下载 ZIP 或构建源码。该源由本项目维护，尚未上架 OpenAI 官方公共插件目录。
 
 ### 安装、启动与验证
 
@@ -36,7 +36,7 @@ codex plugin marketplace upgrade ftshare
 codex plugin add superkline@ftshare
 ```
 
-如果此前安装的是 `ft-kline@ftshare`、`ft-kline@ftshare-local` 或 ZIP 版 `superkline@ftshare-local`，请在插件页面停用旧安装，再启用 `superkline@ftshare`，避免同时加载两份工具。标识切换与固定旧标签的处理见[迁移说明](superkline-migration.md#codex-插件标识切换待上线)。GitHub 源需要访问 GitHub；首次启动还需要联网下载 Python 依赖。
+如果此前安装的是 `ft-kline@ftshare`、`ft-kline@ftshare-local` 或 ZIP 版 `superkline@ftshare-local`，请在插件页面停用旧安装，再启用 `superkline@ftshare`，避免同时加载两份工具。标识切换与固定旧标签的处理见[迁移说明](superkline-migration.md#codex-插件标识切换)。GitHub 源需要访问 GitHub；首次启动还需要联网下载 Python 依赖。
 
 ### 固定版本 ZIP 安装
 

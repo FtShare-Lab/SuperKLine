@@ -6,7 +6,7 @@
 
 ## Use with Codex
 
-The plugin displays as **Super K-Line**. This branch prepares the installation ID `superkline` in the **FtShare** marketplace (`ftshare`); the identity change is not live yet. Use the steps below after the source switches; existing users should first read the [migration notes](superkline-migration.md#codex-plugin-id-transition-pending). No ZIP download or source build is required. This is a project-maintained marketplace, not a listing in OpenAI's official public plugin directory.
+The plugin displays as **Super K-Line**. The installation ID is `superkline` in the **FtShare** marketplace (`ftshare`). The GitHub steps below require a source containing the new identity; pinned old tags and published ZIPs retain their original identity. Existing users should first read the [migration notes](superkline-migration.md#codex-plugin-id-transition). No ZIP download or source build is required. This is a project-maintained marketplace, not a listing in OpenAI's official public plugin directory.
 
 ### Install and verify
 
@@ -36,7 +36,7 @@ codex plugin marketplace upgrade ftshare
 codex plugin add superkline@ftshare
 ```
 
-If you previously installed `ft-kline@ftshare`, `ft-kline@ftshare-local`, or the ZIP-based `superkline@ftshare-local`, disable that installation in the Plugins page before enabling `superkline@ftshare`, so two sources do not expose duplicate tools. See the [migration notes](superkline-migration.md#codex-plugin-id-transition-pending) for the identity change and pinned old tags. The GitHub source needs access to GitHub; first launch also downloads Python dependencies.
+If you previously installed `ft-kline@ftshare`, `ft-kline@ftshare-local`, or the ZIP-based `superkline@ftshare-local`, disable that installation in the Plugins page before enabling `superkline@ftshare`, so two sources do not expose duplicate tools. See the [migration notes](superkline-migration.md#codex-plugin-id-transition) for the identity change and pinned old tags. The GitHub source needs access to GitHub; first launch also downloads Python dependencies.
 
 ### Install a fixed release ZIP
 
