@@ -2,7 +2,9 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## 0.8.1 - 发布候选（未发布）
+## 0.8.1 - 2026-12-14
+
+- README 直接提供 DSH 包名 `superkline`、Codex 安装方法及可复制给 Agent 的安装提示，移除中转安装网页，下载链接直达 GitHub Releases。
 
 - 移除 DSH 宿主版本限制，避免宿主频繁更新后仅因版本声明被拦截安装；保留 Node.js／Python 要求和权限校验。
 - 增加 DSH `0.3.0-rc.1` 的持续安装验收，并说明真实测试范围。

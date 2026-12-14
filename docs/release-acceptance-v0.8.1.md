@@ -1,6 +1,6 @@
-# 0.8.1 发布候选验收
+# 0.8.1 发布前验收记录
 
-2026-12-14，本地 `test` 分支准备。未推送、未打 tag、未发布 npm。
+2026-12-14，在 `test` 分支完成下述发布前验收；记录验收时尚未打 tag 或发布 npm。正式分发状态以 [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases) 和 [npm](https://www.npmjs.com/package/superkline) 为准。
 
 ## 改动
 
@@ -27,6 +27,6 @@
 
 ## 发布边界
 
-这是待审核候选，不是线上版本。正式发布前仍需通过相关 CI、审核并合入 `main`，随后按授权创建发行标签和发布 npm，校验官方源与镜像。
+[PR #46](https://github.com/FtShare-Lab/SuperKLine/pull/46) 已通过最新一轮 12/12 检查，并以 merge commit `204c2d2` 合入 `main`。macOS Python 3.11 首次因 hosted runner 容量不足、未执行任何步骤而取消；单项重跑后通过。发布时仍须核对发行附件，再发布 npm 并校验官方源与镜像。
 
-市场旧包映射恢复与跨包名迁移另由上游现有 PR 处理，本候选不修改线上市场。
+市场旧包映射恢复与跨包名迁移另由上游现有 PR 处理，本次发布不修改线上市场。
