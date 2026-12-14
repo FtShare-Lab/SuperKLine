@@ -18,9 +18,26 @@
 ## 其他安装方式与兼容范围
 
 - DSH 市场通过条目的 `previousNpm` 识别旧包。普通 npm 更新不会跨包名迁移。
-- **Codex 用户**继续通过原市场更新 `ft-kline@ftshare`。目录显示名为 `Super K-Line`，图表内按当前界面语言显示名称。插件和 MCP 的内部标识保留，原有安装无需改名。Codex 会话内的数据仍遵循原有的会话生命周期。
+- **Codex 用户**：已发布版本仍使用 `ft-kline@ftshare`；本分支将安装标识统一为 `superkline@ftshare`，尚未切换正式源。请按下文切换说明处理，不同时启用两份。MCP、运行时与存储标识保留；Codex 会话数据仍遵循原有生命周期。
 - **通过源码、压缩包或本地路径安装的用户**不属于上述 npm 来源迁移的覆盖范围。请保留原安装和配置，不要同时启用新旧两份。
 - 切换浏览器、访问端口、宿主配置或清除站点存储可能改变可见的界面偏好。此次改名保留原存储键、路由、工作台标识和 `DSH_KLINE_*` 环境变量。
+
+## Codex 插件标识切换（待上线）
+
+本分支将 Codex 安装标识由 `ft-kline@ftshare` 改为 `superkline@ftshare`，ZIP 本地源相应改为 `superkline@ftshare-local`。这不是已发布的新版本；正式 `main` 源完成切换前，不要执行新版安装步骤。
+
+仓库改名与插件改名是两件事：GitHub 旧地址会跳转至 `FtShare-Lab/SuperKLine`；插件名称变化则会产生不同的安装身份，不能承诺普通更新会自动改名。MCP 名称 `ft-kline`、资源 URI、运行时缓存位置与环境变量保持兼容，不改动用户凭据文件。Codex 的插件安装缓存仍按新标识单独建立；新身份可能需要重新授权，连接内存状态不承诺跨会话迁移。
+
+上线后的切换步骤：
+
+1. 检查旧源跟踪的是 `main` 还是固定版本标签。固定在 `v0.6.8` 等标签的源，刷新仍会留在该标签，这是固定版本的预期行为。
+2. 如需改为跟踪 `main`，先用 `codex plugin marketplace remove ftshare` 移除源登记，再运行 `codex plugin marketplace add FtShare-Lab/SuperKLine --ref main`。这里只重登记源，不使用 `codex plugin remove` 卸载旧插件。
+3. 运行 `codex plugin marketplace upgrade ftshare`，再安装 `codex plugin add superkline@ftshare`。在插件页停用旧 `ft-kline` 安装，仅启用新标识；重新打开会话，确认没有重复工具。目录刷新与安装更新是两个独立步骤。
+4. 若仍使用旧版正式源，继续保留原插件。不要把找不到 `superkline` 当作凭据或行情数据丢失，也不要清空缓存、设置或自选来解决。
+
+## Codex plugin ID transition (pending)
+
+This branch prepares `superkline@ftshare` (`superkline@ftshare-local` for ZIP installations). Released versions still use `ft-kline`. Wait until the source on `main` has switched before installing the new identity. A repository redirect does not rename an installed plugin. After refreshing the source and installing the new identity, disable the old one in the Plugins page and start a new session; do not enable both. MCP, resource and runtime/storage identifiers stay unchanged. A source pinned to an old tag must be re-registered with `--ref main` to follow new versions; refreshing a tag does not move it to `main`.
 
 ## 维护者的切换顺序
 
@@ -66,7 +83,7 @@ node scripts/smoke-superkline-migration.mjs "$TMPDIR/ftshare-lab-dsh-kline-0.7.1
 
 ## English
 
-superkline@0.8.0 is published and verified on the official registry and mirror. Public catalog migration is pending upstream PR #22526. Existing users should keep their v0.7.1 installation until the migration offer is deployed. For npm installations managed by the DSH market, confirm the source migration there and restart the same host profile. No manual uninstall or second installation is required. A plain npm update cannot switch package names. Codex keeps its existing installation identity, `ft-kline@ftshare`. Local checkouts and archive installs are outside the DSH market migration test.
+superkline@0.8.0 is published and verified on the official registry and mirror. Public catalog migration is pending upstream PR #22526. Existing users should keep their v0.7.1 installation until the migration offer is deployed. For npm installations managed by the DSH market, confirm the source migration there and restart the same host profile. No manual uninstall or second installation is required. A plain npm update cannot switch package names. Released Codex versions still use `ft-kline@ftshare`. This branch prepares `superkline@ftshare`; see the pending transition below. The MCP and runtime identifiers remain unchanged. Local checkouts and archive installs are outside the DSH market migration test.
 
 The smoke test above uses the released old package, a locally built candidate, an isolated DSH Web profile, and the real market migration handler. It compares watchlists and provider configuration across a restart. Its optional browser checks cover theme, price colors, onboarding and the watchlist panel at the same origin. A separate macOS Desktop 0.2.2-rc.5 test used the Installed tab in Plugin Market 1.86.1 to migrate v0.7.1 to the local candidate. After a full app restart, all three symbols, the default group and two custom groups, provider settings, theme and price colors were retained. Only the new package was enabled. The test used a synthetic key and an isolated catalog.
 
@@ -88,3 +105,16 @@ Release packages 和 Cross-platform install 两条 workflow 在新仓库保持 a
 README、使用指南、图表帮助入口和最新版本查询地址改为新仓库。旧存储键、环境变量、安装标识和 utm_source=dsh_kline 保留。公开 npm 安装说明继续使用稳定版旧包，市场迁移尚未切换。
 
 链接调整后的完整回归通过，Node 552 项，Python 776 项及 372 子测试，1 项跳过。构建、市场副本、DSH 临时 Web profile 安装和 Codex ZIP 全新安装检查通过。本轮未执行新 tag、npm 上传或公开市场切换。
+
+## Codex 旧源与新标识验收（2026-12-14）
+
+使用本机 Codex CLI `0.177.4` 检查日常已安装源。源地址确为旧仓库 `https://github.com/FTShare-Lab/dsh_kline.git`，插件为 `ft-kline@ftshare`、版本 `0.6.8`；源安装记录固定在 `v0.6.8`，提交为 `720df7f`。
+
+- 初次执行真实 `marketplace upgrade ftshare` 返回无错误，但再次安装仍为 `0.6.8`：固定标签不会自动变成 `main`。
+- 保留旧 GitHub URL，使用 CLI 重登记源并指定 `--ref main`，再执行目录刷新和 `plugin add ft-kline@ftshare`。日常安装成功更新到 `0.8.1`，源提交为 `814267225077e0c0fdcfb37b944d634485679997`，与新仓库 `main` 一致。源记录仍保存旧 URL，证明通过仓库跳转完成更新。
+- 在临时 `CODEX_HOME` 中安装真实旧版 `0.8.1`，移除该临时环境的旧插件后，将源切换到本分支本地目录并安装 `superkline@ftshare`。CLI 返回正确新标识，启用列表仅一项；两份插件 manifest 均为 `superkline`，MCP 名称仍为 `ft-kline`。本次未将日常插件换成未发布的新标识。
+- 日常安装缓存、候选 ZIP 与候选市场目录分别通过隔离的 Desktop/CLI MCP 启动验收：首次工具目录、运行就绪、health、合成行情分析，以及 Desktop 的资源读取和受保护绘图准备。测试未请求真实账户行情或写入真实图表。
+
+完整回归通过：Node 552 项；Python 776 项、372 子测试，1 项跳过。构建、候选 ZIP 和市场副本校验通过。
+
+这是 CLI 安装/更新与 MCP 协议验收，不代表已经验证所有 Codex 版本的 GUI 更新按钮、原生图表像素或自动改名。新标识仍为未发布候选；本轮没有创建版本标签、GitHub Release 或上传 npm。

@@ -1,8 +1,8 @@
 {
   "name": "ftshare-local",
-  "interface": { "displayName": "FTShare Local" },
+  "interface": { "displayName": "FtShare Local" },
   "plugins": [{
-    "name": "ft-kline",
+    "name": "superkline",
     "source": { "source": "local", "path": "./" },
     "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
     "category": "Productivity"

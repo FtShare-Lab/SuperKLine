@@ -1,9 +1,9 @@
-# FTShare GitHub plugin source
+# FtShare GitHub plugin source
 
 `ft-kline/` is the complete, installable Codex plugin snapshot. It is generated
 from the same allowlist and files as the Codex ZIP, with no source build required
 on the user's machine. The root `.agents/plugins/marketplace.json` exposes it as
-`ft-kline@ftshare`.
+`superkline@ftshare`.
 
 Edit canonical runtime files at the repository root and plugin manifests under
 `plugins/ft-kline/`, then run:

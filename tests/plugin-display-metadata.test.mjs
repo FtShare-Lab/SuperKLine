@@ -29,7 +29,7 @@ test('shipped header and welcome embed the same packaged icon without a new HTTP
   for(const image of images)assert.equal(Buffer.from(image[1],'base64').toString('utf8'),icon)
 })
 
-test('single-name catalog entries use the same brand and retain their installation IDs',()=>{
+test('single-name catalog entries use the same brand and use the Super K-Line installation name',()=>{
   const read=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'))
   const market=read('../docs/market-listing.json')
   assert.equal(market.name,'Super K-Line')
@@ -40,6 +40,15 @@ test('single-name catalog entries use the same brand and retain their installati
   const plugin=read('../plugins/ft-kline/plugin.json')
   assert.equal(codex.interface.displayName,'Super K-Line')
   assert.equal(plugin.extensions['com.openai'].interface.displayName,codex.interface.displayName)
-  assert.equal(codex.name,'ft-kline')
+  assert.equal(codex.name,'superkline')
   assert.equal(plugin.name,codex.name)
+  for (const [path, name] of [['../.agents/plugins/marketplace.json','ftshare'],['../plugins/ft-kline/.agents/plugins/marketplace.json','ftshare-local']]) {
+    const catalog=read(path)
+    assert.equal(catalog.name,name)
+    assert.deepEqual(catalog.plugins.map(entry=>entry.name),['superkline'])
+  }
+  // Changing the installation name must not create a second runtime identity.
+  for (const path of ['../plugins/ft-kline/mcp.json','../plugins/ft-kline/.mcp.json']) {
+    assert.deepEqual(Object.keys(read(path).mcpServers),['ft-kline'])
+  }
 })
