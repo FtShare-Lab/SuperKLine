@@ -94,12 +94,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.2.2-rc.5', '0.2.3-alpha.3']
+        dsh: ['0.2.2-rc.5', '0.2.3-alpha.3', '0.3.0-rc.1']
+        include:
+          - dsh: '0.3.0-rc.1'
+            node: '24.22.3'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node || '22' }}
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

@@ -107,7 +107,8 @@
     "docs/release-notes-v0.7.1.md",
     "docs/release-acceptance-v0.7.1.md",
     "docs/release-notes-v0.8.0.md",
-    "docs/watchlist-workflows.md"
+    "docs/watchlist-workflows.md",
+    "docs/dsh-0.3-compatibility.md"
   ],
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -173,7 +174,7 @@
   "packageManager": "pnpm@11.7.0",
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.1.5-rc.2 <0.3.0-0"
+    "dsh": ">=0.1.5-rc.2 <0.3.0-0 || 0.3.0-rc.1"
   },
   "scripts": {
     "bootstrap": "node ./scripts/run-dsh-kline.mjs --prepare-project",
