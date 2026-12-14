@@ -149,9 +149,9 @@ Supports macOS, Linux, and native Windows. First launch downloads dependencies a
 
 ### DeepSeek Harness
 
-Requires **Node.js 22.19+** and **Python 3.11+**. The host's own Node.js requirements also apply. The current source omits the `engines.dsh` version restriction so DSH updates are not blocked solely by that declaration. Continuous installation checks cover `0.1.5-rc.2`, `0.2.2-rc.5`, `0.2.3-alpha.3`, and `0.3.0-rc.1`; this does not mean every host version is verified. The `0.3.0-rc.1` check uses Node.js `24.22.3`; Desktop UI and conversation switching still need testing.
+Requires **Node.js 22.19+** and **Python 3.11+**. The host's own Node.js requirements also apply. The current source omits the `engines.dsh` version restriction so DSH updates are not blocked solely by that declaration. Continuous installation checks cover `0.1.5-rc.2`, `0.2.2-rc.5`, `0.2.3-alpha.3`, and `0.3.0-rc.1`; this does not mean every host version is verified. Web installation on `0.3.0-rc.1` was checked with Node.js `24.22.3`, followed by Desktop UI drawing and ordinary conversation switching. See the [0.8.1 candidate validation record](docs/release-acceptance-v0.8.1.md).
 
-**Published `superkline@0.8.0` does not declare support for DSH `0.3.0-rc.1`**, so the new host blocks installation. The compatibility patch is not published yet. Keep your existing configuration and wait for a compatible release; uninstalling is unnecessary. See the [compatibility validation record](docs/dsh-0.3-compatibility.md).
+**Published `superkline@0.8.0` does not declare support for DSH `0.3.0-rc.1`**, so the new host blocks installation. `0.8.1` is a local [release candidate](docs/release-notes-v0.8.1.md) and is not published yet. Keep your existing configuration; uninstalling is unnecessary. See the [compatibility validation record](docs/dsh-0.3-compatibility.md).
 
 **New installations in DeepSeek Harness Desktop.** Open **Plugins → Add plugin**, enter `superkline@0.8.0`, and enable it. **Existing old-package users should wait for public market migration**, keeping their current installation. Once the migration offer is live, confirm it on the existing entry and restart without uninstalling. Bundle users should update through their bundle.
 

@@ -29,6 +29,7 @@ const allowlist = [
   'docs/release-notes-v0.6.18.md', 'docs/release-acceptance-v0.6.18.md',
   'docs/release-notes-v0.6.19.md', 'docs/release-acceptance-v0.6.19.md', 'docs/ftshare-url-migration.md',
   'docs/release-notes-v0.8.0.md', 'docs/dsh-0.3-compatibility.md',
+  'docs/release-notes-v0.8.1.md', 'docs/release-acceptance-v0.8.1.md',
   'docs/release-notes-v0.7.1.md', 'docs/release-acceptance-v0.7.1.md',
   'docs/release-notes-v0.7.0.md', 'docs/release-acceptance-v0.7.0.md', 'docs/runtime-desktop-acceptance-2026-12-09.md',
   'docs/installation-troubleshooting.md', 'docs/installation-troubleshooting.en.md',
