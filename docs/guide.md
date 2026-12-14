@@ -40,14 +40,14 @@ codex plugin add ft-kline@ftshare
 
 ### 固定版本 ZIP 安装
 
-如需固定在发布版本，也可从 [v0.6.8 发布页](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.6.8) 下载 `ft-kline-v0.6.8.zip` 和同名 SHA-256 文件，核对后解压到长期保留的目录。将下面路径换成实际解压目录；含空格时保留引号：
+如需固定在发布版本，也可从 [v0.8.1 发布页](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.1) 下载 `ft-kline-v0.8.1.zip` 和同名 SHA-256 文件，核对后解压到长期保留的目录。将下面路径换成实际解压目录；含空格时保留引号：
 
 ```bash
-codex plugin marketplace add "/absolute/path/ft-kline-v0.6.8"
+codex plugin marketplace add "/absolute/path/ft-kline-v0.8.1"
 codex plugin add ft-kline@ftshare-local
 ```
 
-重新打开 Codex 后即可使用。ZIP 源标识为 `ftshare-local`，与公开 GitHub 源 `ftshare` 分开维护。DSH 沿用 `dsh-kline-v0.7.1.tgz` 安装包及下文的 DSH 安装方式。
+重新打开 Codex 后即可使用。ZIP 源标识为 `ftshare-local`，与公开 GitHub 源 `ftshare` 分开维护。DSH 沿用 `dsh-kline-v0.8.1.tgz` 安装包及下文的 DSH 安装方式。
 
 ### 首次准备与运行模式
 
@@ -75,7 +75,7 @@ Codex 依次使用：
 
 v0.6.12 见[发布说明](release-notes-v0.6.12.md)、[验收记录](release-acceptance-v0.6.12.md)与[npm 发布准备](npm-release.md)。
 
-已发布版本内容、自动化验证和桌面验收见 [v0.6.8 发布说明](release-notes-v0.6.8.md) 与 [验收说明](release-acceptance-v0.6.8.md)。
+已发布版本内容、自动化验证和桌面验收见 [v0.8.1 发布说明](release-notes-v0.8.1.md) 与 [验收说明](release-acceptance-v0.8.1.md)。
 
 ## 开始使用 DSH 版
 
@@ -83,15 +83,17 @@ v0.6.5 为宿主开发者提供可选的图表面板挂载接口，支持外部�
 
 ### 1. 安装并启用
 
-桌面版请在应用内插件市场安装。Super K-Line 开发预览尚未发布，公开稳定版仍以 `dsh_kline` 收录。改名上线后，请在原市场条目确认迁移，无需先卸载。以下 GitHub 安装命令仅用于独立 DSH Web：
+Desktop 打开「插件 → 添加插件」，输入 `superkline`，安装并启用。也可[复制 README 中的 AI 安装提示](../README.md#安装)让 Agent 代装。旧包或组合包用户通过原入口升级，避免另装第二份；见[迁移说明](superkline-migration.md)。
+
+以下命令仅用于独立 DSH Web：
 
 ```bash
-dsh plugin --profile web add github:FtShare-Lab/SuperKLine
+dsh plugin --profile web add superkline
 ```
 
-首次启动会自动准备所需运行环境。以后有新版本时，在插件市场或设置页更新即可。
+首次启动会寻找可用的 Python 3.11+ 并自动准备插件依赖。以后有新版本时，在插件市场或设置页更新即可。
 
-插件支持 macOS、Linux 和原生 Windows。用户需要先安装可运行的 DSH Web，以及 Python 3.11 或更高版本；Windows 推荐使用 [python.org](https://www.python.org/downloads/windows/) 安装包并启用 Python Launcher。插件不要求 Git Bash 或 WSL。首次启动的依赖安装日志位于用户缓存目录下的 `dsh_kline/bootstrap.log`；Windows 默认为 `%LOCALAPPDATA%\dsh_kline\bootstrap.log`。
+插件支持 macOS、Linux 和原生 Windows。Desktop 用户使用现有应用即可；独立 Web 用户需先安装 DSH Web。两种方式均需可用的 Python 3.11 或更高版本；Windows 推荐使用 [python.org](https://www.python.org/downloads/windows/) 安装包并启用 Python Launcher。插件不要求 Git Bash 或 WSL。首次启动的依赖安装日志位于用户缓存目录下的 `dsh_kline/bootstrap.log`；Windows 默认为 `%LOCALAPPDATA%\dsh_kline\bootstrap.log`。
 
 [![开发版的设置与简介](images/superkline/settings.png)](images/superkline/settings.png)
 
@@ -268,11 +270,3 @@ FTShare 只是默认适配器，不是分析引擎的前提。调用方可以把
 这些参数随用户主动打开官网的链接发送，不包括 Key、标的、对话或用户标识，也不发起后台统计请求。是否展示访问或注册归因，取决于 FTShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
 
 参考：[下游组合包的申请入口](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/packages/dsh-fft-bundle/README.md)与 [v1.0.4 变更](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/CHANGELOG.md)。
-
-## 推广链接与渠道统计
-
-[公开安装入口](https://ft-kline-links.zippymarshmallow.chatgpt.site/)支持 DSH 与 Codex；[统计后台](https://ft-kline-links.zippymarshmallow.chatgpt.site/admin)仅站点所有者的 ChatGPT 账号可访问。后台提供 7／30／90 天汇总、CSV 导出和推广链接生成器。
-
-例如分享：`https://ft-kline-links.zippymarshmallow.chatgpt.site/?utm_source=dsh_kline&utm_medium=x&utm_campaign=evergreen&utm_content=post`。产品来源 `utm_source` 固定为 `dsh_kline`，`utm_medium` 区分 github、x、wechat、dsh-marketplace、codex-marketplace 等渠道；`/go/npm`、`/go/release`、`/go/github`、`/go/codex` 和 `/go/ftshare` 为固定目标跳转入口。
-
-独立服务只保存按日、来源、活动及入口汇总的访问、出站点击和成功复制命令次数，排除已知预览机器人与预加载。次数不代表独立用户或实际安装；浏览器限制或统计服务故障可能少计，历史下载不能补录来源。计数表不保存 API Key、对话、标的、访问者身份、IP 或 User-Agent；已安装插件不会后台上报。插件的 FTShare 申请链接仍直达官网，不依赖推广服务。

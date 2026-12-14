@@ -6,13 +6,13 @@ Without a key, public sources cover selected A-share, Hong Kong and US historica
 
 [简体中文](README.md) · English
 
-[![Cross-platform tests](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) [![npm monthly downloads](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) [![Latest release](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://ft-kline-links.zippymarshmallow.chatgpt.site/go/release?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-en) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
+[![Cross-platform tests](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) [![npm monthly downloads](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) [![Latest release](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-en) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
 
 [Watchlist scans](#watchlist-scans) · [Drawing tools](#supported-drawing-tools) · [Agent drawing examples](#natural-language-drawing-in-action) · [Drawing workbench](#drawing-workbench-and-price-patterns) · [Market and comparison](#market-overview-and-chart-comparison) · [Install](#install) · [Community](#community-and-feedback) · [Documentation](#documentation)
 
 **Install from npm as `superkline`; the npm and Release badges above show the latest published version.** Public market migration is pending rollout. Existing `@ftshare-lab/dsh-kline` users should keep their installation and wait for the migration offer, without adding a second copy. See the [upgrade procedure and test coverage](docs/superkline-migration.md#english).
 
-[Installation and downloads](https://ft-kline-links.zippymarshmallow.chatgpt.site/?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-install-en) · For DSH and Codex.
+**Quick install:** Enter `superkline` on the DSH Desktop plugin page, or [copy the AI installation prompt](#install).
 
 [![Shanghai Composite daily candles and indicators in Super K-Line](docs/images/superkline/en/chart.png)](docs/images/superkline/en/chart.png)
 
@@ -143,50 +143,69 @@ Market values reflect the local DSH Desktop session at capture time.
 
 ## Install
 
-Supports macOS, Linux, and native Windows. First launch downloads dependencies and may take several minutes.
+### DeepSeek Harness Desktop (recommended)
 
-**The plugin does not install Python itself.** Any working Python 3.11+ (including 3.12 or 3.13) can be used; a separate 3.11 installation is unnecessary. The plugin creates an isolated environment and installs its dependencies. On Windows it also tries a standard host-provided Python with `venv/ensurepip`. If none is usable, the plugin package may install but its quote, indicator, and drawing backend cannot start. Registering with FTShare or entering a key does not fix a missing interpreter. Install [Python 3.11+](https://www.python.org/downloads/) and restart Desktop; see [startup troubleshooting](docs/installation-troubleshooting.en.md#python-runtime).
+Open **Plugins → Add plugin**, enter the package name below, install and enable it, then restart when prompted:
 
-### DeepSeek Harness
-
-Requires **Node.js 22.19+** and **Python 3.11+**. The host's own Node.js requirements also apply. The current source omits the `engines.dsh` version restriction so DSH updates are not blocked solely by that declaration. Continuous installation checks cover `0.1.5-rc.2`, `0.2.2-rc.5`, `0.2.3-alpha.3`, and `0.3.0-rc.1`; this does not mean every host version is verified. Web installation on `0.3.0-rc.1` was checked with Node.js `24.22.3`, followed by Desktop UI drawing and ordinary conversation switching. See the [0.8.1 validation record](docs/release-acceptance-v0.8.1.md).
-
-**Published `superkline@0.8.0` does not declare support for DSH `0.3.0-rc.1`**, so the new host blocks installation. `0.8.1` removes this version restriction; see the [release notes](docs/release-notes-v0.8.1.md). Update from the same Desktop plugin page and restart when prompted. Keep your existing configuration; uninstalling is unnecessary. See the [compatibility validation record](docs/dsh-0.3-compatibility.md).
-
-**New installations in DeepSeek Harness Desktop.** Open **Plugins → Add plugin**, enter `superkline@0.8.0`, and enable it. **Existing old-package users should wait for public market migration**, keeping their current installation. Once the migration offer is live, confirm it on the existing entry and restart without uninstalling. Bundle users should update through their bundle.
-
-**Standalone DSH Web (current public release):** Install DSH Web, then run:
-
-```bash
-dsh plugin --profile web add superkline@0.8.0
+```text
+superkline
 ```
 
-GitHub installation is also available:
+#### Install with your AI agent (copy prompt)
 
-```bash
-dsh plugin --profile web add github:FtShare-Lab/SuperKLine
+Paste this into your DSH conversation:
+
+```text
+Install and enable the npm plugin superkline in this DSH Desktop. If already installed, update it without uninstalling; preserve watchlists, groups and settings. If the old @ftshare-lab/dsh-kline package or the financial-workbench bundle is present, check its migration or update entry first and avoid duplicate installations. Tell me when approval or a restart is needed.
 ```
 
-For the public stable release, version and download information depend on catalog synchronization. See the [npm package](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) for the published version; downloads are not unique installations.
+The agent needs plugin-management or terminal access. Complete installation confirmations and restarts when the host requests them.
 
-[![Super K-Line name and supported hosts in Settings](docs/images/superkline/en/settings.png)](docs/images/superkline/en/settings.png)
+**Existing users:** If you use `@ftshare-lab/dsh-kline` or the financial-workbench bundle, update through its existing entry or bundle rather than adding a second copy. See the [upgrade guide](docs/superkline-migration.md).
 
-After enabling the plugin, use the **candlestick button** or ask for a chart in chat. In 0.8.0, the right sidebar’s **+ → Super K-Line** opens the same chart directly. To make the workspace tab your default, choose **Settings → Chart interface → Workspace tab**. Recent Desktop versions provide native tabs without Better Sidebar.
+After installation, click the **candlestick button** or ask “Open China Merchants Bank's daily chart.” The right sidebar's **+ → Super K-Line** also opens the chart; choose your preferred entry under **Settings → Chart interface**.
 
 [![Super K-Line with the Shanghai Composite open in a DSH Desktop workspace tab](docs/images/superkline/en/workbench.png)](docs/images/superkline/en/workbench.png)
 
-**Financial workbench bundle:** [FT Financial Workbench](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem&utm_content=readme-bundle-en) integrates this plugin as a dependency, alongside FTShare data tools, inline charts, and A-share/commodity-futures paper trading. Follow the bundle's component-management instructions and avoid adding a second copy of the plugin to the same DSH profile. See its repository for supported host and component versions.
-
 ### Codex
 
-Install a plugin-capable Codex, Git, **Node.js 22.19+**, and **Python 3.11+**:
+Add the plugin source and install from a terminal:
 
 ```bash
 codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
 codex plugin add ft-kline@ftshare
 ```
 
-Reopen Codex and ask “Open China Merchants Bank's daily chart.” FTShare is this project's public GitHub plugin source.
+**Ask your agent to install it:** Paste this into a Codex session with plugin-management access:
+
+```text
+Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install ft-kline@ftshare. If already installed, update it without duplicating the source or plugin, and preserve existing settings. Tell me when approval or a restart is needed.
+```
+
+Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID remains `ft-kline@ftshare`; `superkline` is the npm installation name for DSH.**
+
+### Requirements and other installation methods
+
+Supports macOS, Linux, and native Windows. **Python 3.11+** is required; an existing 3.12 or 3.13 installation works. The plugin installs its dependencies, not Python itself; first launch may take a few minutes. Standalone Web and Codex also need **Node.js 22.19+**, while the host's own requirements still apply. See [installation troubleshooting](docs/installation-troubleshooting.en.md).
+
+For DSH `0.3.0-rc.1`, use `0.8.1` or later. The host blocks `0.8.0` because of its version declaration. See [compatibility validation](docs/dsh-0.3-compatibility.md).
+
+<details>
+<summary>Standalone DSH Web commands (not for Desktop)</summary>
+
+```bash
+dsh plugin --profile web add superkline
+```
+
+You can also install from GitHub:
+
+```bash
+dsh plugin --profile web add github:FtShare-Lab/SuperKLine
+```
+
+</details>
+
+**Bundle:** [FT Financial Workbench](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem&utm_content=readme-bundle-en) includes this plugin. Follow its component-management instructions if you use the bundle.
 
 | Host | Interactive chart and manual drawing | Chat-driven drawing | Quotes and structured analysis |
 | --- | --- | --- | --- |
@@ -194,7 +213,7 @@ Reopen Codex and ask “Open China Merchants Bank's daily chart.” FTShare is t
 | Codex Desktop | Inside an App card | Yes | Yes |
 | Codex CLI | No canvas | No chart writes | Yes |
 
-See the [complete guide](docs/guide.en.md) for pinned archives, updates, migration, and startup troubleshooting. For missing lockfile entries or pnpm policy errors, use the [read-only log diagnostic and recovery guide](docs/installation-troubleshooting.en.md); it does not modify profiles.
+See the [full guide](docs/guide.en.md) for more options.
 
 ## Data and scope
 
@@ -226,4 +245,4 @@ According to the contributor, this invitation is valid until **2026-12-21**; WeC
 | Website links and attribution | [UTM details](docs/utm-attribution.md) |
 | Releases and acceptance | [Changelog](CHANGELOG.md) · [v0.7.1 release notes](docs/release-notes-v0.7.1.md) · [Acceptance](docs/release-acceptance-v0.7.1.md) |
 
-[MIT License](LICENSE) · [Frontend provenance](PROVENANCE.md) · [GitHub Releases](https://ft-kline-links.zippymarshmallow.chatgpt.site/go/release?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-en)
+[MIT License](LICENSE) · [Frontend provenance](PROVENANCE.md) · [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-en)

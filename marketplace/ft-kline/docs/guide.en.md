@@ -40,14 +40,14 @@ If you previously installed `ft-kline@ftshare-local` from a ZIP, disable that ol
 
 ### Install a fixed release ZIP
 
-To stay on a fixed release, download `ft-kline-v0.6.8.zip` and its SHA-256 from the [v0.6.8 release](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.6.8), verify the hash, and extract to a permanent folder. Replace the quoted path below with that absolute folder path:
+To stay on a fixed release, download `ft-kline-v0.8.1.zip` and its SHA-256 from the [v0.8.1 release](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.1), verify the hash, and extract to a permanent folder. Replace the quoted path below with that absolute folder path:
 
 ```bash
-codex plugin marketplace add "/absolute/path/ft-kline-v0.6.8"
+codex plugin marketplace add "/absolute/path/ft-kline-v0.8.1"
 codex plugin add ft-kline@ftshare-local
 ```
 
-Reopen Codex to use it. The ZIP source is `ftshare-local`, separate from the public GitHub source `ftshare`. DSH retains its `dsh-kline-v0.7.1.tgz` package and the installation method below.
+Reopen Codex to use it. The ZIP source is `ftshare-local`, separate from the public GitHub source `ftshare`. DSH retains its `dsh-kline-v0.8.1.tgz` package and the installation method below.
 
 ### First launch and runtime modes
 
@@ -73,7 +73,7 @@ Without a key, supported A-share, HK and US daily-history and index fallbacks re
 
 For v0.6.12, see [release notes](release-notes-v0.6.12.md), [acceptance](release-acceptance-v0.6.12.md), and [npm preparation](npm-release.md).
 
-See the [v0.6.8 release notes](release-notes-v0.6.8.md) and [acceptance checklist](release-acceptance-v0.6.8.md) for verification and remaining manual desktop checks.
+See the [v0.8.1 release notes](release-notes-v0.8.1.md) and [acceptance checklist](release-acceptance-v0.8.1.md) for verification and remaining manual desktop checks.
 
 ## Get started with DSH
 
@@ -81,15 +81,17 @@ v0.6.5 adds an optional chart-panel mounting interface for host developers, with
 
 ### 1. Install and enable
 
-On Desktop, use the in-app plugin market. The public stable entry is still `dsh_kline`. Once Super K-Line is published, accept the rename on the existing entry. The following GitHub command applies only to standalone DSH Web:
+On Desktop, open **Plugins → Add plugin**, enter `superkline`, install and enable it. You can also [copy the AI installation prompt from the README](../README.en.md#install). Existing old-package or bundle users should update through their original entry and avoid adding a second copy; see the [migration guide](superkline-migration.md).
+
+This command applies only to standalone DSH Web:
 
 ```bash
-dsh plugin --profile web add github:FtShare-Lab/SuperKLine
+dsh plugin --profile web add superkline
 ```
 
-The first launch prepares its runtime automatically. Later, update from the marketplace or Settings when a new version is available.
+The first launch finds an available Python 3.11+ installation and prepares the plugin dependencies. Later, update from the marketplace or Settings when a new version is available.
 
-The plugin supports macOS, Linux, and native Windows. Install a working DSH Web host and Python 3.11 or newer first. On Windows, use the [python.org installer](https://www.python.org/downloads/windows/) with the Python Launcher enabled. Git Bash and WSL are not required. First-launch details are stored in `dsh_kline/bootstrap.log` under the user cache directory; the Windows default is `%LOCALAPPDATA%\dsh_kline\bootstrap.log`.
+The plugin supports macOS, Linux, and native Windows. Desktop users can use their existing app; standalone Web users need a DSH Web host. Both need Python 3.11 or newer. On Windows, use the [python.org installer](https://www.python.org/downloads/windows/) with the Python Launcher enabled. Git Bash and WSL are not required. First-launch details are stored in `dsh_kline/bootstrap.log` under the user cache directory; the Windows default is `%LOCALAPPDATA%\dsh_kline\bootstrap.log`.
 
 [![Settings and product name in the development build](images/superkline/en/settings.png)](images/superkline/en/settings.png)
 
@@ -252,13 +254,3 @@ The website entry points to `https://ftai.chat/`; API key management and login r
 Parameters travel only when a user opens the website link. They contain no API key, symbol, conversation, or user identifier, and add no background analytics requests. Access/signup attribution depends on FTShare's website analytics and report permissions. These links do not measure npm install sources or unique installations.
 
 Reference: the [downstream bundle's key-registration link](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/packages/dsh-fft-bundle/README.md) and its [v1.0.4 changelog](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/CHANGELOG.md).
-
-## Promotion links and channel statistics
-
-The [public installation page](https://ft-kline-links.zippymarshmallow.chatgpt.site/) supports DSH and Codex. The [admin dashboard](https://ft-kline-links.zippymarshmallow.chatgpt.site/admin) requires the site owner's ChatGPT account. It offers 7/30/90-day reports, CSV export and a tagged-link generator.
-
-Share a channel link, for example `https://ft-kline-links.zippymarshmallow.chatgpt.site/?utm_source=dsh_kline&utm_medium=x&utm_campaign=evergreen&utm_content=post`. The product source `utm_source` is always `dsh_kline`; `utm_medium` distinguishes channels such as github, x, wechat, dsh-marketplace and codex-marketplace. Redirects at `/go/npm`, `/go/release`, `/go/github`, `/go/codex` and `/go/ftshare` count outbound clicks to fixed destinations.
-
-The separate service records daily aggregate page visits, outbound clicks and successful clipboard actions. It excludes known preview bots and prefetches; these counts are neither unique users nor verified installations. Browser limitations and service failures can undercount. Existing download history cannot be attributed retroactively. API keys, conversations, market symbols, visitor identity, IP and User-Agent are not stored in its counter table. The installed plugin sends no background telemetry. FTShare referral links remain direct and do not depend on this service.
-
-Runtime administrator identity is stored in Sites, outside plugin configuration.

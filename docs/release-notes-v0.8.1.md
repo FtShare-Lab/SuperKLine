@@ -6,6 +6,8 @@ DSH 更新较快，旧版 `0.8.0` 的宿主版本上限会使 DSH `0.3.0-rc.1` �
 
 这不代表所有未来宿主都已验证。已完成的检查、Desktop 验收与尚未覆盖的范围见[验收记录](release-acceptance-v0.8.1.md)。
 
+README 现在直接提供安装步骤：DSH 插件页输入 `superkline`，也可复制安装提示让 Agent 代装。Codex 的插件源与安装标识单独说明，发行附件直达 GitHub Releases。
+
 ## 怎么升级
 
 - 已使用 `superkline@0.8.0`：在同一 DSH Desktop 的插件页检查更新，更新后按宿主提示重启，无需卸载或重新配置。安装名仍为 `superkline`。

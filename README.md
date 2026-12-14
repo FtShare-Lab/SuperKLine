@@ -6,13 +6,13 @@
 
 简体中文 · [English](README.en.md)
 
-[![跨平台测试](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh) [![npm 月下载量](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh) [![最新发布](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://ft-kline-links.zippymarshmallow.chatgpt.site/go/release?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-zh) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
+[![跨平台测试](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh) [![npm 月下载量](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh) [![最新发布](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-zh) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
 
 [自选巡检](#自选巡检) · [绘图清单](#支持哪些绘图) · [Agent 画线实测](#自然语言绘图实测) · [绘图工作台](#绘图工作台与价格形态) · [大盘与对比](#大盘与主图对比) · [安装](#安装) · [社群](#交流与反馈) · [文档](#文档)
 
 **npm 安装名为 `superkline`，最新正式版本见上方 npm 与 Release 徽章。** 公开市场迁移仍待上线，已经安装 `@ftshare-lab/dsh-kline` 的用户请保留原插件，等待原条目的迁移提示，不要安装第二份。可查看[旧用户迁移说明与验收步骤](docs/superkline-migration.md)。
 
-[安装入口与下载](https://ft-kline-links.zippymarshmallow.chatgpt.site/?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-install-zh) · 支持 DSH 与 Codex。
+**快速安装：** 在 DSH Desktop 的插件页输入 `superkline`。也可[复制 AI 安装提示](#安装)。
 
 [![开发版中的上证指数日 K 与指标](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
@@ -143,50 +143,69 @@
 
 ## 安装
 
-支持 macOS、Linux 和原生 Windows。首次启动需要联网准备依赖，可能耗时数分钟。
+### DeepSeek Harness Desktop（推荐）
 
-**Python 不是随插件自动安装的。** 已有可用的 Python 3.11+（如 3.12、3.13）即可，无需再装一个 3.11。插件会创建独立虚拟环境并安装依赖；Windows 也会尝试宿主自带、支持 `venv/ensurepip` 的标准 Python。若完全找不到可用环境，插件包可能安装成功，但行情、指标和绘图后端无法启动，注册 FTShare 或填写 Key 不能解决此问题。请先安装 [Python 3.11+](https://www.python.org/downloads/)，再重启 Desktop；详见[启动排障](docs/installation-troubleshooting.md#python-运行环境)。
+打开 **插件 → 添加插件**，输入下面的包名，安装并启用，按提示重启：
 
-### DeepSeek Harness
-
-需要 **Node.js 22.19+** 和 **Python 3.11+**；宿主自身的 Node.js 要求仍须满足。当前源码不设置 `engines.dsh` 版本限制，避免 DSH 更新后仅因版本声明被拦截。持续安装验收覆盖 `0.1.5-rc.2`、`0.2.2-rc.5`、`0.2.3-alpha.3` 和 `0.3.0-rc.1`，不代表所有宿主版本都已验证。`0.3.0-rc.1` 使用 Node.js `24.22.3` 完成 Web 安装验收，并补测了 Desktop 界面绘图及普通对话切换，详见[0.8.1 验收记录](docs/release-acceptance-v0.8.1.md)。
-
-**已发布的 `superkline@0.8.0` 尚未声明支持 DSH `0.3.0-rc.1`**，会被新版宿主拦截安装。`0.8.1` 已移除这项版本限制，详见[更新说明](docs/release-notes-v0.8.1.md)。请在同一 Desktop 插件页更新并按提示重启，保留现有配置，无需卸载重装。详见[兼容验证记录](docs/dsh-0.3-compatibility.md)。
-
-**首次安装 Super K-Line 的本地 DeepSeek Harness Desktop 用户**，打开「插件 → 添加插件」，输入 `superkline@0.8.0` 并启用。**已安装旧包的用户请等待公开市场迁移**，不要另装第二份。迁移条目上线后在原条目确认并重启，无需手动卸载。组合包用户跟随组合包更新。
-
-**独立 DSH Web（当前公开稳定版）：** 安装 DSH Web 后执行：
-
-```bash
-dsh plugin --profile web add superkline@0.8.0
+```text
+superkline
 ```
 
-GitHub 版本使用下方入口安装；npm 当前版本见上方徽章：
+#### AI 一键安装（复制提示）
 
-```bash
-dsh plugin --profile web add github:FtShare-Lab/SuperKLine
+也可以把下面这段话复制到 DSH 对话，让 Agent 帮你安装：
+
+```text
+请在当前 DSH Desktop 安装并启用 npm 插件 superkline；已安装则更新，保留自选、分组和配置，不卸载。若已有旧包 @ftshare-lab/dsh-kline 或金融工作台组合包，先检查迁移或升级入口，避免重复安装。需要授权或重启时提示我。
 ```
 
-市场中的公开版本和下载数据随目录同步。npm 当前版本见[包页面](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh)，下载量不代表独立安装人数。
+Agent 需具备插件管理或终端权限；安装确认和重启按宿主提示完成。
 
-[![设置页中的产品名和宿主说明](docs/images/superkline/settings.png)](docs/images/superkline/settings.png)
+**旧包用户：** 已安装 `@ftshare-lab/dsh-kline` 或金融工作台组合包的用户，请通过原条目或组合包更新，不要另装第二份。见[升级指引](docs/superkline-migration.md)。
 
-启用插件后，可点右侧的**蜡烛图按钮**，也可在对话中请求分析。0.8.0 支持从右侧工作台的 **＋ → 超级K线助手** 直接打开同一张图。若希望默认使用工作台，再到 **设置 → 图表界面** 选择 **工作台标签**。新版 Desktop 自带原生标签，无需安装 Better Sidebar。
+安装后，点击右侧**蜡烛图按钮**，或发送「打开招商银行日 K」。也可从右侧工作台 **＋ → 超级K线助手** 打开；默认方式可在 **设置 → 图表界面** 调整。
 
 [![在 DSH Desktop 工作台标签中打开上证指数日 K](docs/images/superkline/workbench.png)](docs/images/superkline/workbench.png)
 
-**金融工作台组合入口：** [FT 金融工作台](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem&utm_content=readme-bundle-zh)已通过依赖集成本插件，并提供 FTShare 数据工具、内联出图及 A 股／商品期货模拟盘。使用组合包时，按其说明管理组件，避免在同一 DSH 配置中重复添加本插件；组合包的宿主与组件版本要求以其仓库说明为准。
-
 ### Codex
 
-先安装支持插件的 Codex、Git、**Node.js 22.19+** 和 **Python 3.11+**：
+在终端添加插件源并安装：
 
 ```bash
 codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
 codex plugin add ft-kline@ftshare
 ```
 
-重新打开 Codex，请求「打开招商银行日 K」。FTShare 是本项目维护的公开 GitHub 插件源。
+**让 Agent 代装：** 也可复制以下提示到支持插件管理的 Codex：
+
+```text
+请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 ft-kline@ftshare。已有则更新，不重复添加源或插件，保留现有配置。需要授权或重启时提示我。
+```
+
+重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识仍为 `ft-kline@ftshare`；`superkline` 是 DSH 的 npm 安装名。**
+
+### 运行环境与其他安装方式
+
+支持 macOS、Linux 和原生 Windows。运行需要 **Python 3.11+**，已有 3.12／3.13 可直接使用；插件不会安装 Python 本体，首次会自动准备插件依赖，可能需要几分钟。独立 Web 和 Codex 还需 **Node.js 22.19+**，并满足宿主自身的版本要求。遇到问题见[安装排障](docs/installation-troubleshooting.md)。
+
+DSH `0.3.0-rc.1` 用户请使用 `0.8.1` 或后续版本；`0.8.0` 会被宿主的版本声明检查拦截。见[兼容验证](docs/dsh-0.3-compatibility.md)。
+
+<details>
+<summary>独立 DSH Web 安装命令（不用于 Desktop）</summary>
+
+```bash
+dsh plugin --profile web add superkline
+```
+
+也可从 GitHub 安装：
+
+```bash
+dsh plugin --profile web add github:FtShare-Lab/SuperKLine
+```
+
+</details>
+
+**组合包：** [FT 金融工作台](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem&utm_content=readme-bundle-zh)已集成本插件；使用组合包时，按其说明管理组件。
 
 | 宿主 | 交互图表与手动绘图 | 自然语言绘图 | 行情与结构化分析 |
 | --- | --- | --- | --- |
@@ -194,7 +213,7 @@ codex plugin add ft-kline@ftshare
 | Codex 桌面版 | 在应用卡片内使用 | 支持 | 支持 |
 | Codex CLI | 不提供画布 | 不落图 | 支持 |
 
-固定版本归档、更新、旧安装迁移与启动排障见[完整指南](docs/guide.md)。更新时报锁文件缺依赖或 pnpm 策略错误，可用[只读日志诊断与恢复指南](docs/installation-troubleshooting.md)定位；工具不会自动改动 profile。
+更多用法见[完整指南](docs/guide.md)。
 
 ## 数据与适用范围
 
@@ -226,4 +245,4 @@ codex plugin add ft-kline@ftshare
 | 官网入口与渠道统计 | [UTM 说明](docs/utm-attribution.md) |
 | 版本与验收 | [更新日志](CHANGELOG.md) · [v0.7.1 发布说明](docs/release-notes-v0.7.1.md) · [验收记录](docs/release-acceptance-v0.7.1.md) |
 
-[MIT License](LICENSE) · [前端来源](PROVENANCE.md) · [GitHub Releases](https://ft-kline-links.zippymarshmallow.chatgpt.site/go/release?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-zh)
+[MIT License](LICENSE) · [前端来源](PROVENANCE.md) · [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-zh)
