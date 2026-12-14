@@ -40,14 +40,14 @@ If you previously installed `ft-kline@ftshare`, `ft-kline@ftshare-local`, or the
 
 ### Install a fixed release ZIP
 
-To stay on a fixed release, download `ft-kline-v0.8.1.zip` and its SHA-256 from the [v0.8.1 release](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.1), verify the hash, and extract to a permanent folder. Replace the quoted path below with that absolute folder path:
+To stay on a fixed release, download `ft-kline-v0.8.2.zip` and its SHA-256 from the [v0.8.2 release](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.2), verify the hash, and extract to a permanent folder. Replace the quoted path below with that absolute folder path:
 
 ```bash
-codex plugin marketplace add "/absolute/path/ft-kline-v0.8.1"
+codex plugin marketplace add "/absolute/path/ft-kline-v0.8.2"
 codex plugin add ft-kline@ftshare-local
 ```
 
-Reopen Codex to use it. The ZIP source is `ftshare-local`, separate from the public GitHub source `ftshare`. DSH retains its `dsh-kline-v0.8.1.tgz` package and the installation method below.
+Reopen Codex to use it. The ZIP source is `ftshare-local`, separate from the public GitHub source `ftshare`. DSH retains its `dsh-kline-v0.8.2.tgz` package and the installation method below.
 
 ### First launch and runtime modes
 
@@ -73,7 +73,7 @@ Without a key, supported A-share, HK and US daily-history and index fallbacks re
 
 For v0.6.12, see [release notes](release-notes-v0.6.12.md), [acceptance](release-acceptance-v0.6.12.md), and [npm preparation](npm-release.md).
 
-See the [v0.8.1 release notes](release-notes-v0.8.1.md) and [acceptance checklist](release-acceptance-v0.8.1.md) for verification and remaining manual desktop checks.
+See the [v0.8.2 release notes](release-notes-v0.8.2.md) and [acceptance checklist](release-acceptance-v0.8.2.md) for verification and remaining manual desktop checks.
 
 ## Get started with DSH
 

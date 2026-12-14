@@ -141,7 +141,7 @@ Market values reflect the local DSH Desktop session at capture time.
 
 [![DSH watchlist and group](docs/images/superkline/en/watchlist.png)](docs/images/superkline/en/watchlist.png)
 
-**Share watchlists with other plugins (unreleased):** The current source provides a read-only DeepSeek Harness service for trusted plugins in the same host. The local owner must enable it and may restrict groups. Codex watchlists remain connection-local. See the [integration guide](docs/watchlist-sharing.md).
+**Share watchlists with other plugins (0.8.2+):** The current source provides a read-only DeepSeek Harness service for trusted plugins in the same host. The local owner must enable it and may restrict groups. Codex watchlists remain connection-local. See the [integration guide](docs/watchlist-sharing.md).
 
 ## Install
 
