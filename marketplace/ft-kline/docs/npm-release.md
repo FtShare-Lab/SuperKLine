@@ -8,7 +8,7 @@ npm 安装包与 DSH GitHub 发行资产使用同一份已验证的 TGZ，避免
 
 `package.json.description` 是独立维护的 npm 简介，使用完整的英文短句且不超过 255 字符；`docs/market-listing.json` 保留市场的中英文完整简介，两者不要求相同。关键词继续由 `package.json.keywords` 维护。`verify:package`、`pack:release` 与 `verify:market-search` 会拒绝过长、空白或多行 npm 简介；不要截取长文的前 255 字符来凑长度。修改简介在下次获准发布的新 npm 版本中生效，不重发或改写已发布版本。
 
-1. 在现有 `test` 分支准备候选版本，等待九组跨平台安装与两组宿主认证 CI 全部通过，通过 merge commit 合入 `main`，再将 `test` 快进到 `main`。本地安装验收与桌面人工验收分别记录，不将未执行的桌面操作计作通过。
+1. 在现有 `test` 分支准备候选版本，等待九组跨平台安装与三组宿主认证 CI 全部通过，通过 merge commit 合入 `main`，再将 `test` 快进到 `main`。本地安装验收与桌面人工验收分别记录，不将未执行的桌面操作计作通过。
 2. 经授权后，为已合入 main 的稳定候选创建对应的版本标签，等待现有发行流水线生成草稿资产；下载 TGZ/ZIP，校验版本、SHA-256 和内容。
 3. 本机使用 `npm login` 登录负责无 scope 新包 `superkline` 的维护账号；`npm whoami` 核对账号。GitHub 组织权限不等于 npm 组织权限，发布前分别核对。
 4. 对准备上传的 TGZ 执行下面的 dry-run。dry-run 只验证打包与命令，不证明 npm 权限或正式上传会成功。

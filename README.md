@@ -10,7 +10,7 @@
 
 [自选巡检](#自选巡检) · [绘图清单](#支持哪些绘图) · [Agent 画线实测](#自然语言绘图实测) · [绘图工作台](#绘图工作台与价格形态) · [大盘与对比](#大盘与主图对比) · [安装](#安装) · [社群](#交流与反馈) · [文档](#文档)
 
-**0.8.0 已发布，npm 包名为 `superkline`。** 公开市场迁移仍待上线，已经安装 `@ftshare-lab/dsh-kline` 的用户请保留原插件，等待原条目的迁移提示，不要安装第二份。可查看[旧用户迁移说明与验收步骤](docs/superkline-migration.md)。
+**npm 安装名为 `superkline`，最新正式版本见上方 npm 与 Release 徽章。** 公开市场迁移仍待上线，已经安装 `@ftshare-lab/dsh-kline` 的用户请保留原插件，等待原条目的迁移提示，不要安装第二份。可查看[旧用户迁移说明与验收步骤](docs/superkline-migration.md)。
 
 [安装入口与下载](https://ft-kline-links.zippymarshmallow.chatgpt.site/?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-install-zh) · 支持 DSH 与 Codex。
 
@@ -149,9 +149,9 @@
 
 ### DeepSeek Harness
 
-需要 **Node.js 22.19+** 和 **Python 3.11+**；宿主自身的 Node.js 要求仍须满足。当前源码不设置 `engines.dsh` 版本限制，避免 DSH 更新后仅因版本声明被拦截。持续安装验收覆盖 `0.1.5-rc.2`、`0.2.2-rc.5`、`0.2.3-alpha.3` 和 `0.3.0-rc.1`，不代表所有宿主版本都已验证。`0.3.0-rc.1` 使用 Node.js `24.22.3` 完成 Web 安装验收，并补测了 Desktop 界面绘图及普通对话切换，详见[0.8.1 候选验收](docs/release-acceptance-v0.8.1.md)。
+需要 **Node.js 22.19+** 和 **Python 3.11+**；宿主自身的 Node.js 要求仍须满足。当前源码不设置 `engines.dsh` 版本限制，避免 DSH 更新后仅因版本声明被拦截。持续安装验收覆盖 `0.1.5-rc.2`、`0.2.2-rc.5`、`0.2.3-alpha.3` 和 `0.3.0-rc.1`，不代表所有宿主版本都已验证。`0.3.0-rc.1` 使用 Node.js `24.22.3` 完成 Web 安装验收，并补测了 Desktop 界面绘图及普通对话切换，详见[0.8.1 验收记录](docs/release-acceptance-v0.8.1.md)。
 
-**已发布的 `superkline@0.8.0` 尚未声明支持 DSH `0.3.0-rc.1`**，会被新版宿主拦截安装。`0.8.1` 目前为本地[发布候选](docs/release-notes-v0.8.1.md)，尚未发布；请保留现有配置，无需卸载重装。详见[兼容验证记录](docs/dsh-0.3-compatibility.md)。
+**已发布的 `superkline@0.8.0` 尚未声明支持 DSH `0.3.0-rc.1`**，会被新版宿主拦截安装。`0.8.1` 已移除这项版本限制，详见[更新说明](docs/release-notes-v0.8.1.md)。请在同一 Desktop 插件页更新并按提示重启，保留现有配置，无需卸载重装。详见[兼容验证记录](docs/dsh-0.3-compatibility.md)。
 
 **首次安装 Super K-Line 的本地 DeepSeek Harness Desktop 用户**，打开「插件 → 添加插件」，输入 `superkline@0.8.0` 并启用。**已安装旧包的用户请等待公开市场迁移**，不要另装第二份。迁移条目上线后在原条目确认并重启，无需手动卸载。组合包用户跟随组合包更新。
 
