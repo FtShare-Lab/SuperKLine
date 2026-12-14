@@ -149,7 +149,7 @@ Supports macOS, Linux, and native Windows. First launch downloads dependencies a
 
 ### DeepSeek Harness
 
-The current source supports DSH `>=0.1.5-rc.2 <0.3.0-0` and `0.3.0-rc.1`, with **Node.js 22.19+** and **Python 3.11+**. The host's own Node.js requirements also apply. Continuous installation checks cover `0.1.5-rc.2`, `0.2.2-rc.5`, `0.2.3-alpha.3`, and `0.3.0-rc.1`; other versions within the range have not each been tested. The `0.3.0-rc.1` check uses Node.js `24.22.3`; Desktop UI and conversation switching still need testing.
+Requires **Node.js 22.19+** and **Python 3.11+**. The host's own Node.js requirements also apply. The current source omits the `engines.dsh` version restriction so DSH updates are not blocked solely by that declaration. Continuous installation checks cover `0.1.5-rc.2`, `0.2.2-rc.5`, `0.2.3-alpha.3`, and `0.3.0-rc.1`; this does not mean every host version is verified. The `0.3.0-rc.1` check uses Node.js `24.22.3`; Desktop UI and conversation switching still need testing.
 
 **Published `superkline@0.8.0` does not declare support for DSH `0.3.0-rc.1`**, so the new host blocks installation. The compatibility patch is not published yet. Keep your existing configuration and wait for a compatible release; uninstalling is unnecessary. See the [compatibility validation record](docs/dsh-0.3-compatibility.md).
 
