@@ -20,7 +20,7 @@ codex plugin add superkline@ftshare
 
 3. 重新打开 Codex，然后说“打开招商银行日 K，显示数据来源”。首次准备期间可先查询“检查 超级K线助手 运行状态”。桌面端可展开图表卡片，搜索、切换标的并使用绘图工作台；CLI 只返回数据和分析。
 
-添加源后，也可以重新打开桌面应用，在插件页面选择 **FTShare → Super K-Line** 安装。可用下面的命令检查源和插件列表：
+添加源后，也可以重新打开桌面应用，在插件页面选择 **FtShare → Super K-Line** 安装。可用下面的命令检查源和插件列表：
 
 ```bash
 codex plugin marketplace list
@@ -59,7 +59,7 @@ Codex 入口默认按宿主声明的 MCP Apps HTML 能力选择模式：具备�
 
 自然语言修改当前图使用 `get_chart_context → prepare_chart_edit → apply_chart_edit → get_chart_edit_status`；服务端提交、应用界面回执和实际画布观察分别核对。CLI 不提供交互图表。
 
-### 已有 FTShare Key 如何复用
+### 已有 FtShare Key 如何复用
 
 无 Key 不等于所有市场都不可用，搜索目录与行情权限也相互独立。v0.6.7 新增腾讯港美股免费日 K 备用源：港股支持三种复权，美股支持不复权和前复权；成交量为历史当日股数。仅接入日 K，历史覆盖受公开源限制，详见[数据口径](free-foreign-daily.md)。搜索与其他能力见[无 Key 说明](anonymous-market-support.md)。固定版本安装包以对应发行版为准。
 
@@ -191,20 +191,20 @@ DSH 绘图范围见[v0.5.0 验收说明](release-acceptance-v0.5.0.md)，当前�
 
 图表顶部的「FtShare」直接打开官网。首次打开可选择「免费注册 / 登录」前往官网，在 API Key 管理页获取 Key；已有 Key 可选择「已有 Key，去配置」，粘贴并测试连接。不配置 Key 也可先尝试基础日 K；免费行情数据覆盖依接口与账号权限而定。官网登录状态不会自动替代插件的 API Key。
 
-默认可接入 FTShare。配置 API Key 后，插件会根据你的账户权限提供相应的行情、分钟线、新闻和公司资料能力；不同市场和套餐的可用范围可能不同。
+默认可接入 FtShare。配置 API Key 后，插件会根据你的账户权限提供相应的行情、分钟线、新闻和公司资料能力；不同市场和套餐的可用范围可能不同。
 
-普通 A 股当日1分钟、none不复权请求优先使用 FTShare 的实时一分钟数据；前 / 后复权请求（含qfq / hfq）使用携带匹配adjust_kind的历史接口，失败时不混入原始实时数据。指数、ETF 与多日分钟历史继续使用各自适用的历史接口；完整交易时段与缓存复权隔离规则不变。此分流不等于对供应商复权价格正确性的独立验证。
+普通 A 股当日1分钟、none不复权请求优先使用 FtShare 的实时一分钟数据；前 / 后复权请求（含qfq / hfq）使用携带匹配adjust_kind的历史接口，失败时不混入原始实时数据。指数、ETF 与多日分钟历史继续使用各自适用的历史接口；完整交易时段与缓存复权隔离规则不变。此分流不等于对供应商复权价格正确性的独立验证。
 分钟粒度随明确来源、重绘及工作区状态保留；元数据缺失或非法时仍为未知，不按K线时间间隔 / 界面标签猜测，也不继承上一标的粒度。来源未确认时继续禁止受保护绘图。
 
-DSH 版会按以下顺序复用 FTShare 凭据：当前 DSH 服务已注入的 `FTSHARE_API_KEY`、用户显式指定的 `FTSHARE_API_KEY_FILE`、DSH 的 FTShare 设置所保存的 Key，以及此前由本插件保存的本机凭据。也就是说，若你已把 Key 配给启动 DSH 的环境，插件会直接使用；仅安装 FTShare SDK、或把 Key 留在其他应用的私有配置中，并不会被自动读取。
+DSH 版会按以下顺序复用 FtShare 凭据：当前 DSH 服务已注入的 `FTSHARE_API_KEY`、用户显式指定的 `FTSHARE_API_KEY_FILE`、DSH 的 FtShare 设置所保存的 Key，以及此前由本插件保存的本机凭据。也就是说，若你已把 Key 配给启动 DSH 的环境，插件会直接使用；仅安装 FtShare SDK、或把 Key 留在其他应用的私有配置中，并不会被自动读取。
 
-DSH 中安装了 FTShare 设置插件时，宿主会把设置里的 Key 发布给 MCP 服务，插件在每次取数前重新读取，因此在设置页新增、更换或清除 Key 后无需重启 dsh；该 Key 由设置页管理，插件不会显示或清除它。
+DSH 中安装了 FtShare 设置插件时，宿主会把设置里的 Key 发布给 MCP 服务，插件在每次取数前重新读取，因此在设置页新增、更换或清除 Key 后无需重启 dsh；该 Key 由设置页管理，插件不会显示或清除它。
 
-出于安全考虑，插件不会扫描 `.env`、shell 配置、钥匙串或其他应用的配置文件，也不会显示 Key 或文件路径。**设置 → 数据源** 会清楚标出当前来源；需要更换时，在“管理 FTShare 配置”中粘贴 Key 并测试连接，DSH 版可选择仅本次使用，或保存到本机供下次启动加载；Codex 版仅提供会话临时输入，或读取用户明确指定的外部文件。
+出于安全考虑，插件不会扫描 `.env`、shell 配置、钥匙串或其他应用的配置文件，也不会显示 Key 或文件路径。**设置 → 数据源** 会清楚标出当前来源；需要更换时，在“管理 FtShare 配置”中粘贴 Key 并测试连接，DSH 版可选择仅本次使用，或保存到本机供下次启动加载；Codex 版仅提供会话临时输入，或读取用户明确指定的外部文件。
 
 主题和语言默认跟随 dsh 宿主，可在 **设置 → 主题/语言** 中改为手动选择；随时可切回“跟随宿主（默认）”。
 
-[FTShare 的“免费版”接口](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=guide-zh-docs)仍需注册并配置 API Key。完全不配置 Key 时，部分 A 股历史日 K 可尝试 BaoStock 备用源，港美股日 K 可尝试腾讯，部分大盘指数也有独立免费备用行情；分钟线、新闻等能力仍取决于来源与权限。已有的合规 K 线数据（包括宿主提供的标准 OHLCV）仍可用于本地指标计算与绘图。遇到限流、权限不足或上游暂不可用，界面会说明实际原因和数据来源。
+[FtShare 的“免费版”接口](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=guide-zh-docs)仍需注册并配置 API Key。完全不配置 Key 时，部分 A 股历史日 K 可尝试 BaoStock 备用源，港美股日 K 可尝试腾讯，部分大盘指数也有独立免费备用行情；分钟线、新闻等能力仍取决于来源与权限。已有的合规 K 线数据（包括宿主提供的标准 OHLCV）仍可用于本地指标计算与绘图。遇到限流、权限不足或上游暂不可用，界面会说明实际原因和数据来源。
 
 ## 插件更新失败
 
@@ -213,7 +213,7 @@ DSH 中安装了 FTShare 设置插件时，宿主会把设置里的 Key 发布�
 ## 常见问题
 
 **为什么找不到分钟线？**
-分钟行情是否可用取决于标的市场、账户套餐和数据源当前支持范围。请先在“数据源”中测试连接；日、周、月等周期不受分钟权限限制，但个股 K 线仍需可用的数据源，FTShare 免费套餐也需要 API Key。
+分钟行情是否可用取决于标的市场、账户套餐和数据源当前支持范围。请先在“数据源”中测试连接；日、周、月等周期不受分钟权限限制，但个股 K 线仍需可用的数据源，FtShare 免费套餐也需要 API Key。
 
 **Windows 首次启动失败怎么办？**
 
@@ -229,7 +229,7 @@ DSH 中安装了 FTShare 设置插件时，宿主会把设置里的 Key 发布�
 
 大多数场景只需调用 `analyze_kline`。插件还提供 `fetch_candles`、`search_symbols`、`calc_metrics`、`analyze_kline_rows`、`data_source_status`、`configure_ftshare`、`test_ftshare_connection` 和 `health`，用于原始数据、外部 OHLCV、配置与诊断；`market_pulse`、`market_board_detail` 和 `security_intelligence` 提供市场与标的情报；`get_watchlist`、`save_watchlist` 用于读取和保存自选分组。
 
-FTShare 只是默认适配器，不是分析引擎的前提。调用方可以把自己的标准 OHLCV 数据交给 `analyze_kline_rows`，继续使用指标、关键点位、图表和工作台。接入说明见 [数据源适配指南](provider-adaptation.md)。
+FtShare 只是默认适配器，不是分析引擎的前提。调用方可以把自己的标准 OHLCV 数据交给 `analyze_kline_rows`，继续使用指标、关键点位、图表和工作台。接入说明见 [数据源适配指南](provider-adaptation.md)。
 
 ### 由宿主提供 Python 运行环境
 
@@ -263,10 +263,10 @@ FTShare 只是默认适配器，不是分析引擎的前提。调用方可以把
 
 安装日志为缓存目录下的 `bootstrap.log`，后端 stderr 为 `logs/backend-<宿主PID>.log`，超过约 1 MiB 时保留一份 `.previous`。默认缓存目录为 macOS/Linux 的 `~/.cache/dsh_kline`（支持 `XDG_CACHE_HOME`）或 Windows 的 `%LOCALAPPDATA%\dsh_kline`，可用 `DSH_KLINE_CACHE_DIR` 覆盖；`DSH_KLINE_RUNTIME_DIR` 可独立覆盖运行目录。健康响应不会返回服务令牌。
 
-## FTShare 官网来源归因
+## FtShare 官网来源归因
 
 官网入口为 `https://ftai.chat/`，API Key 管理与登录回跳统一进入 `https://ftai.chat/api-keys`，沿用 FT 金融工作台的 UTM 约定：`utm_source=dsh_kline`、`utm_medium=AI`。DSH 界面使用 `utm_campaign=dsh`，Codex App 使用 `utm_campaign=codex`；`utm_content` 区分 `settings`、`help`、`readme-zh` 与 `readme-en`。README 作为 DSH 产品入口保留 `dsh` campaign。
 
-这些参数随用户主动打开官网的链接发送，不包括 Key、标的、对话或用户标识，也不发起后台统计请求。是否展示访问或注册归因，取决于 FTShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
+这些参数随用户主动打开官网的链接发送，不包括 Key、标的、对话或用户标识，也不发起后台统计请求。是否展示访问或注册归因，取决于 FtShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
 
 参考：[下游组合包的申请入口](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/packages/dsh-fft-bundle/README.md)与 [v1.0.4 变更](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/CHANGELOG.md)。

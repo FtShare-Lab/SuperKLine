@@ -1,5 +1,5 @@
 // Run after pnpm pack: node scripts/smoke-packed-install.mjs /absolute/package.tgz
-// Does not use the developer's venv, FTShare key, or active Harness profile.
+// Does not use the developer's venv, FtShare key, or active Harness profile.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { createWriteStream } from 'node:fs'

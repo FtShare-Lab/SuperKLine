@@ -40,7 +40,7 @@ from core.rows import validate_rows, RowsValidationError
 from core.adjustment import normalize_adjustment, adjustment_error
 from tools.draw import draw_kline
 from tools.chart_indicators import calculate_chart_indicators
-from tools.watchlist import get_watchlist_state, save_watchlist_state
+from tools.watchlist import get_watchlist_state, save_watchlist_state, read_watchlist_snapshot
 from tools.fetch import (
     configure_ftshare_api_key,
     data_source_capability_contract,
@@ -113,6 +113,7 @@ CHART_API_ACTIONS = frozenset(
         "fetch_market_board_detail",
         "fetch_security_intelligence",
         "watchlist_get",
+        "watchlist_read_v1",
         "watchlist_save",
         "scan_kline",
         "drawing_templates",
@@ -419,6 +420,8 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return test_ftshare_connection()
     if name == "watchlist_get":
         return {"ok": True, "watchlist": get_watchlist_state()}
+    if name == "watchlist_read_v1":
+        return read_watchlist_snapshot()
     if name == "watchlist_save":
         return save_watchlist_state(args.get("watchlist"))
     routes: dict[str, Callable[..., dict[str, Any]]] = {

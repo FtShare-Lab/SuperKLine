@@ -14,7 +14,7 @@ export interface FtshareApiKeySettings {
     /** Credential invalidation notification; returns an unsubscribe function. */
     subscribe(listener: () => void): () => void;
 }
-/** Host service name published by the DSH FTShare settings plugin. */
+/** Host service name published by the DSH FtShare settings plugin. */
 export interface FtshareSettingsService {
     readonly apiKey: FtshareApiKeySettings;
 }

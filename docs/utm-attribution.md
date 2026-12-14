@@ -1,6 +1,6 @@
 # 官网入口与渠道统计
 
-图表顶部「FtShare」打开官网；欢迎页和「设置 → FTShare 配置」提供注册／登录。登录后返回 API Key 管理页（`https://ftai.chat/api-keys`）获取 Key，再粘贴到插件并测试连接。官网登录不会自动授权图表取数，本版不接入 OAuth。
+图表顶部「FtShare」打开官网；欢迎页和「设置 → FtShare 配置」提供注册／登录。登录后返回 API Key 管理页（`https://ftai.chat/api-keys`）获取 Key，再粘贴到插件并测试连接。官网登录不会自动授权图表取数，本版不接入 OAuth。
 
 ## 前往 FtShare
 
@@ -12,7 +12,7 @@
 
 README 直接提供 DSH Desktop 安装步骤、可复制给 Agent 的安装提示，以及 Codex 安装命令。DSH 的 npm 包名为 `superkline`；Codex 插件标识为 `superkline@ftshare`。发行附件直达 GitHub Releases，包信息直达 npm。
 
-推广链接继续使用 `utm_source=dsh_kline`。GitHub README 中的外链使用 `utm_medium=github`、`utm_campaign=evergreen`，`utm_content` 区分入口和语言；前往 FTShare 官网的链接保留前述 `AI` medium 与宿主 campaign。npm 下载量不代表独立安装人数。
+推广链接继续使用 `utm_source=dsh_kline`。GitHub README 中的外链使用 `utm_medium=github`、`utm_campaign=evergreen`，`utm_content` 区分入口和语言；前往 FtShare 官网的链接保留前述 `AI` medium 与宿主 campaign。npm 下载量不代表独立安装人数。
 
 ## 全入口校验
 

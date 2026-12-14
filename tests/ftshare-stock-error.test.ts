@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 const html = readFileSync(new URL('../view/kline.html', import.meta.url), 'utf8')
 const source = html.slice(html.indexOf('function dataFetchFailureDetail('), html.indexOf('function clearDataFetchError('))
 const copy: Record<string, string> = {
-  noKeyStockData: 'Configure a free FTShare key for stock candles',
+  noKeyStockData: 'Configure a free FtShare key for stock candles',
   freeIndexUnavailable: 'Public index feeds unavailable. Retry later.',
   freeStockUnavailable: 'BaoStock and Tencent did not return candles. Retry later.',
   ftshareMinuteKeyRequired: 'Minute bars require a key.',
@@ -52,7 +52,7 @@ test('market tool preserves no-key context from the service for chart errors', a
   const callMarketTool: any = runInNewContext(toolSource + '; callMarketTool', {
     callTool: async () => ({ structuredContent: {
       ok: false, error: 'rate_limited', error_code: 'rate_limited',
-      message: 'FTShare rate limit', ftshare_key_configured: false,
+      message: 'FtShare rate limit', ftshare_key_configured: false,
     } }),
     window: { setTimeout },
   })

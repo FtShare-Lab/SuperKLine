@@ -13,7 +13,7 @@ test('normal chart source and its distinct update time live in settings, not a p
     document: { getElementById: (id: string) => ({ marketDataStatus: status, settingsSourceStatus: settings, settingsCurrentChartTitle: title })[id] },
     viewLanguage: 'zh', chartDataStatus: 'closed', chartDataStale: false, chartDataRangeFallback: '',
     chartDataSource: 'ftshare', chartDataSourceUrl: '', chartDataUpdatedAt: 123, currentSymbol: 'TEST.X',
-    marketDataSourceMarkup: () => '<a>FTShare</a>', formatTickerUpdatedAt: () => '17:49',
+    marketDataSourceMarkup: () => '<a>FtShare</a>', formatTickerUpdatedAt: () => '17:49',
     escapeHtml: (value: string) => value, t: (key: string) => ({ sourceConnected: '已连接', marketUpdated: '更新', beijingTime: '北京时间', retrying: '刷新失败' } as any)[key] || key,
   }
   const settingsSource = html.slice(html.indexOf('function renderSettingsSource('), html.indexOf('function setFtshareConfigStatus('))
@@ -22,7 +22,7 @@ test('normal chart source and its distinct update time live in settings, not a p
   api.renderMarketDataStatus()
   assert.equal(status.hidden, true)
   assert.equal(status.textContent, '')
-  assert.match(settings.innerHTML, /FTShare<\/a> · 已连接 · 更新 北京时间 17:49/)
+  assert.match(settings.innerHTML, /FtShare<\/a> · 已连接 · 更新 北京时间 17:49/)
   assert.equal(title.textContent, '当前图数据')
   context.chartDataStale = true
   api.renderMarketDataStatus()
@@ -52,7 +52,7 @@ test('footer keeps the index quote time while the single stable refresh button l
   assert.doesNotMatch(meta.innerHTML, /<button/)
   assert.equal(refresh.title,"刷新")
   assert.match(html,/id="watchlistRailToggle"[^\n]+\n[^\n]+id="refreshMarketDataBtn"[^\n]+\n\s*<div class="settings-menu-wrap">/)
-  assert.doesNotMatch(meta.innerHTML, /FTShare|支持接入其他数据源/)
+  assert.doesNotMatch(meta.innerHTML, /FtShare|支持接入其他数据源/)
   assert.equal((html.match(/id=\\?"refreshMarketDataBtn\\?"/g) || []).length, 1, 'refresh button is rendered once in the toolbar')
 })
 
@@ -60,22 +60,22 @@ test('market footer deduplicates a shared provider and links FtShare with placem
   const source = html.slice(html.indexOf('function marketIndexSourceFooter('), html.indexOf('function marketSegmentMarkup('))
   const context = {
     marketTickerItems: [{ symbol: '000001.XSHG' }], marketTickerSource: 'ftshare', viewLanguage: 'en',
-    marketDataSourcePresentation: (name: string) => ({ label: name.toLowerCase() === 'ftshare' ? 'FTShare' : name }),
+    marketDataSourcePresentation: (name: string) => ({ label: name.toLowerCase() === 'ftshare' ? 'FtShare' : name }),
     escapeHtml: (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
     t: () => 'Source',
     ftshareWebsiteUrl: (entry: string) => `https://ftai.chat/?utm_source=dsh_kline&utm_content=${entry}`,
   }
   const render = runInNewContext(source + '; marketIndexSourceFooter', context)
-  const shared = render({ source: { name: 'FTShare', updated_at: '2026-11-19 08:23 UTC' } })
+  const shared = render({ source: { name: 'FtShare', updated_at: '2026-11-19 08:23 UTC' } })
   assert.equal((shared.match(/<footer /g) || []).length, 1)
-  assert.equal((shared.match(/>FTShare<\/a>/g) || []).length, 1)
+  assert.equal((shared.match(/>FtShare<\/a>/g) || []).length, 1)
   assert.match(shared, /https:\/\/ftai\.chat\/\?utm_source=dsh_kline&amp;utm_content=market_footer/)
   assert.match(shared, /2026-11-19 08:23 UTC/)
   context.marketTickerSource = 'tencent-free+cache'
-  const mixed = render({ source: { name: 'FTShare' } })
+  const mixed = render({ source: { name: 'FtShare' } })
   assert.match(mixed, /tencent-free \+ Cached \+ <a/)
   context.marketTickerItems = []
-  assert.match(render({ source: 'FTShare' }), />FTShare<\/a>/)
+  assert.match(render({ source: 'FtShare' }), />FtShare<\/a>/)
   assert.equal(render(), '')
   const market = html.slice(html.indexOf('function renderMarketWorkspace()'), html.indexOf('function renderDragonWorkspace()'))
   assert.doesNotMatch(market, /workspaceSourceFooter\(/)

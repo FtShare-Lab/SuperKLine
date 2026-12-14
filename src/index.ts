@@ -8,6 +8,7 @@ import { ChartServiceUnavailable, readServiceLocator, probeChartService, unavail
 import { ChartContextBroker } from './chart-context.ts'
 import { ChartApplications } from './chart-applications.ts'
 import { startFtshareSettingsBridge, type FtshareSettingsService } from './ftshare-settings-bridge.ts'
+import { createWatchlistService, WATCHLIST_SERVICE, type WatchlistSharingConfig } from './watchlist-sharing.ts'
 
 export const name = 'dsh-kline-sidebar'
 export const inject = ['webServer', 'connection']
@@ -52,6 +53,7 @@ const CHART_ACTIONS = new Set([
 
 interface WebServerContext {
   effect(callback: () => () => void, label: string): void
+  provide?(name: string, value: unknown): unknown
   inject?(deps: string[], callback: (ctx: WebServerContext) => void): unknown
   systemPrompt?: { context(input: {name: string; order: number; text: (context: any) => string}): () => void }
   ftshareSettings?: FtshareSettingsService
@@ -69,7 +71,21 @@ interface WebServerContext {
   }
 }
 
-export function apply(ctx: WebServerContext): void {
+export function apply(ctx: WebServerContext, config: {watchlistSharing?: WatchlistSharingConfig} = {}): void {
+  if (typeof ctx.provide === 'function') {
+    const sharing = createWatchlistService(async () => {
+      const locator = await readLiveSession()
+      const response = await requestChartHttp(`${serviceOrigin(locator)}/api/tools/watchlist_read_v1`, {
+        method:'POST',headers:{...chartServiceHeaders(locator),'Content-Type':'application/json'},body:'{}',
+        timeoutMs:5000,maxBytes:256*1024,
+      })
+      if (response.status !== 200) throw new Error('watchlist_backend_unavailable')
+      const payload = JSON.parse(response.body.toString('utf8'))
+      return payload.structuredContent ?? payload
+    }, config?.watchlistSharing)
+    ctx.effect(() => () => sharing.dispose(), 'superkline: revoke read-only watchlist sharing')
+    ctx.provide(WATCHLIST_SERVICE, sharing.service)
+  }
   const contexts = new ChartContextBroker(join(RUNTIME_DIR, 'views', String(process.pid)),()=>Date.now(),RUNTIME_DIR)
   let admissionContext = ctx
   // New Connection delegates to this nested service. Its injection must be
@@ -103,7 +119,7 @@ export function apply(ctx: WebServerContext): void {
   ctx.inject?.(['ftshareSettings'], scoped => {
     if (!scoped.ftshareSettings?.apiKey) return
     const bridge = startFtshareSettingsBridge({settings: scoped.ftshareSettings, runtimeDirectory: RUNTIME_DIR})
-    scoped.effect(() => () => { void bridge.dispose() }, 'dsh-kline: FTShare settings credential bridge')
+    scoped.effect(() => () => { void bridge.dispose() }, 'dsh-kline: FtShare settings credential bridge')
   })
 }
 

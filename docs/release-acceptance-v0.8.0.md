@@ -29,9 +29,9 @@
 
 ## 联网 smoke 排查与修复
 
-本次在全新临时安装中调用 data_source_status，断言 FTShare configured=false 后才取数，断言通过。没有读取或修改日常 Desktop 配置、用户 Key 或 QQQ 图。
+本次在全新临时安装中调用 data_source_status，断言 FtShare configured=false 后才取数，断言通过。没有读取或修改日常 Desktop 配置、用户 Key 或 QQQ 图。
 
-根因有两层。当前网络中，腾讯指数 JSON 接口返回 HTTP 501，响应是腾讯 WAF 拦截页，东方财富断开连接。两者无数据后，插件尝试 FTShare 匿名接口，后者返回 auth_required。原实现把最后一个接口的错误当作整体结果，导致无 Key 用户看到 Key 校验失败。
+根因有两层。当前网络中，腾讯指数 JSON 接口返回 HTTP 501，响应是腾讯 WAF 拦截页，东方财富断开连接。两者无数据后，插件尝试 FtShare 匿名接口，后者返回 auth_required。原实现把最后一个接口的错误当作整体结果，导致无 Key 用户看到 Key 校验失败。
 
 修复后，无 Key、受支持指数的日及更长周期，在公开源与匿名接口都失败时返回 free_index_unavailable，保留 upstream_error_code 和 attempted_sources。已有 Key 的鉴权失败、分钟权限错误和身份校验拒绝不被覆盖。图表同步中英文提示。
 

@@ -29,7 +29,7 @@ def write_credential(path: Path, key: str) -> Path:
 
 
 class SettingsBridgeTests(unittest.TestCase):
-    """The DSH host can publish its FTShare settings Key as a credential file.
+    """The DSH host can publish its FtShare settings Key as a credential file.
 
     The MCP server must follow that file — including changes and removals made
     while it runs — without ever overriding a Key the host environment or a

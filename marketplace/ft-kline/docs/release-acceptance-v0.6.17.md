@@ -13,8 +13,8 @@
 
 ## 本版发行门槛
 
-0.6.17 候选需通过完整 Node／Python 测试、侧栏构建、安装包校验、目录版本生成校验、marketplace 同步校验及 FTShare UTM 检查。GitHub 的九组跨平台安装 CI（Windows／macOS／Linux × Python 3.11–3.13）和两组真实 DSH 宿主认证 CI 全部通过后才合并；不能用此前 0.6.16 的检查代替本候选验收。
+0.6.17 候选需通过完整 Node／Python 测试、侧栏构建、安装包校验、目录版本生成校验、marketplace 同步校验及 FtShare UTM 检查。GitHub 的九组跨平台安装 CI（Windows／macOS／Linux × Python 3.11–3.13）和两组真实 DSH 宿主认证 CI 全部通过后才合并；不能用此前 0.6.16 的检查代替本候选验收。
 
 标签发行流程再次测试并创建草稿。下载 TGZ、Codex ZIP 与 SHA-256 校验文件，核对版本、摘要、内容及安装验收后再公开 Release；npm 使用同一份下载的 TGZ，发布后核对官方源、npmmirror 实际下载的 SHA-512，并在全新 DSH profile 按包名安装验收。
 
-最终通过证据以本版 PR、main 和标签工作流，以及实际发布和下载校验结果为准。未完成的流程不得记录为通过。本版没有新增桌面 GUI 人工绘图验收，也没有登录 FTShare 后台核对注册／付费归因；UTM 检查验证链接字段。
+最终通过证据以本版 PR、main 和标签工作流，以及实际发布和下载校验结果为准。未完成的流程不得记录为通过。本版没有新增桌面 GUI 人工绘图验收，也没有登录 FtShare 后台核对注册／付费归因；UTM 检查验证链接字段。

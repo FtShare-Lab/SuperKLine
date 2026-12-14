@@ -1,7 +1,7 @@
 /**
- * Bridge the DSH FTShare settings credential into the MCP server's process.
+ * Bridge the DSH FtShare settings credential into the MCP server's process.
  *
- * The Key and every FTShare request live in different processes: the DSH host
+ * The Key and every FtShare request live in different processes: the DSH host
  * owns the saved credential through the `ftshareSettings` service, while the
  * Python MCP server owns the requests and can only read a credential from its
  * environment or a file.  This module closes that seam with the smallest
@@ -36,7 +36,7 @@ export interface FtshareApiKeySettings {
   subscribe(listener: () => void): () => void
 }
 
-/** Host service name published by the DSH FTShare settings plugin. */
+/** Host service name published by the DSH FtShare settings plugin. */
 export interface FtshareSettingsService {
   readonly apiKey: FtshareApiKeySettings
 }
@@ -94,7 +94,7 @@ export function startFtshareSettingsBridge(options: FtshareSettingsBridgeOptions
       // Failed resolution/rotation must not leave a previously published key
       // active. Never include provider exception text: it may contain a key.
       await withdrawCredentialFile(file).catch(() => {})
-      try { options.warn?.('FTShare settings credential publication failed') } catch {}
+      try { options.warn?.('FtShare settings credential publication failed') } catch {}
     })
     return pending
   }

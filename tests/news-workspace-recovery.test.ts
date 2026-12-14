@@ -11,7 +11,7 @@ const content = source('function workspaceHasContent(', 'function workspaceHasRa
 const recovery = source('function mergeSecurityWorkspace(', 'function clearSecurityWorkspaceRetry(')
 const loader = source('async function loadSecurityWorkspace(', 'async function loadMarketPulse(')
 const notice = source('function reloadIconMarkup(', 'function intelligenceItemsMarkup(')
-const previous = () => ({ symbol: '000530.XSHE', source: { name: 'FTShare', updated_at: 'old timestamp' },
+const previous = () => ({ symbol: '000530.XSHE', source: { name: 'FtShare', updated_at: 'old timestamp' },
   news: [{ title: 'Previously loaded article' }], sections: { news: { state: 'available' } } })
 
 test('news errors distinguish service, network, permission and SDK failures and offer an inline retry', () => {
@@ -36,7 +36,7 @@ test('news errors distinguish service, network, permission and SDK failures and 
 test('failed news refresh retains articles and their original timestamp while fresh company data updates', () => {
   const merge = runInNewContext(content + recovery + '; mergeSecurityWorkspace')
   const old = previous()
-  const incoming = { symbol: old.symbol, source: { name: 'FTShare', updated_at: 'new timestamp' }, news: [],
+  const incoming = { symbol: old.symbol, source: { name: 'FtShare', updated_at: 'new timestamp' }, news: [],
     overview: { description: 'New company profile' },
     sections: { news: { state: 'error', errors: [{ code: 'upstream_error' }] }, overview: { state: 'available' } } }
   const next = merge(old, incoming)

@@ -53,3 +53,8 @@
 - 未指定对象名时，模板对象默认带模板名；箱体组合分别为「模板名 · 箱体 / 下沿 / 上沿」。显式名称保持不变，较长名称只截短前缀。
 - 创建预警返回 `condition_currently_met`：只有新鲜、身份匹配的报价才能给出 true/false；旧价或无法获取时为 null。`last_observed_condition_met` 和 `condition_observation` 保留最近报价是否达标、来源、时间与新鲜度。预览不会触发预警；预警无需先穿越价位，后续首个满足条件的有效采样即可触发。旧收盘价达标不表示下一次采样一定达标。
 - 明确要求清空当前图时，使用 `prepare_chart_edit` 的 `edit={"kind":"all_drawings","action":"delete"}`，再 apply 并查询状态；先读取清单核对范围。此操作清空当前受保护图中的所有绘图，不影响其他标的或对话；只删某个对象时应使用其 object_id，不能代替为全部清空。
+
+
+## 跨插件只读共享
+
+DeepSeek Harness 的 `superkline.watchlist.v1` 提供分组、分页条目与一致快照。默认关闭，由本机用户在宿主配置中启用并选择分组范围；接入方通过 Cordis 服务读取，不需要模型中转或直接读文件。它面向同宿主受信任插件，不提供逐插件身份认证。接口、示例和错误处理见[共享契约](watchlist-sharing.md)。Codex 的连接内存自选不会因此变成跨宿主共享。

@@ -153,7 +153,7 @@ export function defaultRuntimeDirectory(env = process.env, platform = process.pl
 }
 
 /**
- * Credential file the DSH host publishes from its FTShare settings service.
+ * Credential file the DSH host publishes from its FtShare settings service.
  *
  * Mirrors `settingsCredentialFile()` in `src/ftshare-settings-bridge.ts`; the
  * host_process_id keeps a file from an earlier DSH run from being reused.

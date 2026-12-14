@@ -461,7 +461,7 @@ if not IS_CLI:
             elif action == "configure_session_key":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
                 key = str(arguments.get("api_key") or "").strip()
-                if len(key) > 512 or any(ord(char) < 32 or ord(char) == 127 for char in key): raise LineError("invalid_api_key", "FTShare API Key 格式无效。")
+                if len(key) > 512 or any(ord(char) < 32 or ord(char) == 127 for char in key): raise LineError("invalid_api_key", "FtShare API Key 格式无效。")
                 _, source = _credential_choice()
                 if source != "none": state.session_key = None
                 else: state.session_key = key or None; source = "session" if key else "none"

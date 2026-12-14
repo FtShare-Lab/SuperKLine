@@ -129,4 +129,4 @@ jobs:
           DSH_KLINE_TEST_DSH_BIN: ${{ runner.temp }}/dsh-kline-host/node_modules/@deepseek-ai/dsh/lib/bin.js
         run: |
           VERSION=$(node -p 'require("./package.json").version')
-          node scripts/smoke-dsh-profile.mjs "release/dsh-kline-v${VERSION}.tgz"
+          node scripts/smoke-dsh-profile.mjs "release/dsh-kline-v${VERSION}.tgz" --watchlist-sharing
