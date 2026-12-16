@@ -229,3 +229,29 @@ def test_workbuddy_panel_task_replay_and_stale_stock_switch(monkeypatch):
     assert "candidate_chart_session" not in restored
     assert len(store.context(a.context_ref)["drawings"]) == 1
     assert store.context(b.context_ref)["drawings"] == []
+
+
+def test_workbuddy_panel_launch_is_opt_in_fresh_and_single_use(monkeypatch):
+    import asyncio
+    import codex_server as server
+    store = CodexChartStore()
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    def new_chart():
+        return server._attach_chart({"ok": True, "chart_payload": payload()})
+    def mount(chart, session=None):
+        args = {"context_ref": chart["context_ref"], "mount_session": session or chart["chart_session"]}
+        return asyncio.run(server.ft_kline_app_action("observe", args, "panel-launch-test-instance")).structuredContent
+    monkeypatch.delenv("FT_KLINE_WORKBUDDY_SURFACE", raising=False)
+    assert not mount(new_chart()).get("launch_panel")
+    monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", "panel")
+    chart = new_chart()
+    assert not mount(chart, "wrong").get("launch_panel")
+    assert mount(chart)["launch_panel"]
+    assert not mount(chart).get("launch_panel")
+    expired = new_chart()
+    store._state(expired["context_ref"]).panel_launch_until = -1
+    assert not mount(expired).get("launch_panel")
+    edited = new_chart()
+    store._state(edited["context_ref"]).revision = 2
+    assert not mount(edited).get("launch_panel")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import contextmanager
 import math
+import time
 import os
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -133,6 +134,8 @@ def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None =
     payload = analysis.pop("chart_payload", None)
     if not analysis.get("ok") or not isinstance(payload, dict): return analysis
     state = STORE.create(payload, inherit_context_ref=inherit_context_ref)
+    if WORKBUDDY and os.environ.get("FT_KLINE_WORKBUDDY_SURFACE") == "panel":
+        state.panel_launch_until = time.monotonic() + 60
     analysis.update(STORE.chart_payload(state.context_ref))
     analysis["chart_ready"] = True
     analysis["chart_host"] = {"ok": True, "mode": "mcp_apps_memory"}
@@ -467,6 +470,12 @@ if not IS_CLI:
                 data = {"ok": True, "context_ref": state.context_ref, "revision": state.revision, "chart_session": state.chart_session}
                 if WORKBUDDY:
                     data["symbol"] = state.payload.get("symbol")
+                    # Some hosts ignore launchSurface on model-originated calls.
+                    # Consume the preference once, even if already in the panel.
+                    if arguments.get("mount_session") == state.chart_session and state.panel_launch_until:
+                        if state.revision == 1 and time.monotonic() < state.panel_launch_until:
+                            data["launch_panel"] = True
+                        state.panel_launch_until = 0.0
                     if arguments.get("panel") is True and arguments.get("include_tabs") is True:
                         data["inactive_charts"] = list(state.inactive_charts.values())
                 if WORKBUDDY and arguments.get("check_edit") is True:

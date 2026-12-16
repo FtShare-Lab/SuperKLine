@@ -197,7 +197,9 @@ node scripts/run-workbuddy.mjs --config
 
 The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
 
-On WorkBuddy Desktop 5.13.1, start with basic quotes or enter a session-only FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. Click Panel in the chart header to open the native right panel. Continue editing the same chart from the chat on the left. The arrow toggles inline focus. If switching tasks disconnects the chart, reopen it and check the drawings. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
+On WorkBuddy Desktop 5.13.1, start with basic quotes or enter a session-only FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. Click the diagonal arrows beside the chart title to open the native right panel. Continue editing the same chart from the chat on the left. The chevron toggles inline focus. If switching tasks disconnects the chart, reopen it and check the drawings. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
+
+To request the right panel for new charts, use `node scripts/run-workbuddy.mjs --config --panel` and update only the test connector’s launch arguments. Reconnect and start a new task. Remove `--panel` to restore inline cards. If the host shows an inline chart first, its first mount within 60 seconds of chart creation requests the panel once. The diagonal arrows remain available for manual opening. Panels are task-specific. Pinning across tasks and restoring drawings after a connection restart are not guaranteed.
 
 ### Requirements and other installation methods
 

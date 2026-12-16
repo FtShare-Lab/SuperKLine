@@ -182,8 +182,8 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
         : {structuredContent:{ok:true, ui_receipt:'rendered', ...(message.params.arguments?.action==='observe'?live:{})}}
       queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
     }}
-    const document = {readyState:'complete', createElement:tag=>tag==='button'?{style:{},setAttribute(){}}:{dataset:{}},
-      querySelector:()=>({before(el){buttons.push(el)}}), getElementById:()=>({scrollHeight:900})}
+    const document = {readyState:'complete', createElement:tag=>tag==='button'?{style:{},dataset:{},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]}}:{dataset:{}},
+      querySelector:selector=>selector==='#productBrand'?{append(el){buttons.push(el)}}:{before(){}}, getElementById:()=>({scrollHeight:900})}
     const window = {parent, fetch(){}, addEventListener(name,fn){if (name==='message') receive=fn}, requestAnimationFrame:fn=>fn(),
       recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
     runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,setTimeout:()=>1,clearTimeout(){}})
@@ -196,6 +196,9 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.equal(history.length,receipts.length)
     if (receipts.length) assert.equal(receipts[0].params.arguments.arguments.rendered_session,'new')
     const [panel,button] = buttons
+    assert.equal(panel['aria-label'],'展开到右侧栏')
+    assert.match(panel.innerHTML, /<svg.*currentColor/)
+    assert.equal(button.title,'聚焦内嵌图表')
     await panel.onclick()
     const open = calls.find(m=>m.params?.arguments?.action==='open_panel')
     assert.equal(open.params._meta.workbuddy.ui.launchSurface, 'panel')
@@ -205,7 +208,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.ok(calls.filter(m=>m!==open).every(m=>!m.params?._meta?.workbuddy))
     live = {context_ref:'test',chart_session:'recent',symbol:'OTHER',revision:3}
     await panel.onclick()
-    assert.match(panel.textContent,/OTHER.*3/)
+    assert.match(panel.dataset.hint,/OTHER.*3/)
     const launches = () => calls.filter(m=>m.params?.arguments?.action==='open_panel')
     assert.equal(launches().length,1)
     await panel.onclick()
@@ -213,7 +216,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     live = {ok:false}
     await panel.onclick()
     assert.equal(launches().length,2)
-    assert.match(panel.textContent,/已结束/)
+    assert.match(panel.dataset.hint,/已结束/)
     await button.onclick()
     assert.equal(button.title,'还原图表')
     await button.onclick()

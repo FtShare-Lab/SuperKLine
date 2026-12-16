@@ -57,6 +57,12 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
       const copy = { ...tool, description: tool.description?.replaceAll('Codex', 'WorkBuddy') }
       if (tool.name === 'get_chart_edit_status') copy.description = 'Read status only. WorkBuddy may mount the edited card after the response. If pending, wait for the card to appear and recheck status once. Never reapply.'
       if (tool.name === 'prepare_chart_edit') copy.description += ' For a user-specified horizontal price use only kind=horizontal_line, action=create, price and optional name. Omit all candidate fields, including user_confirmed_candidate.'
+      // Only explicit chart opens may opt into the task panel. Edits follow
+      // their existing chart and data-only calls never claim a surface.
+      if (mode === 'desktop' && env.FT_KLINE_WORKBUDDY_SURFACE === 'panel' &&
+          ['analyze_kline', 'analyze_kline_rows'].includes(tool.name)) {
+        copy._meta = { ...tool._meta, workbuddy: { ui: { launchSurface: 'panel' } } }
+      }
       // WorkBuddy mounts a separate view for a tool with a declared resource.
       if (mode === 'desktop' && ['apply_chart_edit', 'draw_chart', 'apply_drawing_template'].includes(tool.name)) {
         copy._meta = { ...tool._meta, ui: { resourceUri: catalogs.desktop.resources[0].uri } }

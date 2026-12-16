@@ -206,6 +206,7 @@ class ChartState:
     payload: dict[str, Any]
     revision: int = 1
     selected_drawing_id: str | None = None
+    panel_launch_until: float = 0.0
     inactive_charts: dict[str, dict[str, Any]] = field(default_factory=dict)
     app_instances: set[str] = field(default_factory=set)
     last_access: float = field(default_factory=time.monotonic)

@@ -120,3 +120,20 @@ test('spawn failure leaves a stable catalog and a clear failure status', () => {
     assert.equal(f.replies.at(-1).result.structuredContent.error, 'runtime_unavailable')
   } finally { f.close() }
 })
+
+test('WorkBuddy panel preference only affects chart opens on capable WorkBuddy clients', () => {
+  for (const [host, surface, params, enabled] of [
+    ['workbuddy', 'panel', desktop, true], ['workbuddy', 'inline', desktop, false],
+    ['workbuddy', 'panel', {}, false], ['codex', 'panel', desktop, false],
+  ]) {
+    const f = fixture({ env: { FT_KLINE_HOST:host, FT_KLINE_WORKBUDDY_SURFACE:surface } })
+    try {
+      f.initialize(params)
+      f.send({id:2, method:'tools/list'})
+      const tools = f.replies.at(-1).result.tools
+      const panels = tools.filter(t => t._meta?.workbuddy?.ui?.launchSurface === 'panel')
+      assert.deepEqual(panels.map(t=>t.name).sort(), enabled ? ['analyze_kline','analyze_kline_rows'] : [])
+      for (const t of panels) assert.equal(t._meta.ui.resourceUri, 'ui://ft-kline/chart-v8')
+    } finally { f.close() }
+  }
+})

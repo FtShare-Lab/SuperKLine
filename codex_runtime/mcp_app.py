@@ -82,10 +82,12 @@ def _bridge() -> str:
     if (!arguments_.check_edit && actionName !== 'open_panel') await consumeDelivery(result);
     return value;
   });
-  const refreshObservation = async () => {
+  const refreshObservation = async (mount = false) => {
     const ref = window.__DSH_CHART_SESSION__?.context_ref;
     if (!ref) return null;
-    const observed = await action('observe', { context_ref: ref, selected_drawing_id: window.__DSH_KLINE_SELECTED_DRAWING__?.() || null });
+    const observed = await action('observe', { context_ref: ref,
+      ...(workBuddy && mount === true ? {mount_session: window.__DSH_CHART_SESSION__.chart_session} : {}),
+      selected_drawing_id: window.__DSH_KLINE_SELECTED_DRAWING__?.() || null });
     if (!observed?.ok) return observed;
     const key = String(observed.chart_session || '');
     window.__DSH_KLINE_OBSERVATION__ = { ok: true, context_ref: observed.context_ref, revision: observed.revision,
@@ -132,7 +134,7 @@ def _bridge() -> str:
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
-  let tabsLoaded = false;
+  let panelButton, tabsLoaded = false;
   let panelStatus, initialEdit, expandButton, enlarged = false, checking = false, checkTimer, checkActive = false;
   // Some hosts keep showing only the original analysis card. Reconcile
   // visible cards without replaying writes or crossing local tab changes.
@@ -145,6 +147,7 @@ def _bridge() -> str:
     panelStatus.textContent = message || (en ? 'Revision ' : '版本 ') + payload?.revision +
       (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '') +
       (shapes.length ? ' · ' + shapes.length + (en ? ' trends/channels' : ' 条趋势线/通道') : '');
+    panelStatus.title = panelStatus.textContent;
   };
   // Schedule after each completed read. The shared view defines a global
   // setInterval for changing candle periods, so it is not a browser timer.
@@ -201,12 +204,10 @@ def _bridge() -> str:
     const full = hostContext.displayMode === 'fullscreen';
     const en = hostElement.lang.startsWith('en');
     const label = full || enlarged ? (en ? 'Restore chart' : '还原图表')
-      : hostContext.availableDisplayModes?.includes('fullscreen') ? (en ? 'Expand chart' : '展开图表')
-      : (en ? 'Enlarge inline chart' : '放大内嵌图表');
+      : (en ? 'Focus inline chart' : '聚焦内嵌图表');
     expandButton.title = label;
     expandButton.setAttribute('aria-label', label);
     expandButton.setAttribute('aria-pressed', String(full || enlarged));
-    expandButton.textContent = full || enlarged ? '↙' : '↗';
   };
   const installExpand = () => {
     const settings = document.querySelector('.settings-menu-wrap');
@@ -215,53 +216,88 @@ def _bridge() -> str:
     style.textContent = `
       .wb-chart-focus:has(#chartWorkspacePanel:not([hidden])) :is(#timebar,#securityNav,#marketTicker,#workspaceTabbar,#chartMeta) { display:none!important }
       .wb-chart-focus .workspace-bar { position:sticky; top:0; z-index:30 }
+      .workspace-bar .symbol-search { position:relative; inset:auto; transform:none; flex:1 1 0; min-width:0; max-width:none; width:auto }
+      .workspace-bar .header-controls { position:static; margin-left:auto }
+      @container (max-width:440px) {
+        .workspace-bar { flex-wrap:wrap; max-width:calc(100vw - 16px) }
+        .workspace-bar .symbol-search { order:1; flex-basis:100% }
+      }
+      .wb-action { display:grid; place-items:center; flex:none; padding:0; width:26px; height:28px;
+        background:transparent; color:var(--text-soft); border:0; border-radius:6px; cursor:pointer }
+      .wb-action:hover, .wb-action:focus-visible, .wb-action[data-hint] {
+        background:color-mix(in srgb,var(--text) 7%,transparent); color:var(--text) }
+      .wb-action:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+      .wb-action[aria-busy=true], .wb-action:disabled { opacity:.55; cursor:progress }
+      .wb-focus { margin-left:-6px; width:22px }
+      .wb-focus[aria-pressed=true] svg { transform:rotate(180deg) }
+      .wb-action[data-hint]::after { content:attr(data-hint); position:absolute; top:42px; left:8px;
+        z-index:100; padding:7px 10px; border-radius:7px; background:var(--bg); border:1px solid var(--border);
+        box-shadow:var(--shadow); font:12px/1.4 system-ui; max-width:calc(100% - 36px); overflow-wrap:anywhere }
+      .wb-state { min-width:0; max-width:115px; font-size:11px; color:var(--text-soft);
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+      @container (max-width:760px) { .wb-state { max-width:70px } }
+      @container (max-width:400px) { .wb-state { max-width:44px } }
     `;
     document.head?.append(style);
     if (hostContext.displayMode === 'fullscreen') {
       panelStatus = document.createElement('span');
+      panelStatus.className = 'wb-state';
       settings.before(panelStatus);
       showPanelState();
       return;
     }
+    const brand = document.querySelector('#productBrand');
+    const icon = (path, size) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
     if (hostContext.displayMode === 'inline') {
       const panel = document.createElement('button');
       panel.type = 'button';
-      panel.className = 'btn';
+      panel.className = 'wb-action wb-panel';
+      panel.innerHTML = icon('M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9', 16);
       const en = hostElement.lang.startsWith('en');
-      const title = en ? 'Panel' : '右侧栏';
-      panel.textContent = title;
+      const title = en ? 'Open in right panel' : '展开到右侧栏';
       let confirmedSession;
+      const hint = message => {
+        panel.title = message || title;
+        panel.setAttribute('aria-label', panel.title);
+        if (message) panel.dataset.hint = message;
+        else delete panel.dataset.hint;
+      };
+      hint();
+      panel.onblur = () => { confirmedSession = null; hint(); };
+      panel.onkeydown = event => { if (event.key === 'Escape') panel.onblur(); };
       panel.onclick = async () => {
         const chart = window.__DSH_CHART_SESSION__;
-        panel.disabled = true;
+        if (panel.getAttribute('aria-busy') === 'true') return;
+        panel.setAttribute('aria-busy', 'true');
         try {
           // A historical card may outlive its task or show a different stock.
           // Read first so a rejected launch never creates an empty native tab.
           const live = await action('observe', {context_ref: chart.context_ref});
           if (window.__DSH_CHART_SESSION__ !== chart || window.__DSH_KLINE_DISPOSED__) return;
           if (!live?.ok || live.context_ref !== chart.context_ref || !live.chart_session || !live.revision) {
-            panel.textContent = en ? 'Session ended' : '会话已结束';
+            hint(en ? 'Session ended' : '会话已结束');
             throw Error(live?.message || (en ? 'Reopen the chart in this task.' : '请在本任务重新打开图表。'));
           }
           if (live.chart_session !== chart.chart_session && confirmedSession !== live.chart_session) {
             confirmedSession = live.chart_session;
-            panel.textContent = (en ? 'Open latest ' : '打开最新图 ') + live.symbol + ' · v' + live.revision;
+            hint((en ? 'Open latest ' : '打开最新图 ') + live.symbol + ' · v' + live.revision);
             return;
           }
           confirmedSession = null;
-          panel.textContent = title;
+          hint();
           const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: live.chart_session, revision: live.revision});
           if (!result?.ok) throw Error(result?.message || 'Chart unavailable');
         } catch (error) { window.showError?.(error.message); }
-        finally { panel.disabled = false; }
+        finally { panel.setAttribute('aria-busy', 'false'); }
       };
-      settings.before(panel);
+      brand.append(panel);
+      panelButton = panel;
     }
     expandButton = document.createElement('button');
     expandButton.type = 'button';
-    expandButton.className = 'btn';
-    expandButton.style.cssText = 'flex:none;font-size:19px;min-width:30px;padding:0 5px';
-    settings.before(expandButton);
+    expandButton.className = 'wb-action wb-focus';
+    expandButton.innerHTML = icon('M3.5 6 8 10.5 12.5 6', 14);
+    brand.append(expandButton);
     updateExpand();
     expandButton.onclick = async () => {
       const full = hostContext.displayMode === 'fullscreen';
@@ -308,7 +344,14 @@ def _bridge() -> str:
       sessionOnlyPresentation();
       if (workBuddy) installExpand();
       if (buffered) { const next = buffered; buffered = null; await deliver(next.payload, next.candidate); }
-      await refreshObservation().catch(console.warn);
+      const chart = window.__DSH_CHART_SESSION__;
+      const live = await refreshObservation(true).catch(console.warn);
+      if (panelButton && !initialEdit && live?.launch_panel && !document.hidden &&
+          !window.__DSH_KLINE_DISPOSED__ && hostContext.displayMode === 'inline' &&
+          window.__DSH_CHART_SESSION__ === chart && chart?.revision === 1 &&
+          live.context_ref === chart.context_ref && live.chart_session === chart.chart_session) {
+        panelButton.click();
+      }
       if (initialEdit) {
         const edit = initialEdit;
         initialEdit = null;
