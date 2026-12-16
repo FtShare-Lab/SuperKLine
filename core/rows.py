@@ -109,7 +109,7 @@ def _pick_raw_open_time(raw: dict[str, Any]) -> Any:
     return None
 
 
-def normalize_rows(rows: Any) -> list[dict[str, Any]]:
+def normalize_rows(rows: Any, *, public_metrics: bool = False) -> list[dict[str, Any]]:
     """Normalize heterogeneous candle dicts to canonical rows (no length check).
 
     Accepts keys:
@@ -167,11 +167,19 @@ def normalize_rows(rows: Any) -> list[dict[str, Any]]:
     # De-dup by time (keep last) — basic hygiene; advanced "reject dups" is P1.
     dedup: dict[int, dict[str, Any]] = {}
     for r in out:
+        if public_metrics:
+            if r["low"] > min(r["open"], r["close"]) or r["high"] < max(r["open"], r["close"]):
+                raise RowsValidationError(f"bar {r['time']}: low <= open/close <= high required")
+            if r["volume"] < 0:
+                raise RowsValidationError(f"bar {r['time']}: negative volume")
+            previous = dedup.get(r["time"])
+            if previous and previous != r:
+                raise RowsValidationError(f"conflicting bars at timestamp {r['time']}")
         dedup[int(r["time"])] = r
     return [dedup[k] for k in sorted(dedup)]
 
 
-def validate_rows(rows: Any, *, min_len: int = 2, strict_prices: bool = False) -> list[dict[str, Any]]:
+def validate_rows(rows: Any, *, min_len: int = 2, strict_prices: bool = False, public_metrics: bool = False) -> list[dict[str, Any]]:
     """Contract gate for calc_* / draw_*.
 
     P0 basics (hard fail):
@@ -198,7 +206,7 @@ def validate_rows(rows: Any, *, min_len: int = 2, strict_prices: bool = False) -
             raise RowsValidationError(f"bar {index}: timestamp must be finite")
 
     raw_count = len(rows)
-    norm = normalize_rows(rows)
+    norm = normalize_rows(rows, public_metrics=public_metrics)
 
     if raw_count > 0 and len(norm) == 0:
         raise RowsValidationError(

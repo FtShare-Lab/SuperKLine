@@ -397,7 +397,7 @@ class CodexChartStore:
                   "kind": kind, "result": deepcopy(result)}
         ref = _hash(record)
         if len(state.results) >= 64 and ref not in state.results:
-            raise LineError("chart_function_capacity", "当前对话已保存的函数结果达到上限。")
+            raise LineError("chart_function_capacity", "当前图表已保存 64 个结果。可复用本图当前版本的已有引用，或新建独立图表继续计算。旧引用不会自动删除。")
         state.results[ref] = record
         return ref
 
@@ -440,10 +440,25 @@ class CodexChartStore:
             restored, obj = restore_drawing_commands(state.payload, original.parent_payload, original.edited_payload,
                                                      state.payload["interval"], edit.history_direction)
             return {"restored": restored, "object": obj}
+        if sum(bool(params.get(k)) for k in ("result_ref", "ta_result_ref", "candidate_result_ref")) > 1:
+            raise LineError("invalid_result_reference", "每项编辑只能使用一个结果引用。")
         for key in ("result_ref", "ta_result_ref"):
             ref = params.pop(key, None)
             if ref:
-                params.update(self.result(state, ref, edit.kind))
+                record = self.result(state, ref, edit.kind)
+                if "outputs" in record:
+                    # Keep metadata and raw TA outputs available for read_ta only.
+                    fields = {
+                        "series_line": ("source", "condition", "values"),
+                        "price_band": ("upper_source", "lower_source", "condition",
+                                       "upper_values", "middle_values", "lower_values"),
+                    }.get(edit.kind)
+                    if not fields or not all(field in record for field in fields):
+                        raise LineError("invalid_ta_target", "该指标没有匹配的绘图目标。")
+                    record = {field: record[field] for field in fields}
+                elif key == "ta_result_ref":
+                    raise LineError("invalid_ta_target", "请提供 TA 计算返回的引用。")
+                params.update(record)
         candidate_ref = params.pop("candidate_result_ref", None)
         number = params.pop("candidate_number", None)
         params.pop("user_confirmed_candidate", None)
@@ -588,6 +603,14 @@ class CodexChartStore:
             raise LineError("chart_edit_candidate_not_found", "候选不属于当前对话。")
         return {"ok": True, "context_ref": context_ref, "candidate_chart_session": candidate_chart_session,
                 "history_session": candidate.token if candidate.status == "applied" and candidate.ui_acknowledged and candidate.edit["kind"] != "drawing_history" else None,
+                "history_state": ("unavailable" if candidate.edit["kind"] == "drawing_history" or candidate.render_failure
+                                  else "available" if candidate.ui_acknowledged
+                                  else "awaiting_confirmation" if candidate.status in {"applied", "prepared"}
+                                  else "unavailable"),
+                "receipt_guidance": ("服务端已提交。请打开原图表并用原候选查询 get_chart_edit_status，"
+                                     "界面确认并返回 history_session 后才可撤销。不要重复提交。"
+                                     if candidate.status == "applied" and not candidate.ui_acknowledged
+                                     and candidate.edit["kind"] != "drawing_history" else None),
                 "apply_status": candidate.status, "state_commit": candidate.status == "applied",
                 "ui_receipt": "rendered" if candidate.ui_acknowledged else ("failed" if candidate.render_failure else "not_reported"),
                 "ui_failure": candidate.render_failure, "render_verified": False, "pixel_verified": False,

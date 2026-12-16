@@ -22,7 +22,7 @@ def _bridge() -> str:
   const pending = new Map(); let serial = 0, mounted = false, first = true, buffered = null, lastDeliveryKey = '', activeContextRef = '';
   let resolvePayload, rejectPayload, resolveHost, rejectHost;
   const payloadReady = new Promise((resolve, reject) => { resolvePayload = resolve; rejectPayload = reject; }); payloadReady.catch(() => {});
-  const payloadTimer = setTimeout(() => { if (first) rejectPayload(new Error('Chart result was not delivered to the App')); }, 20000);
+  const payloadTimer = setTimeout(() => { if (first) rejectPayload(new Error('Chart result was not delivered to the App. Reopen the original chart and check get_chart_edit_status before editing. Do not replay a submitted edit.')); }, 20000);
   const hostReady = new Promise((resolve, reject) => { resolveHost = resolve; rejectHost = reject; }); hostReady.catch(() => {});
   const appInstance = `ft-kline-${crypto.randomUUID()}`;
   let hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] };
@@ -478,7 +478,12 @@ def _bridge() -> str:
     post({ method: 'ui/notifications/initialized' });
     resolveHost(result);
   }).catch(rejectHost);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true }); else initialize();
+  const start = () => {
+    // The bridge now knows which host owns this view, even if no payload arrives.
+    window.__FT_KLINE_SYNC_SETTINGS__?.();
+    initialize();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })();
 </script>'''
 

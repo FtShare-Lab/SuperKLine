@@ -776,7 +776,7 @@ async def calc_metrics(
         return _result(data, data["message"], error=True)
     try:
         data = run_calc_metrics(
-            rows,
+            rows, public_input=True,
             metrics=metrics,
             rsi_period=rsi_period,
             boll_period=boll_period,

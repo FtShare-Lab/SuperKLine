@@ -171,6 +171,8 @@ After installation, click the **candlestick button** or ask “Open China Mercha
 
 ### Codex
 
+If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer before changing credentials. If tools already return `runtime_preparing`, wait for setup and retry a read. Check uncertain edits before retrying. See the [upstream report](https://github.com/openai/codex/issues/68527).
+
 Add the plugin source and install from a terminal:
 
 ```bash

@@ -75,6 +75,9 @@ def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bo
     if not text.lstrip().startswith("{"):
         model_payload = {key: value for key, value in payload.items() if key not in {"chart", "chart_payload"}}
         text = text + " · " + json_text(paged_result(model_payload))
+    # Only a complete, bound chart can initialize a new App surface.
+    surface = payload.get("chart_payload") or payload
+    chart = chart and bool(surface.get("context_ref")) and isinstance(surface.get("chartCommands"), list)
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], structuredContent=payload,
                                 _meta=APP_META if chart and not IS_CLI else None, isError=error)
 
@@ -187,7 +190,7 @@ def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None =
     return analysis
 
 
-def _data_source_payload(credential_source: str = "none") -> dict[str, Any]:
+def _data_source_payload(credential_source: str = "none", *, chart_scope: bool = False) -> dict[str, Any]:
     """Describe the active process credential state without ever returning it."""
     ftshare = ftshare_status()
     return {"ok": True, "providers": {"ftshare": {"available": bool(ftshare.get("available")),
@@ -196,6 +199,9 @@ def _data_source_payload(credential_source: str = "none") -> dict[str, Any]:
             "index_kline": ftshare_index_kline_available(), "contracts": ftshare.get("contracts", {})}},
             "capability_contract": data_source_capability_contract(),
             "anonymous_mode": not bool(ftshare.get("configured")),
+            "credential_scope": "current_chart" if chart_scope else "server",
+            "scope_notice": ("仅反映当前图表请求。临时 Key 不供新对话使用。" if chart_scope else
+                             "只查询当前服务可用配置，不检查各图表临时 Key。"),
             "credential_notice": "WorkBuddy uses environment, explicit file, chart session, then local WorkBuddy settings." if WORKBUDDY else "Credential priority: environment, explicitly selected FTSHARE_API_KEY_FILE, current App session. No DSH/profile search or file writes."}
 
 
@@ -288,7 +294,7 @@ async def calc_metrics(rows: list[dict[str, Any]], metrics: list[str] | None = N
                        volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA) -> Annotated[types.CallToolResult, ToolOutput]:
     if not isinstance(rows, list) or len(rows) > 12000:
         return result({"ok": False, "error": "invalid_external_rows", "message": "rows must contain at most 12000 values"}, "invalid rows", error=True)
-    try: data = run_calc_metrics(rows, metrics=metrics, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std, atr_period=atr_period, volume_ma=volume_ma)
+    try: data = run_calc_metrics(rows, public_input=True, metrics=metrics, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std, atr_period=atr_period, volume_ma=volume_ma)
     except Exception as exc: return result({"ok": False, "error": "calc_failed", "message": str(exc)}, str(exc), error=True)
     return result(data, "calc_metrics ok")
 
@@ -632,7 +638,7 @@ if not IS_CLI:
                 with _session_credential(context_ref): data = fetch_candles(**arguments)
             elif action == "data_source_status":
                 context_ref = _app_context(arguments, app_instance)
-                with _session_credential(context_ref) as source: data = _data_source_payload(source)
+                with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)
             elif action == "symbol_directory":
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref): data = symbol_directory(force_refresh=bool(arguments.get("refresh", False)))

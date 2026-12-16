@@ -276,3 +276,18 @@ test('the toolbar refresh state follows the selected page instead of a backgroun
   context.activeSecurityTab='news'; context.securityWorkspaceLoading=false; sync(); assert.equal(button.disabled,false)
   assert.match(source('function renderSecurityWorkspace(', 'function workspaceHasContent('), /renderMarketTicker\(\)/)
 })
+
+test('news preserves links and source order, grouping only matching events on the same day', () => {
+  const group = runInNewContext(source('function newsGroups(', 'function workspaceHasContent(') + '; newsGroups')
+  const news = [
+    { time: '2026-12-01', title: 'A' }, { time: '2026-12-15', title: 'A', event_id: '1' },
+    { time: '2026-12-15', title: 'B', event_id: '1', source_url: 'https://example.org' },
+    { time: '2026-12-15', title: 'B', event_id: '2' }, { time: '--', title: 'A' },
+  ]
+  const groups = group(news, false)
+  assert.equal(groups.length, 4)
+  assert.equal(groups[0][1], news[2])
+  assert.equal(groups[2][0], news[0])
+  assert.equal(groups[3][0], news[4])
+  assert.equal(group(news, true)[0][0], news[0])
+})

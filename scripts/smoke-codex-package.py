@@ -30,6 +30,10 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         entry = config["mcpServers"]["superkline"]
         assert entry["type"] == "stdio" and len(entry["args"]) == 1 and Path(entry["args"][0]).samefile(launcher) and "env" not in entry
         command = [entry["command"], *entry["args"]]
+    full_workbuddy = workbuddy and "--workbuddy-runtime" in sys.argv[2:]
+    if full_workbuddy and not desktop:
+        subprocess.run([*command, "--bootstrap-runtime"], cwd=destination, env=prepared_env,
+                       check=True, timeout=360, stdout=subprocess.DEVNULL)
     process = subprocess.Popen(command, cwd=destination,
                                env=prepared_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
@@ -73,7 +77,7 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
             assert bool(apply.get("_meta", {}).get("ui", {}).get("resourceUri")) is workbuddy
             app = next(tool for tool in tools if tool["name"] == "ft_kline_app_action")
             assert app["_meta"]["ui"]["visibility"] == ["app"]
-        if workbuddy:  # Discovery is independent of first-run Python downloads.
+        if workbuddy and not full_workbuddy:  # Discovery is independent of first-run Python downloads.
             assert ("prepare_chart_edit" in names) is desktop
             return
         deadline = time.monotonic() + 30
@@ -92,7 +96,11 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert not chart.get("isError") and chart["structuredContent"]["chart_ready"] is desktop
         if desktop:
             context_ref = chart["structuredContent"]["context_ref"]
-            context = request("tools/call", {"name": "get_chart_context", "arguments": {"context_ref": context_ref, "detail": "full"}})["structuredContent"]
+            observation = request("tools/call", {"name": "get_chart_context", "arguments": {"context_ref": context_ref, "detail": "full"}})
+            assert not (observation.get("_meta") or {}).get("ui"), "a read must not spawn an empty chart"
+            context = observation["structuredContent"]
+            catalog = request("tools/call", {"name": "list_chart_functions", "arguments": {}})["structuredContent"]
+            assert {"pivot_candidates", "conditional_annotation", "regression_channel"} <= {f["name"] for f in catalog["functions"]}
             binding = {"context_ref": context_ref, "expected_revision": context["revision"],
                        "chart_session": context["source_chart_session"], "symbol": "TEST.X"}
             points = [{"label": label, "time": str(rows[index]["time"]), "price": float(price)}
@@ -108,6 +116,30 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
                 "result_ref": calculated["result_ref"]}}})["structuredContent"]
             assert prepared["apply_status"] == "not_requested"
             assert prepared["object"]["interpretation"]["wave_completion"] == "not_determined"
+            # The ABC candidate reserves its revision. Use an independent chart.
+            fresh = request("tools/call", {"name": "analyze_kline_rows", "arguments": {
+                "symbol": "TEST.X", "rows": rows, "limit": 30}})["structuredContent"]
+            context_ref = fresh["context_ref"]
+            assert context_ref != binding["context_ref"]
+            binding = {"context_ref": context_ref, "expected_revision": fresh["revision"],
+                       "chart_session": fresh["chart_session"], "symbol": "TEST.X"}
+            edits = []
+            for name in ("SMA", "EMA", "BBANDS"):
+                ta = request("tools/call", {"name": "run_ta_function", "arguments": {
+                    **binding, "function": name, "parameters": {"timeperiod": 10}}})["structuredContent"]
+                edits.append({"kind": ta["selectable_render_targets"][0]["kind"], "action": "create",
+                              "ta_result_ref": ta["result_ref"]})
+            batch = request("tools/call", {"name": "prepare_chart_edit", "arguments": {
+                **binding, "request_id": "packed-ta", "edit": {"kind": "drawing_batch", "action": "create",
+                "edits": edits}}})["structuredContent"]
+            assert batch.get("ok"), (batch.get("error"), batch.get("message"))
+            operation = {"context_ref": context_ref, "candidate_chart_session": batch["candidate_chart_session"]}
+            committed = request("tools/call", {"name": "apply_chart_edit", "arguments": operation})
+            assert committed["structuredContent"]["state_commit"]
+            status = request("tools/call", {"name": "get_chart_edit_status", "arguments": operation})["structuredContent"]
+            assert status["ui_receipt"] == "not_reported" and status["history_state"] == "awaiting_confirmation"
+            assert not status["history_session"]
+            print("PASS packed TA batch without UI receipt:", "WorkBuddy" if workbuddy else "Codex")
     finally:
         process.stdin.close()
         try: process.wait(timeout=10)

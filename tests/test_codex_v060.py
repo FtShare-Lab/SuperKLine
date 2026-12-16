@@ -238,6 +238,11 @@ def test_codex_desktop_mcp_resource_app_visibility_and_cli_degradation():
                 assert configured.structuredContent["credential_source"] == "session" and key not in json.dumps(configured.structuredContent)
                 status = await session.call_tool("ft_kline_app_action", {"action": "data_source_status", "app_instance": "test-app-instance-012345", "arguments": {"context_ref": context_ref}})
                 assert status.structuredContent["providers"]["ftshare"]["credential_source"] == "session" and status.structuredContent["providers"]["ftshare"]["can_clear"] is True and key not in json.dumps(status.structuredContent)
+                assert status.structuredContent["credential_scope"] == "current_chart"
+                global_status = await session.call_tool("data_source_status", {})
+                assert global_status.structuredContent["credential_scope"] == "server"
+                assert global_status.structuredContent["providers"]["ftshare"]["credential_source"] == "none"
+                assert key not in json.dumps(global_status.structuredContent)
                 cleared = await session.call_tool("ft_kline_app_action", {"action": "clear_session_key", "app_instance": "test-app-instance-012345", "arguments": {"context_ref": context_ref}})
                 assert cleared.structuredContent["configured"] is False and key not in json.dumps(cleared.structuredContent)
                 range_stats = await session.call_tool("ft_kline_app_action", {"action": "calc_range", "app_instance": "test-app-instance-012345", "arguments": {

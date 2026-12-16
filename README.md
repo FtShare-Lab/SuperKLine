@@ -171,6 +171,8 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 
 ### Codex
 
+在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到 **Codex → 这台电脑**，检查本地 MCP 工具目录。此时换 Key 无法解决工具加载问题。若工具已列出但返回 `runtime_preparing`，请等待依赖就绪后重试只读请求。已提交或结果未知的绘图先查询状态。参见[上游反馈](https://github.com/openai/codex/issues/68527)。
+
 在终端添加插件源并安装：
 
 ```bash
