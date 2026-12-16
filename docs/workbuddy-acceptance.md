@@ -36,6 +36,14 @@ node scripts/smoke-dsh-profile.mjs /path/to/DeepSeek-Harness.tgz
 
 默认加密缓存位于 ~/.cache/superkline-workbuddy/charts，按原图随机引用解密。引用应保密，持有引用且能访问缓存者可以恢复图表。单图最多 8 MiB，最多 64 张，最后保存 7 天后过期，在启动或写入时清理。保留历史行情和已确认画线，未保留 FtShare Key、自选、编辑候选和完整撤销栈。--no-restore 停用读写，已有快照不会因此自动删除。--inline 可改为手动展开。两项都可随 --config 生成配置。Codex 和 DeepSeek Harness 不启用该缓存。
 
+## 图表设置共享 Key（独立环境）
+
+本轮将图表输入的 FtShare Key 默认范围改为本机同一系统用户的 WorkBuddy 各对话。勾选「跨对话共享，重启后保留」并通过连接测试后，使用独立明文文件 `~/.config/superkline-workbuddy/ftshare.json`。macOS 实测目录权限 700、文件权限 600。不同 WorkBuddy 账号共用同一系统用户时也共享额度。取消勾选可临时使用，不覆盖原值。外部文件与环境变量优先，图内不能删除它们。
+
+- 从三宿主测试包中解压 MCP.zip。以临时主目录和随机测试值启动独立服务进程，仅模拟 FtShare 连接测试成功，通过 App 设置操作保存。已运行的 WorkBuddy 入口和新启动的入口均报告 workbuddy_store。由新进程清除，已运行进程的下一次读取及再次启动均报告 none，确认本地文件已删除。
+- 独立 Chrome 页面使用包内设置表单和模拟通信，核对默认勾选、保存、输入框清空、清除和按钮禁用。自动化另测中英文切换、临时覆盖、错误 Key 不替换旧值、Codex 隔离和外部配置保护。
+- 本轮未在 WorkBuddy 桌面使用真实 Key 鉴权，也未修改日常配置。桌面复验时，可在设置中保存后打开新任务查看凭据来源，重启后再次核对，清除后再回到原任务刷新设置。请勿将 Key 写入聊天。
+
 ## 趋势线、通道与 Key 范围补测（独立环境）
 
 此次 WorkBuddy Desktop 5.13.1 隔离实例退出并重新启动后，Mac 处于锁屏状态。按用户选择改用独立验证，以下结论不作为 WorkBuddy 桌面验收。未使用真实 Key，未改动日常连接器。

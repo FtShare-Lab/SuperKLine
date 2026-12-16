@@ -197,11 +197,13 @@ node scripts/run-workbuddy.mjs --config
 
 第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
 
-在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入当前会话的 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。新分析图默认尝试打开原生右侧栏。左侧同一张图收成一行，点击摘要可重新展开，双向斜箭头可再次打开右侧栏。小折角用于图内聚焦和还原。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
+在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。新分析图默认尝试打开原生右侧栏。左侧同一张图收成一行，点击摘要可重新展开，双向斜箭头可再次打开右侧栏。小折角用于图内聚焦和还原。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
 
 返回原任务或重启后，若 WorkBuddy 重新加载原图，可凭原图引用恢复本地快照。快照为历史行情，含已确认的画线，不含 FtShare Key 和自选。新版快照在大小允许时为每个股票标签保留最近一次已确认绘图的撤销或重做。旧快照无法补回历史。若未自动显示，可先打开原任务右侧栏或点击原卡片箭头，要求读取原图核对标的、日期和画线。引用丢失或失效时需重新开图，不能按股票代码找回。默认在 `~/.cache/superkline-workbuddy/charts` 加密保存最多 64 张图，单图上限 8 MiB，保存后 7 天过期。用 `node scripts/run-workbuddy.mjs --config --inline` 生成手动展开配置，添加 `--no-restore` 可停用快照读写。更新连接后重连并新建任务。
 
-**跨对话使用 FtShare Key（可选）**  图表设置里输入的 Key 仅供当前图表会话使用。若需要同一个 WorkBuddy 连接器的多个任务共用，请在插件目录和项目之外准备仅本人可读写的普通 JSON 文件，字段为整数 `version`（值为 1）和字符串 `api_key`。macOS/Linux 权限设为 600。运行 `node scripts/run-workbuddy.mjs --config --key-file /完整路径/ftshare.json`，将生成的配置合并到该连接器并重连。配置只传递 `FTSHARE_API_KEY_FILE` 路径。所有使用该连接器的任务都能消耗该账号额度。移除路径并重连可停止通过该文件共享。已有环境变量 `FTSHARE_API_KEY` 优先。不要在对话、命令行或仓库中填写真实 Key。
+**在图表设置中保存 FtShare Key**  默认勾选「跨对话共享，重启后保留」。点击「配置并测试」，通过后，本机同一系统用户下的 WorkBuddy 对话都可使用这份 Key 和账号额度。切换 WorkBuddy 账号不会自动隔离。取消勾选可仅在当前图表临时使用，不覆盖已保存的 Key。清除临时 Key 后会恢复使用共享配置。清除共享 Key 后，其他对话下次请求也会停用它。旧版临时 Key 不会自动迁移。
+
+共享 Key 单独存放在 `~/.config/superkline-workbuddy/ftshare.json`，本地明文文件，macOS/Linux 目录权限 700、文件权限 600。请勿分享该文件。图表快照不包含 Key，`--no-restore` 仅控制快照。环境变量 `FTSHARE_API_KEY` 和通过 `node scripts/run-workbuddy.mjs --config --key-file /完整路径/ftshare.json` 明确指定的外部文件优先，图表设置不会更改它们。外部文件需为私有普通 JSON 文件，含整数 `version`（值为 1）和字符串 `api_key`。
 
 ### 运行环境与其他安装方式
 

@@ -396,8 +396,7 @@ def _bridge() -> str:
     if (receipt?.ui_receipt === 'rendered' && window.__DSH_CHART_SESSION__ === payload) window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
   };
   const sessionOnlyPresentation = () => {
-    // Shared rendering also runs after every locale change, so session-only
-    // credentials never regain the persistent-key wording from another host.
+    // Re-apply the host-specific credential controls after mounting.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
   };
   window.__FT_KLINE_APP__ = { workBuddy, appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
@@ -439,9 +438,14 @@ def _bridge() -> str:
     let args = {}; try { args = init.body ? JSON.parse(init.body) : {}; } catch (error) { return Promise.reject(error); }
     let actionName = decodeURIComponent(match[1]);
     if (actionName === 'configure_ftshare') {
+      const argumentsForSettings = args;
       const apiKey = String(args.api_key || '').trim();
       actionName = apiKey ? 'configure_session_key' : 'clear_session_key';
       args = apiKey ? { api_key: apiKey } : {};
+      if (workBuddy) {
+        if (apiKey) Object.assign(args, {persist: argumentsForSettings.persist === true, test_connection: true});
+        else args.clear_source = argumentsForSettings.clear_source;
+      }
     }
     return action(actionName, args).then(result => new Response(JSON.stringify(result || {}), {
       status: result?.ok === false ? 400 : 200, headers: { 'Content-Type': 'application/json' },

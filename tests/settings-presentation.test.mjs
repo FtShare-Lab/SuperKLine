@@ -117,3 +117,39 @@ test('each host explains manual drawing storage in both languages',()=>{
     } finally { f.window.close() }
   }
 })
+
+test('WorkBuddy defaults to shared settings and preserves session-only choice across languages',()=>{
+  const f=fixture(true)
+  try {
+    f.window.__FT_KLINE_APP__.workBuddy=true
+    const option=f.doc.getElementById('ftsharePersistInput')
+    f.translate('zh')
+    assert.equal(option.checked,true)
+    assert.equal(option.closest('label').hidden,false)
+    assert.match(option.closest('label').textContent,/跨对话共享，重启后保留/)
+    option.checked=false
+    f.translate('en')
+    assert.equal(option.checked,false)
+    assert.match(f.doc.querySelector('[data-settings-copy="ftshareConnectSteps"]').textContent,/all WorkBuddy chats/)
+    f.translate('zh')
+    assert.equal(option.checked,false)
+  }finally{f.window.close()}
+})
+
+test('WorkBuddy clear leaves the button disabled when no shared key remains',async()=>{
+  const f=fixture(true)
+  try {
+    f.window.__FT_KLINE_APP__.workBuddy=true
+    const clear=runInNewContext(html.slice(html.indexOf('async function clearFtshareFromSettings()'),html.indexOf('function marketDataStatusLabel()'))+'\nclearFtshareFromSettings',{
+      ...f.ctx,currentSymbol:'',lastFtshareSourceData:{providers:{ftshare:{credential_source:'workbuddy_store'}}},
+      setFtshareConfigStatus(){},setFtshareTestStatus(){},
+      callTool:async(name,args)=>{
+        assert.equal(name,'configure_ftshare')
+        assert.equal(args.clear_source,'workbuddy_store')
+        return {ok:true,configured:false}
+      }
+    })
+    await clear()
+    assert.equal(f.doc.getElementById('ftshareClearBtn').disabled,true)
+  }finally{f.window.close()}
+})

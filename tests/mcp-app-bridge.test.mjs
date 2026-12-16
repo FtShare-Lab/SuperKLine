@@ -189,7 +189,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     document.documentElement = {classList:{toggle(name,value){if(name==='wb-folded') folded=value}}}
     const window = {parent, fetch(){}, addEventListener(name,fn){if (name==='message') receive=fn}, requestAnimationFrame:fn=>fn(),
       recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
-    runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,setTimeout:()=>1,clearTimeout(){}})
+    runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,Response,setTimeout:()=>1,clearTimeout(){}})
     const app = window.__FT_KLINE_APP__
     await app.ready
     assert.equal(history.length,0)
@@ -198,6 +198,17 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.equal(receipts.length,Number(applied && rendered))
     assert.equal(history.length,receipts.length)
     if (receipts.length) assert.equal(receipts[0].params.arguments.arguments.rendered_session,'new')
+    const settings = args => window.fetch('/dsh-kline/api/tools/configure_ftshare',{body:JSON.stringify(args)})
+    for (const persist of [true,false]) {
+      await settings({api_key:'fixture',persist})
+      const config = calls.at(-1).params.arguments
+      assert.equal(config.action,'configure_session_key')
+      assert.equal(config.arguments.persist,persist)
+      assert.equal(config.arguments.test_connection,true)
+    }
+    await settings({api_key:'',clear_source:'workbuddy_store'})
+    assert.equal(calls.at(-1).params.arguments.action,'clear_session_key')
+    assert.equal(calls.at(-1).params.arguments.arguments.clear_source,'workbuddy_store')
     const [panel,button] = buttons
     assert.equal(panel['aria-label'],'展开到右侧栏')
     assert.match(panel.innerHTML, /<svg.*currentColor/)

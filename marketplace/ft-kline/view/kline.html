@@ -1354,7 +1354,7 @@
             </div>
             <div data-i18n="ftshareConnectSteps" data-settings-copy="ftshareConnectSteps">粘贴已有 Key，或免费注册获取 API Key。</div>
             <input class="settings-provider-input" id="ftshareApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 FTSHARE_API_KEY（可选）" aria-label="FtShare API Key" />
-            <label class="settings-provider-persist"><input id="ftsharePersistInput" type="checkbox" checked /><span data-i18n="ftsharePersist">保存到本机（推荐）</span></label>
+            <label class="settings-provider-persist"><input id="ftsharePersistInput" type="checkbox" checked /><span data-i18n="ftsharePersist" data-settings-copy="ftsharePersist">保存到本机（推荐）</span></label>
             <div class="settings-provider-actions"><button class="btn primary" id="ftshareConfigureBtn" type="button" data-i18n="configureAndTest">配置并测试</button><button class="btn" id="ftshareClearBtn" type="button" data-i18n="clearConfig">清除</button></div>
             <div class="settings-provider-status" id="ftshareConfigStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareConfigNextStep" hidden></div><div class="settings-provider-actions" id="ftshareConfigRecoveryActions" hidden></div>
             <div class="settings-provider-note" data-i18n="sourceFreeMode">FtShare 可免费注册；免费行情数据覆盖依接口与账号权限而定，分钟 K、新闻等按套餐开放。</div>
@@ -2445,6 +2445,11 @@ Object.assign(UI_COPY.zh, {
   "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。",
   "sourceAutoloadCodex": "使用已配置的环境变量、明确指定的凭据文件或当前图表临时 Key，不读取其他应用配置。",
   "ftshareConnectSteps": "粘贴已有 Key，或免费注册获取 API Key。",
+  "ftshareConnectStepsWorkBuddy": "勾选后，Key 将保存在当前系统用户的本地文件中，供本机 WorkBuddy 各对话共用。取消勾选仅用于当前图表。",
+  "ftsharePersistWorkBuddy": "跨对话共享，重启后保留",
+  "ftshareHintWorkBuddy": "本机 WorkBuddy 各对话共用此 Key。清除后，其他对话下次请求也将停用它。",
+  "ftshareSavedWorkBuddy": "已保存到本机，WorkBuddy 各对话可用，重启后保留。",
+  "ftshareTemporaryCleared": "已清除当前图表的临时 Key。",
   "ftshareConnectStepsCodex": "免费注册后获取 API Key。此处输入仅用于当前图表会话，不写入磁盘。",
   "updateDescription": "在应用内插件页更新，重启 DeepSeek Harness 后生效。",
   "updateDescriptionCodex": "刷新 FtShare 插件源并更新，重新打开 Codex 后生效。",
@@ -2491,6 +2496,11 @@ Object.assign(UI_COPY.en, {
   "sourceAutoload": "Uses the DeepSeek Harness key first, then the key saved by the plugin.",
   "sourceAutoloadCodex": "Uses configured environment variables, an explicitly selected credential file, or a temporary key for this chart. Other apps are not searched.",
   "ftshareConnectSteps": "Paste your API key or register for free to get one.",
+  "ftshareConnectStepsWorkBuddy": "When checked, a local file for this OS user supplies the key to all WorkBuddy chats on this device. Uncheck for this chart only.",
+  "ftsharePersistWorkBuddy": "Share across chats and keep after restart",
+  "ftshareHintWorkBuddy": "Shared by WorkBuddy chats on this device. Clearing it takes effect on their next request.",
+  "ftshareSavedWorkBuddy": "Saved locally for WorkBuddy chats and restarts.",
+  "ftshareTemporaryCleared": "Temporary key cleared for this chart.",
   "ftshareConnectStepsCodex": "Register free to get an API key. A key entered here is used only in this chart session and is not written to disk.",
   "updateDescription": "Update on the Plugins page, then restart DeepSeek Harness.",
   "updateDescriptionCodex": "Refresh the FtShare plugin source, update the plugin, then reopen Codex.",
@@ -11597,6 +11607,7 @@ function initInterfaceControls() {
   }, true);
 }
 function settingsText(key) {
+  if (window.__FT_KLINE_APP__?.workBuddy && UI_COPY[viewLanguage]?.[key + "WorkBuddy"]) return t(key + "WorkBuddy");
   const hostKey = `${key}Codex`;
   if (window.__FT_KLINE_APP__ && UI_COPY[viewLanguage]?.[hostKey]) return t(hostKey);
   if (key === "localDataDescription" && window.location?.protocol !== "dsh-app:" && !/\bElectron\//i.test(window.navigator?.userAgent || "")) return t("localDataDescriptionWeb");
@@ -11607,8 +11618,9 @@ function renderSettingsPresentation() {
   document.querySelectorAll("[data-settings-copy]").forEach(node => { node.textContent = settingsText(node.dataset.settingsCopy); });
   const persist = document.getElementById("ftsharePersistInput");
   if (persist) {
-    persist.closest("label").hidden = app;
-    if (app) persist.checked = false;
+    const sessionOnly = app && !window.__FT_KLINE_APP__.workBuddy;
+    persist.closest("label").hidden = sessionOnly;
+    if (sessionOnly) persist.checked = false;
   }
   document.getElementById("runtimeMenuBtn").hidden = app;
   document.getElementById("settingsHosts")?.setAttribute("aria-label", t("settingsSupportedHosts"));
@@ -11754,6 +11766,7 @@ function ftshareResultMessage(data, fallbackKey = "ftshareConfigFailed") {
   const daily = data?.capabilities?.daily;
   const minute = data?.capabilities?.minute;
   if (data?.ok) {
+    if (data.credential_source === "workbuddy_store" && !data.capabilities) return t("ftshareSavedWorkBuddy");
     if (!data.capabilities) return t(data.persistent ? "ftshareConfiguredSaved" : "ftshareConfigured");
     if (daily === "available" && minute === "available") return t("ftshareProbeBoth");
     if (daily === "available" && minute === "auth_required") return t("ftshareProbeDailyKey");
@@ -11795,6 +11808,7 @@ function renderDataSourceStatus(data) {
     environment: "ftshareStatusEnvironment",
     external_file: "ftshareStatusExternalFile",
     settings_bridge: "ftshareStatusSettingsBridge",
+    workbuddy_store: "ftshareStatusConfiguredSaved",
     plugin_store: "ftshareStatusConfiguredSaved",
     session: "ftshareStatusSession",
     none: "ftshareStatusAnonymous",
@@ -11803,6 +11817,7 @@ function renderDataSourceStatus(data) {
     environment: "ftshareHintEnvironment",
     external_file: "ftshareHintExternalFile",
     settings_bridge: "ftshareHintSettingsBridge",
+    workbuddy_store: "ftshareHintWorkBuddy",
     plugin_store: "ftshareHintPluginStore",
     session: "ftshareHintSession",
     none: "ftshareHintAnonymous",
@@ -11904,20 +11919,25 @@ async function configureFtshareFromSettings() {
 async function clearFtshareFromSettings() {
   const button = document.getElementById("ftshareClearBtn");
   if (button) button.disabled = true;
+  let clearedShared = false;
   try {
-    const result = await callTool("configure_ftshare", { api_key: "", test_connection: false });
+    const source = window.__FT_KLINE_APP__?.workBuddy ? lastFtshareSourceData?.providers?.ftshare?.credential_source : null;
+    const result = await callTool("configure_ftshare", { api_key: "", test_connection: false, ...(source ? {clear_source:source} : {}) });
     const data = result?.structuredContent || result || {};
     if (!data.ok) throw new Error(data.error || data.message || t("ftshareConfigFailed"));
+    clearedShared = source === "workbuddy_store" && !data.configured;
     const input = document.getElementById("ftshareApiKeyInput");
     if (input) input.value = "";
-    setFtshareConfigStatus(t("ftshareCleared"), "success");
-    setFtshareTestStatus(t("ftshareCleared"), "success");
+    const cleared = t(source === "session" ? "ftshareTemporaryCleared" : "ftshareCleared");
+    setFtshareConfigStatus(cleared, "success");
+    setFtshareTestStatus(cleared, "success");
     await refreshDataSourceStatus();
     if (currentSymbol) renderLocalChartWithFeedback().catch(console.warn);
   } catch (error) {
     setFtshareConfigStatus(ftshareConfigErrorMessage(error), "error", {ok:false,error:error?.code || "network_error"});
   } finally {
-    if (button) button.disabled = false;
+    // A successful clear leaves no shared credential to clear again.
+    if (button) button.disabled = clearedShared;
   }
 }
 function marketDataStatusLabel() {

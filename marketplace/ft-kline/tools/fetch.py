@@ -464,7 +464,10 @@ def _ftshare_credential_source() -> str:
 
 
 def _write_persisted_ftshare_key(value: str) -> None:
-    path = _ftshare_key_path()
+    _write_private_ftshare_file(_ftshare_key_path(), value)
+
+
+def _write_private_ftshare_file(path: Path, value: str) -> None:
     if path.is_symlink():
         raise OSError("FtShare credential path must not be a symbolic link")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
