@@ -169,8 +169,13 @@ def test_workbuddy_reconciles_committed_edits_only_and_never_replays_on_status(m
     candidate = store.prepare(ref, state.revision, start, "TEST.X", "first",
                               {"kind": "horizontal_line", "action": "create", "price": 100})
     token = candidate["candidate_chart_session"]
+    assert action("open_panel", chart_session=start, revision=1)["error"] == "chart_app_instance_mismatch"
     assert "chart_payload" not in pending()
+    panel = action("open_panel", chart_session=start, revision=1)["chart_payload"]
+    assert panel["context_ref"] == ref and panel["revision"] == 1
+    assert not any(cmd.get("price") == 100 for cmd in panel["chartCommands"] if cmd["type"] == "DRAW_HORIZONTAL_LINE")
     store.apply(ref, token)
+    assert action("open_panel", chart_session=start, revision=1)["error"] == "chart_context_revision_conflict"
     edit = pending()
     assert edit["candidate_chart_session"] == token
     assert edit["chart_payload"]["revision"] == 2

@@ -26,8 +26,8 @@ WorkBuddy
   node scripts/run-workbuddy.mjs --config
   在自定义连接器中合并输出的 superkline 条目，保留其他配置。详见目录内 README。
   Merge the superkline entry into custom MCP connectors. See README for details.
-  原生侧栏由宿主控制。未收到渲染回执时只查状态，不重发编辑。
-  Native side panels depend on the host. Check pending edits without replaying them.
+  WorkBuddy Desktop 5.13.1 可点击图表顶部「右侧栏」，在左侧对话中编辑原图。未收到渲染回执时只查状态，不重发编辑。
+  In WorkBuddy Desktop 5.13.1 click Panel to edit from the chat on the left. Check pending edits without replaying them.
 """
 
 

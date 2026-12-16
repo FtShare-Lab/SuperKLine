@@ -450,9 +450,15 @@ if not IS_CLI:
     @mcp.tool(name="ft_kline_app_action", meta={"ui": {"resourceUri": APP_RESOURCE_URI, "visibility": ["app"]}}, structured_output=True)
     async def ft_kline_app_action(action: str, arguments: dict[str, Any], app_instance: str) -> Annotated[types.CallToolResult, ToolOutput]:
         """Private MCP App bridge. Model-visible tools cannot invoke this action."""
-        if action not in APP_ACTIONS: return result({"ok": False, "error": "unsupported_app_action"}, "unsupported_app_action", error=True)
+        if action not in APP_ACTIONS and not (WORKBUDDY and action == "open_panel"): return result({"ok": False, "error": "unsupported_app_action"}, "unsupported_app_action", error=True)
         try:
             if action == "activate": data = STORE.claim(str(arguments.get("context_ref") or ""), app_instance)
+            elif action == "open_panel":
+                ref = str(arguments.get("context_ref") or "")
+                state = STORE._state(ref, app_instance=app_instance)
+                if arguments.get("chart_session") != state.chart_session or arguments.get("revision") != state.revision:
+                    raise LineError("chart_context_revision_conflict", "图表已变化，请从最新图表打开右侧栏。")
+                data = {"ok": True, "chart_payload": STORE.chart_payload(ref, app_instance=app_instance)}
             elif action == "observe":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
                 selected = arguments.get("selected_drawing_id")

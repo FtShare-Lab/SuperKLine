@@ -197,7 +197,7 @@ node scripts/run-workbuddy.mjs --config
 
 第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
 
-在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入当前会话的 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。展开方式取决于宿主，无法保证原生侧栏。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
+在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入当前会话的 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。在图表顶部点击「右侧栏」打开 WorkBuddy 原生面板，然后在同一任务左侧对话中指定修改原图。箭头用于图内聚焦。若切换任务后图表断开，请重新打开并核对图形。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
 
 ### 运行环境与其他安装方式
 

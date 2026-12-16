@@ -197,7 +197,7 @@ node scripts/run-workbuddy.mjs --config
 
 The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
 
-On WorkBuddy Desktop 5.13.1, start with basic quotes or enter a session-only FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. Expansion depends on the host and may stay inline. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
+On WorkBuddy Desktop 5.13.1, start with basic quotes or enter a session-only FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. Click Panel in the chart header to open the native right panel. Continue editing the same chart from the chat on the left. The arrow toggles inline focus. If switching tasks disconnects the chart, reopen it and check the drawings. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
 
 ### Requirements and other installation methods
 

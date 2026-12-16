@@ -72,13 +72,14 @@ def _bridge() -> str:
     await consumeDelivery(openai.toolOutput);
   };
   const action = (actionName, arguments_ = {}) => hostReady.then(() => request('tools/call', {
+    ...(workBuddy && actionName === 'open_panel' ? {_meta: {workbuddy: {ui: {launchSurface: 'panel'}}}} : {}),
     name: 'ft_kline_app_action', arguments: { action: actionName, arguments: (() => {
       const contextRef = arguments_.context_ref || window.__DSH_CHART_SESSION__?.context_ref || activeContextRef;
       return contextRef && actionName !== 'activate' ? { ...arguments_, context_ref: contextRef } : arguments_;
     })(), app_instance: appInstance },
   })).then(async result => {
     const value = result?.structuredContent || result?.result?.structuredContent || result;
-    if (!arguments_.check_edit) await consumeDelivery(result);
+    if (!arguments_.check_edit && actionName !== 'open_panel') await consumeDelivery(result);
     return value;
   });
   const refreshObservation = async () => {
@@ -116,30 +117,61 @@ def _bridge() -> str:
     }
     if (!mounted) { buffered = { payload, candidate }; return; }
     const targets = candidate ? window.__DSH_KLINE_CHANGE_TARGETS__?.(payload.chartCommands) : undefined;
+    // An applied edit already contains the authoritative candle window.
+    // Recomputing the local range here would post sync_chart_view, rotate
+    // the committed revision and overwrite the edit with old drawing data.
+    if (workBuddy && candidate) {
+      payload.drawing_only = true;
+      window.rememberAnalysisCommands?.(payload);
+    }
     await window.handleToolResult({ structuredContent: payload });
     lastDeliveryKey = deliveryKey;
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
-  let initialEdit, expandButton, enlarged = false, checking = false, checkTimer;
+  let panelStatus, initialEdit, expandButton, enlarged = false, checking = false, checkTimer, checkActive = false;
   // Some hosts keep showing only the original analysis card. Reconcile
   // visible cards without replaying writes or crossing local tab changes.
+  const showPanelState = message => {
+    if (!panelStatus) return;
+    const payload = window.__DSH_CHART_SESSION__;
+    const en = hostElement.lang.startsWith('en');
+    const lines = payload?.chartCommands?.filter(c => c.type === 'DRAW_HORIZONTAL_LINE') || [];
+    panelStatus.textContent = message || (en ? 'Revision ' : '版本 ') + payload?.revision +
+      (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '');
+  };
+  // Schedule after each completed read. The shared view defines a global
+  // setInterval for changing candle periods, so it is not a browser timer.
+  const stopChecks = () => {
+    checkActive = false;
+    clearTimeout(checkTimer);
+  };
+  const startChecks = () => {
+    if (checkActive || window.__DSH_KLINE_DISPOSED__) return;
+    checkActive = true;
+    void checkEdit();
+  };
   const checkEdit = async () => {
     const current = window.__DSH_CHART_SESSION__;
-    if (checking || document.hidden || !current?.context_ref || window.__DSH_KLINE_DISPOSED__) return;
+    if (checking || !checkActive || window.__DSH_KLINE_DISPOSED__) return;
     checking = true;
     try {
+      if (document.hidden || !current?.context_ref) return;
       const result = await action('observe', {context_ref: current.context_ref, check_edit: true, session: current.chart_session});
       if (current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
-      if (!result?.ok) { clearInterval(checkTimer); return; }
+      if (!result?.ok) { showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
       if (next?.context_ref === current.context_ref && next.symbol === current.symbol &&
           next.interval === current.interval && next.revision > current.revision &&
           result.apply_status === 'applied' && result.candidate_chart_session) {
         await deliver(next, result.candidate_chart_session);
       }
-    } catch { clearInterval(checkTimer); }
-    finally { checking = false; }
+      showPanelState();
+    } catch { showPanelState('同步中断 / Disconnected'); stopChecks(); }
+    finally {
+      checking = false;
+      if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 1800 : 3500);
+    }
   };
   const setFocus = active => {
     document.documentElement?.classList?.toggle('wb-chart-focus', active);
@@ -166,6 +198,28 @@ def _bridge() -> str:
       .wb-chart-focus .workspace-bar { position:sticky; top:0; z-index:30 }
     `;
     document.head?.append(style);
+    if (hostContext.displayMode === 'fullscreen') {
+      panelStatus = document.createElement('span');
+      settings.before(panelStatus);
+      showPanelState();
+      return;
+    }
+    if (hostContext.displayMode === 'inline') {
+      const panel = document.createElement('button');
+      panel.type = 'button';
+      panel.className = 'btn';
+      panel.textContent = hostElement.lang.startsWith('en') ? 'Panel' : '右侧栏';
+      panel.onclick = async () => {
+        const chart = window.__DSH_CHART_SESSION__;
+        panel.disabled = true;
+        try {
+          const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: chart.chart_session, revision: chart.revision});
+          if (!result?.ok) throw Error(result?.message || 'Chart unavailable');
+        } catch (error) { window.showError?.(error.message); }
+        finally { panel.disabled = false; }
+      };
+      settings.before(panel);
+    }
     expandButton = document.createElement('button');
     expandButton.type = 'button';
     expandButton.className = 'btn';
@@ -223,16 +277,14 @@ def _bridge() -> str:
         initialEdit = null;
         await confirmEdit(edit.payload, edit.candidate);
       }
-      if (workBuddy && window.IntersectionObserver) {
-        const observer = new window.IntersectionObserver(([entry]) => {
-          clearInterval(checkTimer);
-          if (entry.isIntersecting && !window.__DSH_KLINE_DISPOSED__) {
-            void checkEdit();
-            checkTimer = setInterval(checkEdit, 2500);
-          }
-        });
-        observer.observe(document.documentElement);
-        window.addEventListener('pagehide', () => { observer.disconnect(); clearInterval(checkTimer); }, {once:true});
+      if (workBuddy) {
+        let observer;
+        if (panelStatus) startChecks();
+        else if (window.IntersectionObserver) {
+          observer = new window.IntersectionObserver(([entry]) => entry.isIntersecting ? startChecks() : stopChecks());
+          observer.observe(document.documentElement);
+        }
+        window.addEventListener('pagehide', () => { observer?.disconnect(); stopChecks(); }, {once:true});
       }
     } };
   window.__DSH_KLINE_SYNC_CONTEXT__ = refreshObservation;
@@ -263,7 +315,7 @@ def _bridge() -> str:
     if (message.method === 'ui/notifications/tool-result') consumeDelivery(message.params).catch(console.warn);
     if (message.method === 'ui/notifications/host-context-changed') { hostContext = { ...hostContext, ...message.params }; hostElement.lang = hostContext.locale || navigator.language || 'en'; hostElement.dataset.theme = hostContext.theme || ''; if (workBuddy && message.params?.displayMode) setFocus(enlarged || hostContext.displayMode === 'fullscreen'); updateExpand(); }
     if (message.method === 'ui/resource-teardown' && message.id != null) {
-      if (workBuddy) clearInterval(checkTimer);
+      if (workBuddy) stopChecks();
       const ref = window.__DSH_CHART_SESSION__?.context_ref; if (ref) void action('close', { context_ref: ref }).catch(() => {});
       for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('App closed')); } pending.clear();
       window.__DSH_KLINE_DISPOSED__ = true; post({ id: message.id, result: {} });

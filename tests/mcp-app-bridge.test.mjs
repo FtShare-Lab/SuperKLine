@@ -169,7 +169,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
   for (const [applied, rendered, fullscreen] of [[true,true,true],[true,false,false],[false,true,false]]) {
     const calls = [], history = []
     const payload = {context_ref:'test', chart_session:'new', revision:2, chartCommands:[]}
-    const button = {style:{},setAttribute(){}}
+    const buttons = []
     let receive
     const parent = {postMessage(message) {
       calls.push(message)
@@ -181,9 +181,9 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
         : {structuredContent:{ok:true, ui_receipt:'rendered'}}
       queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
     }}
-    const document = {readyState:'complete', createElement:tag=>tag==='button'?button:{dataset:{}},
-      querySelector:()=>({before(){}}), getElementById:()=>({scrollHeight:900})}
-    const window = {parent, fetch(){}, addEventListener(_,fn){receive=fn}, requestAnimationFrame:fn=>fn(),
+    const document = {readyState:'complete', createElement:tag=>tag==='button'?{style:{},setAttribute(){}}:{dataset:{}},
+      querySelector:()=>({before(el){buttons.push(el)}}), getElementById:()=>({scrollHeight:900})}
+    const window = {parent, fetch(){}, addEventListener(name,fn){if (name==='message') receive=fn}, requestAnimationFrame:fn=>fn(),
       recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
     runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,setTimeout:()=>1,clearTimeout(){}})
     const app = window.__FT_KLINE_APP__
@@ -194,9 +194,70 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.equal(receipts.length,Number(applied && rendered))
     assert.equal(history.length,receipts.length)
     if (receipts.length) assert.equal(receipts[0].params.arguments.arguments.rendered_session,'new')
+    const [panel,button] = buttons
+    await panel.onclick()
+    const open = calls.find(m=>m.params?.arguments?.action==='open_panel')
+    assert.equal(open.params._meta.workbuddy.ui.launchSurface, 'panel')
+    assert.equal(open.params.arguments.arguments.context_ref,'test')
+    assert.equal(open.params.arguments.arguments.chart_session,'new')
+    assert.equal(open.params.arguments.arguments.revision,2)
+    assert.ok(calls.filter(m=>m!==open).every(m=>!m.params?._meta?.workbuddy))
     await button.onclick()
     assert.equal(button.title,'还原图表')
     await button.onclick()
     assert.equal(calls.filter(m=>m.method==='ui/request-display-mode').length,fullscreen?2:0)
   }
+})
+
+test('WorkBuddy native panel follows only committed revisions of its own chart and stops on teardown', async () => {
+  const { chartResource } = await import('../scripts/codex-bootstrap.mjs')
+  const { runInNewContext } = await import('node:vm')
+  const source = chartResource(true).match(/<script>\s*(\(\(\) => \{\s*const workBuddy = true;[\s\S]*?)<\/script>/)[1]
+  const listeners = {}, timers = new Map(), rendered = [], receipts = []
+  const initial = {symbol:'TEST',interval:'day',context_ref:'ctx',chart_session:'s1',revision:1,chartCommands:[]}
+  let next, serial = 0
+  const parent = {postMessage(message) {
+    if (!message.method || !message.id) return
+    const args = message.params.arguments
+    if (args?.action === 'ack_render') receipts.push(args.arguments.rendered_revision)
+    const result = message.method === 'ui/initialize'
+      ? {hostContext:{displayMode:'fullscreen'},toolResult:{structuredContent:{chart_payload:initial}}}
+      : {structuredContent:{ok:true,...(args?.arguments.check_edit ? next : {})}}
+    queueMicrotask(()=>listeners.message({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
+  }}
+  const window = {parent,fetch(){},addEventListener(name,fn){listeners[name]=fn},
+    handleToolResult:async result=>{
+      assert.equal(result.structuredContent.drawing_only,true)
+      rendered.push(result.structuredContent.revision)
+    },
+    requestAnimationFrame:fn=>fn(),__DSH_KLINE_RENDERED__:()=>true}
+  const document = {readyState:'complete',createElement:()=>({dataset:{}}),querySelector:()=>({before(){}})}
+  runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'panel'},console,
+    setInterval:()=>assert.fail('the chart owns this name'), setTimeout(fn){timers.set(++serial,fn);return serial},
+    clearTimeout:id=>timers.delete(id)})
+  await window.__FT_KLINE_APP__.ready
+  await window.__FT_KLINE_APP__.mounted()
+  await new Promise(resolve=>setImmediate(resolve))
+  async function tick() {
+    assert.equal(timers.size,1)
+    const [[id,fn]]=timers
+    timers.delete(id)
+    await fn()
+  }
+  next = {apply_status:'prepared',candidate_chart_session:'line',chart_payload:{...initial,revision:2,chart_session:'s2'}}
+  await tick()
+  next.apply_status='applied'
+  next.chart_payload.context_ref='other'
+  await tick()
+  assert.deepEqual(rendered,[])
+  next.chart_payload.context_ref='ctx'
+  await tick()
+  await tick()
+  next = {...next,candidate_chart_session:'undo',chart_payload:{...initial,revision:3,chart_session:'s3'}}
+  await tick()
+  assert.deepEqual(rendered,[2,3])
+  assert.deepEqual(receipts,[2,3])
+  listeners.message({source:parent,data:{jsonrpc:'2.0',id:42,method:'ui/resource-teardown'}})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(timers.size,0)
 })
