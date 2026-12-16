@@ -168,6 +168,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
   const source = chartResource(true).match(/<script>\s*(\(\(\) => \{\s*const workBuddy = true;[\s\S]*?)<\/script>/)[1]
   for (const [applied, rendered, fullscreen] of [[true,true,true],[true,false,false],[false,true,false]]) {
     const calls = [], history = []
+    let live = {context_ref:"test",chart_session:"new",revision:2}
     const payload = {context_ref:'test', chart_session:'new', revision:2, chartCommands:[]}
     const buttons = []
     let receive
@@ -178,7 +179,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
         ? {hostContext:{availableDisplayModes:fullscreen ? ['inline','fullscreen'] : ['inline']},
            toolResult:{structuredContent:{chart_payload:payload, candidate_chart_session:'edit', apply_status:applied?'applied':'prepared'}}}
         : message.method === 'ui/request-display-mode' ? {mode:message.params.mode}
-        : {structuredContent:{ok:true, ui_receipt:'rendered'}}
+        : {structuredContent:{ok:true, ui_receipt:'rendered', ...(message.params.arguments?.action==='observe'?live:{})}}
       queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
     }}
     const document = {readyState:'complete', createElement:tag=>tag==='button'?{style:{},setAttribute(){}}:{dataset:{}},
@@ -202,6 +203,17 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.equal(open.params.arguments.arguments.chart_session,'new')
     assert.equal(open.params.arguments.arguments.revision,2)
     assert.ok(calls.filter(m=>m!==open).every(m=>!m.params?._meta?.workbuddy))
+    live = {context_ref:'test',chart_session:'recent',symbol:'OTHER',revision:3}
+    await panel.onclick()
+    assert.match(panel.textContent,/OTHER.*3/)
+    const launches = () => calls.filter(m=>m.params?.arguments?.action==='open_panel')
+    assert.equal(launches().length,1)
+    await panel.onclick()
+    assert.equal(launches().at(-1).params.arguments.arguments.chart_session,'recent')
+    live = {ok:false}
+    await panel.onclick()
+    assert.equal(launches().length,2)
+    assert.match(panel.textContent,/已结束/)
     await button.onclick()
     assert.equal(button.title,'还原图表')
     await button.onclick()
@@ -257,6 +269,24 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
   await tick()
   assert.deepEqual(rendered,[2,3])
   assert.deepEqual(receipts,[2,3])
+  // The native panel can be remounted with a much older, different stock.
+  // Only an explicit current snapshot of this very same context may replace it.
+  const restored = []
+  window.restoreWorkBuddyTabs = tabs => restored.push(tabs)
+  next = {panel_snapshot:true,revision:6,chart_session:'s6',inactive_charts:[initial],
+    chart_payload:{...initial,symbol:'OTHER',context_ref:'another-task',revision:6,chart_session:'s6'}}
+  await tick()
+  next.chart_payload.context_ref='ctx'
+  next.chart_session='mismatch'
+  await tick()
+  assert.deepEqual(rendered,[2,3])
+  next.chart_session='s6'
+  await tick()
+  assert.deepEqual(rendered,[2,3,6])
+  assert.deepEqual(restored,[[initial]])
+  assert.deepEqual(receipts,[2,3])
+  listeners.message({source:parent,data:{jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{chart_payload:initial}}})
+  assert.equal(window.__DSH_CHART_SESSION__.symbol,'OTHER')
   listeners.message({source:parent,data:{jsonrpc:'2.0',id:42,method:'ui/resource-teardown'}})
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(timers.size,0)

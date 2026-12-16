@@ -465,18 +465,41 @@ if not IS_CLI:
                 if "selected_drawing_id" in arguments:
                     state.selected_drawing_id = selected if any(d["id"] == selected for d in STORE.context(state.context_ref)["drawings"]) else None
                 data = {"ok": True, "context_ref": state.context_ref, "revision": state.revision, "chart_session": state.chart_session}
+                if WORKBUDDY:
+                    data["symbol"] = state.payload.get("symbol")
+                    if arguments.get("panel") is True and arguments.get("include_tabs") is True:
+                        data["inactive_charts"] = list(state.inactive_charts.values())
                 if WORKBUDDY and arguments.get("check_edit") is True:
                     # Only a committed edit on this exact context can refresh a
                     # card. Never return a prepared candidate or a local view.
                     current = next((c for c in reversed(state.candidates.values())
                                     if c.status == "applied" and c.revision + 1 == state.revision), None)
-                    if current and arguments.get("session") != state.chart_session:
+                    changed = arguments.get("session") != state.chart_session
+                    if changed and arguments.get("panel") is True:
+                        # WorkBuddy remounts the original tool result on task return.
+                        # Restore only this capability's validated, committed views.
+                        data.update(panel_snapshot=True, chart_payload=STORE.chart_payload(state.context_ref),
+                                    inactive_charts=list(state.inactive_charts.values()))
+                    if current and changed:
                         data.update(candidate_chart_session=current.token, apply_status="applied",
                                     chart_payload=STORE.chart_payload(state.context_ref))
             elif action == "close": STORE.close(str(arguments.get("context_ref") or ""), app_instance=app_instance); data = {"ok": True}
             elif action == "sync_chart_view":
                 context_ref = _app_context(arguments, app_instance)
+                if WORKBUDDY:
+                    state = STORE._state(context_ref, app_instance=app_instance)
+                    if arguments.get("base_session") != state.chart_session or arguments.get("base_revision") != state.revision:
+                        raise LineError("chart_context_revision_conflict", "图表已变化，请回到最新右侧栏核对标的。")
+                    previous = state.payload
                 data = STORE.sync_view(context_ref, arguments.get("payload"), app_instance=app_instance)
+                if WORKBUDDY and previous.get("symbol") != data["symbol"]:
+                    state.selected_drawing_id = None
+                    tabs = state.inactive_charts
+                    tabs.pop(data["symbol"], None)
+                    if previous.get("symbol"):
+                        tabs[previous["symbol"]] = previous
+                    while len(tabs) > 7:
+                        del tabs[next(iter(tabs))]
             elif action == "configure_session_key":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
                 key = str(arguments.get("api_key") or "").strip()

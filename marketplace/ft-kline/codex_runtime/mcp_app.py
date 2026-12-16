@@ -96,6 +96,9 @@ def _bridge() -> str:
   };
   const deliver = async (payload, candidate) => {
     if (!payload || !Array.isArray(payload.chartCommands)) return;
+    const active = window.__DSH_CHART_SESSION__;
+    if (workBuddy && mounted && active && (payload.context_ref !== active.context_ref ||
+        payload.revision < active.revision)) return;
     const deliveryKey = [payload.context_ref || '', payload.chart_session || payload.source_chart_session || '', payload.revision || '', candidate || ''].join('|');
     if (deliveryKey && deliveryKey === lastDeliveryKey) return;
     if (payload.context_ref) activeContextRef = String(payload.context_ref);
@@ -120,7 +123,7 @@ def _bridge() -> str:
     // An applied edit already contains the authoritative candle window.
     // Recomputing the local range here would post sync_chart_view, rotate
     // the committed revision and overwrite the edit with old drawing data.
-    if (workBuddy && candidate) {
+    if (workBuddy && (candidate || payload.drawing_only)) {
       payload.drawing_only = true;
       window.rememberAnalysisCommands?.(payload);
     }
@@ -129,6 +132,7 @@ def _bridge() -> str:
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
+  let tabsLoaded = false;
   let panelStatus, initialEdit, expandButton, enlarged = false, checking = false, checkTimer, checkActive = false;
   // Some hosts keep showing only the original analysis card. Reconcile
   // visible cards without replaying writes or crossing local tab changes.
@@ -137,8 +141,10 @@ def _bridge() -> str:
     const payload = window.__DSH_CHART_SESSION__;
     const en = hostElement.lang.startsWith('en');
     const lines = payload?.chartCommands?.filter(c => c.type === 'DRAW_HORIZONTAL_LINE') || [];
+    const shapes = payload?.chartCommands?.filter(c => ['DRAW_AGENT_TREND_LINE','DRAW_AGENT_CHANNEL'].includes(c.type)) || [];
     panelStatus.textContent = message || (en ? 'Revision ' : '版本 ') + payload?.revision +
-      (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '');
+      (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '') +
+      (shapes.length ? ' · ' + shapes.length + (en ? ' trends/channels' : ' 条趋势线/通道') : '');
   };
   // Schedule after each completed read. The shared view defines a global
   // setInterval for changing candle periods, so it is not a browser timer.
@@ -157,13 +163,26 @@ def _bridge() -> str:
     checking = true;
     try {
       if (document.hidden || !current?.context_ref) return;
-      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, session: current.chart_session});
+      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, panel: !!panelStatus, include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
       if (current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
       if (!result?.ok) { showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
-      if (next?.context_ref === current.context_ref && next.symbol === current.symbol &&
+      if (next?.context_ref === current.context_ref && next.revision > current.revision &&
+          next.revision === result.revision && next.chart_session === result.chart_session &&
+          result.panel_snapshot === true && panelStatus) {
+        next.drawing_only = true;
+        await deliver(next, result.apply_status === 'applied' ? result.candidate_chart_session : null);
+        if (window.__DSH_CHART_SESSION__ === next) {
+          window.restoreWorkBuddyTabs?.(result.inactive_charts);
+          tabsLoaded = true;
+        }
+      } else if (panelStatus && !tabsLoaded && result.context_ref === current.context_ref &&
+                 result.chart_session === current.chart_session && result.revision === current.revision) {
+        if (result.inactive_charts?.length) window.restoreWorkBuddyTabs?.(result.inactive_charts);
+        tabsLoaded = true;
+      } else if (next?.context_ref === current.context_ref && next.symbol === current.symbol &&
           next.interval === current.interval && next.revision > current.revision &&
-          result.apply_status === 'applied' && result.candidate_chart_session) {
+          result.apply_status === 'applied' && result.candidate_chart_session && !result.panel_snapshot) {
         await deliver(next, result.candidate_chart_session);
       }
       showPanelState();
@@ -208,12 +227,30 @@ def _bridge() -> str:
       const panel = document.createElement('button');
       panel.type = 'button';
       panel.className = 'btn';
-      panel.textContent = hostElement.lang.startsWith('en') ? 'Panel' : '右侧栏';
+      const en = hostElement.lang.startsWith('en');
+      const title = en ? 'Panel' : '右侧栏';
+      panel.textContent = title;
+      let confirmedSession;
       panel.onclick = async () => {
         const chart = window.__DSH_CHART_SESSION__;
         panel.disabled = true;
         try {
-          const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: chart.chart_session, revision: chart.revision});
+          // A historical card may outlive its task or show a different stock.
+          // Read first so a rejected launch never creates an empty native tab.
+          const live = await action('observe', {context_ref: chart.context_ref});
+          if (window.__DSH_CHART_SESSION__ !== chart || window.__DSH_KLINE_DISPOSED__) return;
+          if (!live?.ok || live.context_ref !== chart.context_ref || !live.chart_session || !live.revision) {
+            panel.textContent = en ? 'Session ended' : '会话已结束';
+            throw Error(live?.message || (en ? 'Reopen the chart in this task.' : '请在本任务重新打开图表。'));
+          }
+          if (live.chart_session !== chart.chart_session && confirmedSession !== live.chart_session) {
+            confirmedSession = live.chart_session;
+            panel.textContent = (en ? 'Open latest ' : '打开最新图 ') + live.symbol + ' · v' + live.revision;
+            return;
+          }
+          confirmedSession = null;
+          panel.textContent = title;
+          const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: live.chart_session, revision: live.revision});
           if (!result?.ok) throw Error(result?.message || 'Chart unavailable');
         } catch (error) { window.showError?.(error.message); }
         finally { panel.disabled = false; }

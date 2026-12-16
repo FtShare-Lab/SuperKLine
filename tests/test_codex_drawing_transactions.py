@@ -187,3 +187,45 @@ def test_workbuddy_reconciles_committed_edits_only_and_never_replays_on_status(m
     assert status.structuredContent["history_session"] == token
     assert "chart_payload" not in status.structuredContent
     assert state.revision == 2
+
+
+def test_workbuddy_panel_task_replay_and_stale_stock_switch(monkeypatch):
+    import asyncio
+    import codex_server as server
+    store = CodexChartStore()
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    a, b = store.create(payload()), store.create(payload())
+    initial = a.chart_session
+    def action(state, name, **args):
+        result = asyncio.run(server.ft_kline_app_action(name, {"context_ref": state.context_ref, **args},
+                                                       "app-instance-" + state.context_ref))
+        return result.structuredContent
+    def switch(view, session, rev):
+        return action(a, "sync_chart_view", payload={**view, "local_render": True},
+                      base_session=session, base_revision=rev)
+    def restore(state):
+        return action(state, "observe", panel=True, check_edit=True, session=initial)
+    edit = store.prepare(a.context_ref, 1, initial, "TEST.X", "line",
+                         {"kind":"horizontal_line", "action":"create", "price":100})
+    store.apply(a.context_ref, edit["candidate_chart_session"])
+    original = store.chart_payload(a.context_ref)
+    pending = store.prepare(a.context_ref, 2, a.chart_session, "TEST.X", "pending",
+                            {"kind":"horizontal_line", "action":"create", "price":110})
+    assert switch({**payload(), "symbol":"OTHER.X"}, a.chart_session, 2)["revision"] == 3
+    with pytest.raises(LineError, match="图表已变化"):
+        store.apply(a.context_ref, pending["candidate_chart_session"])
+    assert switch(original, original["chart_session"], 2)["error"] == "chart_context_revision_conflict"
+    assert store.context(a.context_ref)["drawings"] == []
+    snapshot = restore(a)
+    assert snapshot["chart_payload"]["symbol"] == "OTHER.X"
+    assert [item["symbol"] for item in snapshot["inactive_charts"]] == ["TEST.X"]
+    assert snapshot["inactive_charts"][0]["chartCommands"] == original["chartCommands"]
+    assert restore(b)["inactive_charts"] == []
+    assert switch(snapshot["inactive_charts"][0], a.chart_session, 3)["revision"] == 4
+    restored = restore(a)
+    assert restored["panel_snapshot"] and restored["chart_payload"]["revision"] == 4
+    assert restored["chart_payload"]["chartCommands"] == original["chartCommands"]
+    assert "candidate_chart_session" not in restored
+    assert len(store.context(a.context_ref)["drawings"]) == 1
+    assert store.context(b.context_ref)["drawings"] == []
