@@ -186,6 +186,19 @@ codex plugin add superkline@ftshare
 
 重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
 
+### WorkBuddy Desktop（本地自定义连接器）
+
+使用包含 WorkBuddy 入口的源码目录或解压后的 FtShare MCP 插件 ZIP。请保留该目录。DeepSeek Harness 的 npm 包继续用于 Harness。先安装 Node.js 22.19+ 和 Python 3.11+，在目录中执行以下命令。
+
+```bash
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
+
+在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入当前会话的 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。展开方式取决于宿主，无法保证原生侧栏。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
+
 ### 运行环境与其他安装方式
 
 支持 macOS、Linux 和原生 Windows。运行需要 **Python 3.11+**，已有 3.12／3.13 可直接使用；插件不会安装 Python 本体，首次会自动准备插件依赖，可能需要几分钟。独立 Web 和 Codex 还需 **Node.js 22.19+**，并满足宿主自身的版本要求。遇到问题见[安装排障](docs/installation-troubleshooting.md)。

@@ -17,6 +17,7 @@ def _bridge() -> str:
     """Return a standards-based ui/* bridge; no DSH loopback protocol is used."""
     return r'''<script>
 (() => {
+  const workBuddy = false;
   const parent = window.parent === window ? null : window.parent;
   const pending = new Map(); let serial = 0, mounted = false, first = true, buffered = null, lastDeliveryKey = '', activeContextRef = '';
   let resolvePayload, rejectPayload, resolveHost, rejectHost;
@@ -48,7 +49,8 @@ def _bridge() -> str:
       // chart sessions. Delivering them here would replace the active session
       // with a payload that has no context_ref, breaking the next App action.
       if (Array.isArray(payload?.chartCommands) && payload?.context_ref) {
-        return { payload, candidate: current.candidate_chart_session || payload.candidate_chart_session };
+        const candidate = current.candidate_chart_session || payload.candidate_chart_session;
+        return { payload, candidate: workBuddy && current.apply_status !== 'applied' ? null : candidate };
       }
       for (const field of ['structuredContent', 'result', 'toolResult', 'toolOutput', 'params', 'mcp_tool_result', 'mcpToolResult', 'call_tool_result', 'callToolResult', 'toolResponseMetadata']) {
         if (current[field]) pendingValues.push(current[field]);
@@ -76,7 +78,7 @@ def _bridge() -> str:
     })(), app_instance: appInstance },
   })).then(async result => {
     const value = result?.structuredContent || result?.result?.structuredContent || result;
-    await consumeDelivery(result);
+    if (!arguments_.check_edit) await consumeDelivery(result);
     return value;
   });
   const refreshObservation = async () => {
@@ -107,6 +109,7 @@ def _bridge() -> str:
       lastDeliveryKey = deliveryKey;
       first = false;
       clearTimeout(payloadTimer);
+      if (workBuddy && candidate) initialEdit = {payload, candidate};
       window.__DSH_CHART_SESSION__ = payload;
       resolvePayload(payload);
       return;
@@ -116,18 +119,122 @@ def _bridge() -> str:
     await window.handleToolResult({ structuredContent: payload });
     lastDeliveryKey = deliveryKey;
     await refreshObservation().catch(console.warn);
-    if (candidate) {
-      const receipt = await action('ack_render', { context_ref: payload.context_ref, candidate_chart_session: candidate, rendered: true }).catch(() => null);
-      if (receipt?.ui_receipt === 'rendered' && window.__DSH_CHART_SESSION__ === payload) window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
+    await confirmEdit(payload, candidate, targets);
+  };
+  let initialEdit, expandButton, enlarged = false, checking = false, checkTimer;
+  // Some hosts keep showing only the original analysis card. Reconcile
+  // visible cards without replaying writes or crossing local tab changes.
+  const checkEdit = async () => {
+    const current = window.__DSH_CHART_SESSION__;
+    if (checking || document.hidden || !current?.context_ref || window.__DSH_KLINE_DISPOSED__) return;
+    checking = true;
+    try {
+      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, session: current.chart_session});
+      if (current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
+      if (!result?.ok) { clearInterval(checkTimer); return; }
+      const next = result.chart_payload;
+      if (next?.context_ref === current.context_ref && next.symbol === current.symbol &&
+          next.interval === current.interval && next.revision > current.revision &&
+          result.apply_status === 'applied' && result.candidate_chart_session) {
+        await deliver(next, result.candidate_chart_session);
+      }
+    } catch { clearInterval(checkTimer); }
+    finally { checking = false; }
+  };
+  const setFocus = active => {
+    document.documentElement?.classList?.toggle('wb-chart-focus', active);
+    window.recalcChartHeight?.();
+  };
+  const updateExpand = () => {
+    if (!expandButton) return;
+    const full = hostContext.displayMode === 'fullscreen';
+    const en = hostElement.lang.startsWith('en');
+    const label = full || enlarged ? (en ? 'Restore chart' : '还原图表')
+      : hostContext.availableDisplayModes?.includes('fullscreen') ? (en ? 'Expand chart' : '展开图表')
+      : (en ? 'Enlarge inline chart' : '放大内嵌图表');
+    expandButton.title = label;
+    expandButton.setAttribute('aria-label', label);
+    expandButton.setAttribute('aria-pressed', String(full || enlarged));
+    expandButton.textContent = full || enlarged ? '↙' : '↗';
+  };
+  const installExpand = () => {
+    const settings = document.querySelector('.settings-menu-wrap');
+    if (!settings) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      .wb-chart-focus:has(#chartWorkspacePanel:not([hidden])) :is(#timebar,#securityNav,#marketTicker,#workspaceTabbar,#chartMeta) { display:none!important }
+      .wb-chart-focus .workspace-bar { position:sticky; top:0; z-index:30 }
+    `;
+    document.head?.append(style);
+    expandButton = document.createElement('button');
+    expandButton.type = 'button';
+    expandButton.className = 'btn';
+    expandButton.style.cssText = 'flex:none;font-size:19px;min-width:30px;padding:0 5px';
+    settings.before(expandButton);
+    updateExpand();
+    expandButton.onclick = async () => {
+      const full = hostContext.displayMode === 'fullscreen';
+      expandButton.disabled = true;
+      try {
+        if (!enlarged && (full || hostContext.availableDisplayModes?.includes('fullscreen'))) {
+          const result = await request('ui/request-display-mode', {mode: full ? 'inline' : 'fullscreen'}, 3500).catch(() => null);
+          if (result?.mode) hostContext.displayMode = result.mode;
+          if (full || hostContext.displayMode === 'fullscreen') return;
+        }
+        enlarged = !enlarged;
+      } finally {
+        const focused = enlarged || hostContext.displayMode === 'fullscreen';
+        setFocus(focused);
+        post({method:'ui/notifications/size-changed', params:{height:focused ? 760 : 540}});
+        expandButton.disabled = false;
+        updateExpand();
+      }
+    };
+  };
+  const confirmEdit = async (payload, candidate, targets) => {
+    if (!candidate || window.__DSH_CHART_SESSION__ !== payload) return;
+    const args = {context_ref: payload.context_ref, candidate_chart_session: candidate, rendered: true};
+    if (workBuddy) {
+      // A fresh iframe can start from an applied edit. Wait for the shared
+      // renderer and check the actual SDK overlay before recording history.
+      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+      if (window.__DSH_KLINE_DISPOSED__ || window.__DSH_CHART_SESSION__ !== payload ||
+          !window.__DSH_KLINE_RENDERED__?.(payload)) return;
+      args.rendered_revision = payload.revision;
+      args.rendered_session = payload.chart_session;
     }
+    const receipt = await action('ack_render', args).catch(() => null);
+    if (receipt?.ui_receipt === 'rendered' && window.__DSH_CHART_SESSION__ === payload) window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
   };
   const sessionOnlyPresentation = () => {
     // Shared rendering also runs after every locale change, so session-only
     // credentials never regain the persistent-key wording from another host.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
   };
-  window.__FT_KLINE_APP__ = { appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
-    async mounted() { mounted = true; sessionOnlyPresentation(); if (buffered) { const next = buffered; buffered = null; await deliver(next.payload, next.candidate); } await refreshObservation().catch(console.warn); } };
+  window.__FT_KLINE_APP__ = { workBuddy, appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
+    async mounted() {
+      mounted = true;
+      sessionOnlyPresentation();
+      if (workBuddy) installExpand();
+      if (buffered) { const next = buffered; buffered = null; await deliver(next.payload, next.candidate); }
+      await refreshObservation().catch(console.warn);
+      if (initialEdit) {
+        const edit = initialEdit;
+        initialEdit = null;
+        await confirmEdit(edit.payload, edit.candidate);
+      }
+      if (workBuddy && window.IntersectionObserver) {
+        const observer = new window.IntersectionObserver(([entry]) => {
+          clearInterval(checkTimer);
+          if (entry.isIntersecting && !window.__DSH_KLINE_DISPOSED__) {
+            void checkEdit();
+            checkTimer = setInterval(checkEdit, 2500);
+          }
+        });
+        observer.observe(document.documentElement);
+        window.addEventListener('pagehide', () => { observer.disconnect(); clearInterval(checkTimer); }, {once:true});
+      }
+    } };
   window.__DSH_KLINE_SYNC_CONTEXT__ = refreshObservation;
   window.__DSH_KLINE_REPORT_CONTEXT__ = () => { void refreshObservation().catch(console.warn); };
   const nativeFetch = window.fetch.bind(window);
@@ -154,8 +261,9 @@ def _bridge() -> str:
       return message.error ? item.reject(new Error(message.error.message || 'Host request failed')) : item.resolve(message.result);
     }
     if (message.method === 'ui/notifications/tool-result') consumeDelivery(message.params).catch(console.warn);
-    if (message.method === 'ui/notifications/host-context-changed') { hostContext = { ...hostContext, ...message.params }; hostElement.lang = hostContext.locale || navigator.language || 'en'; hostElement.dataset.theme = hostContext.theme || ''; }
+    if (message.method === 'ui/notifications/host-context-changed') { hostContext = { ...hostContext, ...message.params }; hostElement.lang = hostContext.locale || navigator.language || 'en'; hostElement.dataset.theme = hostContext.theme || ''; if (workBuddy && message.params?.displayMode) setFocus(enlarged || hostContext.displayMode === 'fullscreen'); updateExpand(); }
     if (message.method === 'ui/resource-teardown' && message.id != null) {
+      if (workBuddy) clearInterval(checkTimer);
       const ref = window.__DSH_CHART_SESSION__?.context_ref; if (ref) void action('close', { context_ref: ref }).catch(() => {});
       for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('App closed')); } pending.clear();
       window.__DSH_KLINE_DISPOSED__ = true; post({ id: message.id, result: {} });

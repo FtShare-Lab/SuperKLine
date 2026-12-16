@@ -57,7 +57,7 @@ const allowlist = [
   'tools/pivots.py', 'tools/polylines.py', 'tools/price_bands.py', 'tools/price_series.py',
   'tools/price_sticks.py', 'tools/range_candidates.py', 'tools/rectangles.py', 'tools/trend_lines.py',
   'tools/automatic_analysis.py', 'tools/closed_daily.py', 'tools/price_patterns.py', 'tools/nine_count.py', 'tools/recent_drawing_candidates.py', 'tools/pattern_groups.py', 'tools/exchange_time.py', 'tools/context_response.py', 'tools/drawing_requests.py', 'tools/drawing_restore.py',
-  'scripts/runtime-progress.mjs', 'scripts/run-dsh-kline.mjs', 'scripts/codex-bootstrap.mjs', 'scripts/run-ft-kline.mjs', 'scripts/run-ft-kline-cli.mjs',
+  'scripts/runtime-progress.mjs', 'scripts/run-dsh-kline.mjs', 'scripts/codex-bootstrap.mjs', 'scripts/run-ft-kline.mjs', 'scripts/run-ft-kline-cli.mjs', 'scripts/run-workbuddy.mjs',
   'plugins/ft-kline/plugin.json', 'plugins/ft-kline/.codex-plugin/plugin.json',
   'plugins/ft-kline/mcp.json', 'plugins/ft-kline/.mcp.json', 'plugins/ft-kline/assets',
   'plugins/ft-kline/.agents/plugins/marketplace.json',

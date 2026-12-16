@@ -15,13 +15,22 @@ import zipfile
 from pathlib import Path
 
 
-def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool) -> None:
+def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, workbuddy: bool = False) -> None:
     """Exercise the installed Node front door, not a direct Python import."""
     node = shutil.which("node")
     if not node: raise RuntimeError("Node is required for the installed Codex launcher")
     prepared_env = {key: value for key, value in env.items() if not key.startswith(("DSH_", "FT_KLINE_", "FTSHARE_"))}
     prepared_env.update({"DSH_KLINE_RUNTIME_MODE": "external", "DSH_KLINE_PYTHON": sys.executable})
-    process = subprocess.Popen([node, str(destination / "scripts/run-ft-kline.mjs")], cwd=destination,
+    command = [node, str(destination / "scripts/run-ft-kline.mjs")]
+    if workbuddy:
+        home = str(destination.parent / "WorkBuddy home")
+        prepared_env.update(HOME=home, USERPROFILE=home)
+        launcher = str(destination / "scripts/run-workbuddy.mjs")
+        config = json.loads(subprocess.check_output([node, launcher, "--config"], env=prepared_env))
+        entry = config["mcpServers"]["superkline"]
+        assert entry["type"] == "stdio" and len(entry["args"]) == 1 and Path(entry["args"][0]).samefile(launcher) and "env" not in entry
+        command = [entry["command"], *entry["args"]]
+    process = subprocess.Popen(command, cwd=destination,
                                env=prepared_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
     responses: queue.Queue = queue.Queue()
@@ -58,9 +67,15 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool) -> 
         resources = request("resources/list")["resources"]
         assert bool(resources) is desktop
         if desktop:
-            request("resources/read", {"uri": "ui://ft-kline/chart-v8"})
+            html = request("resources/read", {"uri": "ui://ft-kline/chart-v8"})["contents"][0]["text"]
+            assert ("const workBuddy = true;" in html) is workbuddy
+            apply = next(tool for tool in tools if tool["name"] == "apply_chart_edit")
+            assert bool(apply.get("_meta", {}).get("ui", {}).get("resourceUri")) is workbuddy
             app = next(tool for tool in tools if tool["name"] == "ft_kline_app_action")
             assert app["_meta"]["ui"]["visibility"] == ["app"]
+        if workbuddy:  # Discovery is independent of first-run Python downloads.
+            assert ("prepare_chart_edit" in names) is desktop
+            return
         deadline = time.monotonic() + 30
         while True:
             status = request("tools/call", {"name": "ft_kline_runtime_status", "arguments": {}})
@@ -128,6 +143,8 @@ def main() -> int:
         if completed.returncode: raise SystemExit(completed.stderr or completed.stdout)
         probe_launcher(destination, env, desktop=False)
         probe_launcher(destination, env, desktop=True)
+        for desktop in (False, True):
+            probe_launcher(destination, env, desktop=desktop, workbuddy=True)
         # Windows GitHub runners can retain a cp1252 console.  The destination
         # deliberately contains Chinese characters to test installation paths,
         # so render it as ASCII escapes instead of failing after a successful

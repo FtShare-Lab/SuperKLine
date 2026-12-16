@@ -48,6 +48,7 @@ from core.result_pages import json_text, paged_result, read_data_page
 
 CLIENT = (os.environ.get("FT_KLINE_CLIENT") or "desktop").strip().lower()
 IS_CLI = CLIENT == "cli"
+WORKBUDDY = os.environ.get("FT_KLINE_HOST") == "workbuddy"
 STORE = CodexChartStore()
 
 
@@ -430,6 +431,10 @@ if not IS_CLI:
             # A status result can become the App's initial delivery. Include the
             # current committed chart so that a fresh view can restore it; never
             # render an uncommitted candidate or imply a UI acknowledgment.
+            if WORKBUDDY:
+                # WorkBuddy creates a new iframe per UI tool. Only the apply
+                # result should mount a chart, not each subsequent status read.
+                return result(status, "get_chart_edit_status ok")
             status["chart_payload"] = STORE.chart_payload(context_ref)
             return result(status, "get_chart_edit_status ok", chart=True)
         except Exception as exc: return failure(exc)
@@ -454,6 +459,14 @@ if not IS_CLI:
                 if "selected_drawing_id" in arguments:
                     state.selected_drawing_id = selected if any(d["id"] == selected for d in STORE.context(state.context_ref)["drawings"]) else None
                 data = {"ok": True, "context_ref": state.context_ref, "revision": state.revision, "chart_session": state.chart_session}
+                if WORKBUDDY and arguments.get("check_edit") is True:
+                    # Only a committed edit on this exact context can refresh a
+                    # card. Never return a prepared candidate or a local view.
+                    current = next((c for c in reversed(state.candidates.values())
+                                    if c.status == "applied" and c.revision + 1 == state.revision), None)
+                    if current and arguments.get("session") != state.chart_session:
+                        data.update(candidate_chart_session=current.token, apply_status="applied",
+                                    chart_payload=STORE.chart_payload(state.context_ref))
             elif action == "close": STORE.close(str(arguments.get("context_ref") or ""), app_instance=app_instance); data = {"ok": True}
             elif action == "sync_chart_view":
                 context_ref = _app_context(arguments, app_instance)
@@ -502,6 +515,8 @@ if not IS_CLI:
             elif action == "workbench_edit_status":
                 _app_context(arguments, app_instance); data = STORE.status(**arguments)
             elif action == "ack_render":
+                if WORKBUDDY and (not arguments.get("rendered_session") or not arguments.get("rendered_revision")):
+                    raise LineError("chart_context_revision_conflict", "请重新打开图表后确认当前版本。")
                 _app_context(arguments, app_instance); data = STORE.acknowledge(**arguments)
             elif action == "analyze_kline":
                 context_ref = _app_context(arguments, app_instance, consume=True)

@@ -186,6 +186,19 @@ Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and ins
 
 Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
 
+### WorkBuddy Desktop (local custom connector)
+
+Keep the source folder or extracted FtShare MCP ZIP containing the WorkBuddy launcher. The npm package is for DeepSeek Harness. Install Node.js 22.19+ and Python 3.11+, then run these commands in the folder.
+
+```bash
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
+
+On WorkBuddy Desktop 5.13.1, start with basic quotes or enter a session-only FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. Expansion depends on the host and may stay inline. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
+
 ### Requirements and other installation methods
 
 Supports macOS, Linux, and native Windows. **Python 3.11+** is required; an existing 3.12 or 3.13 installation works. The plugin installs its dependencies, not Python itself; first launch may take a few minutes. Standalone Web and Codex also need **Node.js 22.19+**, while the host's own requirements still apply. See [installation troubleshooting](docs/installation-troubleshooting.en.md).

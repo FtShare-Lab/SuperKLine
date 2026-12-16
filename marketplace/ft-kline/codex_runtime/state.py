@@ -560,11 +560,16 @@ class CodexChartStore:
         candidate.status = "applied"
         return {**self.status(context_ref, candidate_chart_session), "chart_payload": self.chart_payload(context_ref)}
 
-    def acknowledge(self, context_ref: str, candidate_chart_session: str, *, rendered: bool, reason: str | None = None) -> dict[str, Any]:
+    def acknowledge(self, context_ref: str, candidate_chart_session: str, *, rendered: bool, reason: str | None = None,
+                    rendered_revision: int | None = None, rendered_session: str | None = None) -> dict[str, Any]:
         state = self._state(context_ref)
         candidate = state.candidates.get(candidate_chart_session)
         if candidate is None or candidate.status != "applied":
             raise LineError("chart_edit_candidate_not_found", "只有已提交候选才能回执渲染状态。")
+        if rendered_revision is not None or rendered_session is not None:
+            if (rendered_revision != state.revision or rendered_session != state.chart_session
+                    or candidate.revision + 1 != state.revision):
+                raise LineError("chart_context_revision_conflict", "渲染回执与当前图表版本不一致。")
         candidate.ui_acknowledged = bool(rendered)
         candidate.render_failure = None if rendered else str(reason or "ui_render_failed")[:240]
         return self.status(context_ref, candidate_chart_session)

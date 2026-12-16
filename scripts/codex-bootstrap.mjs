@@ -20,18 +20,26 @@ export function clientMode(params = {}, configured = 'auto') {
 
 // Match the Python resource using packaged assets only. Host preloading must
 // not depend on Python readiness or on a later catalog refresh.
-export function chartResource() {
+export function chartResource(workBuddy = false) {
   // Python read_text() uses universal newlines, including Windows checkouts.
   // Apply the same conversion so preloaded and backend resources stay identical.
   const readText = path => readFileSync(new URL(path, root), 'utf8').replace(/\r\n?/g, '\n')
   let html = readText('view/kline.html')
+  if (workBuddy) {
+    html = html.replace('id="settingsCodexHost">Codex Desktop', 'id="settingsCodexHost">WorkBuddy')
+      .replace('刷新 FtShare 插件源并更新，重新打开 Codex 后生效。', '更新本地插件目录后，在 WorkBuddy 中重新连接自定义连接器。')
+      .replace('Refresh the FtShare plugin source, update the plugin, then reopen Codex.', 'Update the local plugin folder and reconnect the custom connector in WorkBuddy.')
+      .replaceAll('Codex 桌面版', 'WorkBuddy 桌面版').replaceAll('Codex Desktop displays', 'WorkBuddy Desktop displays')
+      .replaceAll('在 Codex 中', '在 WorkBuddy 中').replaceAll('in Codex;', 'in WorkBuddy;')
+      .replaceAll('Codex 模板', 'WorkBuddy 模板').replaceAll('Codex templates', 'WorkBuddy templates')
+  }
   const vendor = readText('view/vendor/klinecharts.min.js').replaceAll('</script>', '<\\/script>')
   html = html.replace('<script id="klinecharts-vendor" src="./vendor/klinecharts.min.js"></script>', `<script id="klinecharts-vendor">${vendor}</script>`)
   const logo = new URL('assets/dsh-kline-icon.svg', root)
   if (existsSync(logo)) html = html.replaceAll('__KLINE_ICON_DATA__', `data:image/svg+xml;base64,${readFileSync(logo).toString('base64')}`)
   const version = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')).version
   html = html.replaceAll('__DSH_KLINE_VERSION__', version)
-  const bridge = catalogs.desktop.bridge.replaceAll('__FT_KLINE_VERSION__', version)
+  const bridge = catalogs.desktop.bridge.replace('const workBuddy = false;', 'const workBuddy = ' + workBuddy + ';').replaceAll('__FT_KLINE_VERSION__', version)
   const marker = 'init().catch((error) => {'
   if (!html.includes(marker)) throw new Error('Missing chart initialization point')
   html = html.replace(marker, 'window.__FT_KLINE_APP__.ready.then(() => init()).then(() => window.__FT_KLINE_APP__.mounted()).catch((error) => {')
@@ -42,6 +50,20 @@ export function chartResource() {
 // connection instead of temporarily publishing only the preparation-status tool.
 export function serve({ input = process.stdin, output = process.stdout, error = process.stderr,
   command = process.execPath, args, env = process.env, spawnServer = spawn, preparationWaitMs = 5000 } = {}) {
+  const workBuddy = env.FT_KLINE_HOST === 'workbuddy'
+  const catalogTools = mode => {
+    if (!workBuddy) return catalogs[mode].tools
+    return catalogs[mode].tools.map(tool => {
+      const copy = { ...tool, description: tool.description?.replaceAll('Codex', 'WorkBuddy') }
+      if (tool.name === 'get_chart_edit_status') copy.description = 'Read status only. WorkBuddy may mount the edited card after the response. If pending, wait for the card to appear and recheck status once. Never reapply.'
+      if (tool.name === 'prepare_chart_edit') copy.description += ' For a user-specified horizontal price use only kind=horizontal_line, action=create, price and optional name. Omit all candidate fields, including user_confirmed_candidate.'
+      // WorkBuddy mounts a separate view for a tool with a declared resource.
+      if (mode === 'desktop' && ['apply_chart_edit', 'draw_chart', 'apply_drawing_template'].includes(tool.name)) {
+        copy._meta = { ...tool._meta, ui: { resourceUri: catalogs.desktop.resources[0].uri } }
+      }
+      return copy
+    })
+  }
   const send = value => output.write(`${JSON.stringify(value)}\n`)
   const reply = (id, result) => send({ jsonrpc: '2.0', id, result })
   let child, initialized = false, ready = false, failed = false, closed = false, mode = 'cli'
@@ -83,7 +105,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
       reply(message.id, { protocolVersion: message.params?.protocolVersion || '2025-11-25',
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: 'ft-kline', version: catalogs[mode].version },
-        instructions: `The complete Super K-Line tool catalog is available from startup. If a call reports runtime_preparing, retry that tool once ready; never report chart success or replay an unknown edit. No tools/list refresh is needed. ${catalogs[mode].instructions}` })
+        instructions: `The complete Super K-Line tool catalog is available from startup. If a call reports runtime_preparing, retry that tool once ready; never report chart success or replay an unknown edit. No tools/list refresh is needed. ${workBuddy ? catalogs[mode].instructions.replaceAll('Codex', 'WorkBuddy') : catalogs[mode].instructions}` })
       try { child = spawnServer(command, args, { env: { ...env, FT_KLINE_CLIENT: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }) }
       catch { fail(); return }
       child.stderr.on('data', chunk => { error.write(chunk); progress.consume(chunk) })
@@ -105,13 +127,13 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
     }
     if (message.method === 'ping') { reply(message.id, {}); return }
     if (!initialized) { if (message.id != null) send({ jsonrpc: '2.0', id: message.id, error: { code: -32002, message: 'Initialize the server first' } }); return }
-    if (message.method === 'tools/list') reply(message.id, { tools: [...catalogs[mode].tools, runtimeTool] })
+    if (message.method === 'tools/list') reply(message.id, { tools: [...catalogTools(mode), runtimeTool] })
     else if (message.method === 'resources/list') reply(message.id, { resources: catalogs[mode].resources })
     else if (message.method === 'resources/templates/list') reply(message.id, { resourceTemplates: [] })
     else if (message.method === 'resources/read') {
       const resource = catalogs[mode].resources.find(item => item.uri === message.params?.uri)
       if (!resource) { send({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Unknown resource' } }); return }
-      try { reply(message.id, { contents: [{ uri: resource.uri, mimeType: resource.mimeType, text: chartResource(), _meta: resource._meta }] }) }
+      try { reply(message.id, { contents: [{ uri: resource.uri, mimeType: resource.mimeType, text: chartResource(workBuddy), _meta: resource._meta }] }) }
       catch { send({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: 'Chart resource is unavailable' } }) }
     } else if (message.method === 'tools/call' && message.params?.name === runtimeTool.name) {
       reply(message.id, { content: [{ type: 'text', text: JSON.stringify(status()) }], structuredContent: status(), isError: failed })

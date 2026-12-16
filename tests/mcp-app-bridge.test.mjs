@@ -161,3 +161,42 @@ test('updates received during the initial render are replayed on mount before ac
   listeners.get('message')(delivery)
   assert.deepEqual(rendered, [2])
 })
+
+test('WorkBuddy fresh edit cards require a mounted renderer and respect host display modes', async () => {
+  const { chartResource } = await import('../scripts/codex-bootstrap.mjs')
+  const { runInNewContext } = await import('node:vm')
+  const source = chartResource(true).match(/<script>\s*(\(\(\) => \{\s*const workBuddy = true;[\s\S]*?)<\/script>/)[1]
+  for (const [applied, rendered, fullscreen] of [[true,true,true],[true,false,false],[false,true,false]]) {
+    const calls = [], history = []
+    const payload = {context_ref:'test', chart_session:'new', revision:2, chartCommands:[]}
+    const button = {style:{},setAttribute(){}}
+    let receive
+    const parent = {postMessage(message) {
+      calls.push(message)
+      if (!message.id) return
+      const result = message.method === 'ui/initialize'
+        ? {hostContext:{availableDisplayModes:fullscreen ? ['inline','fullscreen'] : ['inline']},
+           toolResult:{structuredContent:{chart_payload:payload, candidate_chart_session:'edit', apply_status:applied?'applied':'prepared'}}}
+        : message.method === 'ui/request-display-mode' ? {mode:message.params.mode}
+        : {structuredContent:{ok:true, ui_receipt:'rendered'}}
+      queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
+    }}
+    const document = {readyState:'complete', createElement:tag=>tag==='button'?button:{dataset:{}},
+      querySelector:()=>({before(){}}), getElementById:()=>({scrollHeight:900})}
+    const window = {parent, fetch(){}, addEventListener(_,fn){receive=fn}, requestAnimationFrame:fn=>fn(),
+      recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
+    runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,setTimeout:()=>1,clearTimeout(){}})
+    const app = window.__FT_KLINE_APP__
+    await app.ready
+    assert.equal(history.length,0)
+    await app.mounted()
+    const receipts = calls.filter(m=>m.params?.arguments?.action==='ack_render')
+    assert.equal(receipts.length,Number(applied && rendered))
+    assert.equal(history.length,receipts.length)
+    if (receipts.length) assert.equal(receipts[0].params.arguments.arguments.rendered_session,'new')
+    await button.onclick()
+    assert.equal(button.title,'还原图表')
+    await button.onclick()
+    assert.equal(calls.filter(m=>m.method==='ui/request-display-mode').length,fullscreen?2:0)
+  }
+})

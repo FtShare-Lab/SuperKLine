@@ -126,3 +126,59 @@ def test_targeted_batch_delete_is_atomic_and_one_undo_restores_ids(outer):
                     "history_direction": "undo"}, "undo")
     apply(undo)
     assert state.payload["chartCommands"] == original
+
+
+def test_workbuddy_rejects_late_render_for_an_older_candidate():
+    store = CodexChartStore()
+    state = store.create(payload())
+    def commit(price):
+        prepared = store.prepare(state.context_ref, state.revision, state.chart_session, "TEST.X", str(price),
+                                 {"kind": "horizontal_line", "action": "create", "price": price})
+        token = prepared["candidate_chart_session"]
+        store.apply(state.context_ref, token)
+        return token
+    old = commit(100)
+    current = commit(101)
+    for token, session in [(old, state.chart_session), (current, "another-view")]:
+        with pytest.raises(LineError) as caught:
+            store.acknowledge(state.context_ref, token, rendered=True, rendered_revision=state.revision,
+                              rendered_session=session)
+        assert caught.value.code == "chart_context_revision_conflict"
+        assert store.status(state.context_ref, token)["ui_receipt"] == "not_reported"
+    receipt = store.acknowledge(state.context_ref, current, rendered=True, rendered_revision=state.revision,
+                                rendered_session=state.chart_session)
+    assert receipt["history_session"] == current
+
+
+def test_workbuddy_reconciles_committed_edits_only_and_never_replays_on_status(monkeypatch):
+    import asyncio
+    import codex_server as server
+    store = CodexChartStore()
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    state = store.create(payload())
+    ref, start = state.context_ref, state.chart_session
+
+    def action(name, **args):
+        result = asyncio.run(server.ft_kline_app_action(name, {"context_ref": ref, **args}, "workbuddy-instance-test"))
+        return result.structuredContent
+
+    def pending():
+        return action("observe", check_edit=True, session=start)
+
+    candidate = store.prepare(ref, state.revision, start, "TEST.X", "first",
+                              {"kind": "horizontal_line", "action": "create", "price": 100})
+    token = candidate["candidate_chart_session"]
+    assert "chart_payload" not in pending()
+    store.apply(ref, token)
+    edit = pending()
+    assert edit["candidate_chart_session"] == token
+    assert edit["chart_payload"]["revision"] == 2
+    assert "chart_payload" not in action("observe", check_edit=True, session=state.chart_session)
+    assert action("ack_render", candidate_chart_session=token, rendered=True)["ok"] is False
+    assert action("ack_render", candidate_chart_session=token, rendered=True, rendered_revision=2,
+                  rendered_session=state.chart_session)["ui_receipt"] == "rendered"
+    status = asyncio.run(server.get_chart_edit_status(ref, token))
+    assert status.structuredContent["history_session"] == token
+    assert "chart_payload" not in status.structuredContent
+    assert state.revision == 2
