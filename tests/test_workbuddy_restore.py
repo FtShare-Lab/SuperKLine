@@ -126,3 +126,68 @@ def test_restored_tabs_preserve_complex_anchors(tmp_path):
     tab = restored._state(ref).inactive_charts["TEST.X"]
     assert tab["chartCommands"] == original["chartCommands"]
     assert "chart_session" not in tab and "context_ref" not in tab
+    restored.claim(ref, "workbuddy-panel-test")
+    restored.sync_view(ref, {**tab, "local_render": True}, app_instance="workbuddy-panel-test")
+    current = restored._state(ref)
+    current.inactive_charts.clear()
+    restored.save_view(current)
+    assert restored.context(ref)["drawing_history"]["history_direction"] == "undo"
+    drawings = restored.context(ref)["drawings"]
+
+    def execute(store, operation):
+        state = store._state(ref)
+        change = store.prepare(ref, state.revision, state.chart_session, "TEST.X", "step-" + str(state.revision), operation)
+        key = change["candidate_chart_session"]
+        store.apply(ref, key)
+        confirm(store, state, key)
+        return key
+
+    update = dict(kind="drawing_batch", action="create", edits=[
+        dict(kind=d["kind"], object_id=d["id"], action="update", name="new" + d["kind"], color="red")
+        for d in drawings])
+    previous = execute(restored, update)
+    changed = restored.context(ref)["drawings"]
+    assert changed != drawings
+    for direction, expected in [("undo", drawings), ("redo", changed), ("undo", drawings)]:
+        reopened = WorkBuddyStore(tmp_path)
+        hint = reopened.context(ref)["drawing_history"]
+        assert hint["history_direction"] == direction and hint["history_session"] != previous
+        with pytest.raises(LineError):
+            execute(reopened, dict(kind="drawing_history", action="update", **{**hint, "history_session": previous}))
+        execute(reopened, dict(kind="drawing_history", action="update", **hint))
+        assert reopened.context(ref)["drawings"] == expected
+        previous = hint["history_session"]
+    state = reopened._state(ref)
+    state.payload["chartCommands"][0]["rows"][0]["volume"] += 1
+    assert "drawing_history" not in reopened.context(ref)
+    with pytest.raises(LineError):
+        execute(reopened, dict(kind="drawing_history", action="update", history_direction="redo", history_session=previous))
+
+
+def test_workbuddy_key_scope(monkeypatch, tmp_path):
+    import asyncio
+    import json
+    import secrets
+    import codex_server as server
+    monkeypatch.delenv("FTSHARE_API_KEY", raising=False)
+    monkeypatch.delenv("FTSHARE_API_KEY_FILE", raising=False)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "STORE", store)
+    a, b = store.create(payload()), store.create(payload())
+    mock = secrets.token_hex(24)
+    args = {"context_ref": a.context_ref, "api_key": mock}
+    reply = asyncio.run(server.ft_kline_app_action("configure_session_key", args, "test-app-workbuddy"))
+    assert mock not in str(reply)
+    assert server._credential_choice(a.context_ref)[1] == "session"
+    assert server._credential_choice(b.context_ref)[1] == "none"
+    monkeypatch.setattr(server, "STORE", WorkBuddyStore(tmp_path))
+    assert server._credential_choice(a.context_ref)[1] == "none"
+    path = tmp_path / "mock.json"
+    path.touch(mode=0o600)
+    path.write_text(json.dumps({"version": 1, "api_key": mock}))
+    monkeypatch.setenv("FTSHARE_API_KEY_FILE", str(path))
+    for state in [a, b]:
+        assert server._credential_choice(state.context_ref)[1] == "external_file"
+    path.unlink()
+    assert server._credential_choice(b.context_ref)[1] == "none"

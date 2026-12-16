@@ -14,13 +14,14 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .state import ChartState, CodexChartStore, MAX_STATES
+from tools.drawing_restore import DRAWING_COMMANDS, restore_drawing_commands
 from tools.lines import LineError
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CHARTS = 64
 RETENTION = 7 * 86400
 _FIELDS = {"symbol", "name", "interval", "interval_value", "adjust", "range_key",
-           "chartCommands", "indicators", "indicators_explicit", "data_meta", "dataMeta"}
+           "provider", "volume_unit", "chartCommands", "indicators", "indicators_explicit", "data_meta", "dataMeta"}
 _PRIVATE = re.compile(r"key|token|secret|session|credential|password|authorization|watchlist|context_ref|url", re.I)
 
 
@@ -44,6 +45,32 @@ def _cipher(ref):
     # The high-entropy chart capability is supplied by the original task.
     # Neither the ref nor the derived encryption key is stored in SQLite.
     return AESGCM(hashlib.sha256(b"superkline/workbuddy/chart/v1\0" + ref.encode()).digest())
+
+
+def _drawings(view):
+    return [cmd for cmd in view["chartCommands"] if cmd.get("type") in DRAWING_COMMANDS]
+
+
+def _wire_numbers(value):
+    # A tab round-trip through JSON.stringify turns e.g. 110.0 into 110.
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {k: _wire_numbers(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_wire_numbers(v) for v in value]
+    return value
+
+
+def _binding(view):
+    # Bind the inverse to the exact chart, including source, candles and drawings.
+    meta = view.get("data_meta") or view.get("dataMeta") or {}
+    identity = [view.get(k) for k in ("symbol", "interval", "interval_value", "adjust", "provider", "volume_unit")]
+    identity.extend(meta.get(k) for k in ("source", "provider", "volume_unit", "volume_adjustment",
+                                         "price_adjustment", "timestamp_convention"))
+    identity.extend(cmd for cmd in view["chartCommands"] if cmd.get("type") == "SET_CANDLES")
+    identity.append(_drawings(view))
+    return hashlib.sha256(json.dumps(_wire_numbers(identity), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 class WorkBuddyStore(CodexChartStore):
@@ -70,7 +97,13 @@ class WorkBuddyStore(CodexChartStore):
             ref = state.context_ref
             content = {"active": _view(state.payload), "tabs": [_view(t) for t in state.inactive_charts.values()],
                        "revision": state.revision}
+            symbols = {state.payload.get("symbol"), *state.inactive_charts}
+            state.workbuddy_history = {k: v for k, v in state.workbuddy_history.items() if k in symbols}
+            content["history"] = {k: _clean(v) for k, v in state.workbuddy_history.items()}
             raw = json.dumps(content, allow_nan=False, separators=(",", ":")).encode()
+            if len(raw) > MAX_BYTES:
+                content.pop("history")
+                raw = json.dumps(content, allow_nan=False, separators=(",", ":")).encode()
             if len(raw) > MAX_BYTES:
                 raise ValueError("chart too large")
             stamp, nonce, key = secrets.token_bytes(16), secrets.token_bytes(12), _digest(ref)
@@ -109,6 +142,8 @@ class WorkBuddyStore(CodexChartStore):
             state = ChartState(context_ref=ref, chart_session=secrets.token_urlsafe(24),
                                payload=record["active"], revision=record["revision"] + 1,
                                inactive_charts={t["symbol"]: t for t in record["tabs"]})
+            for symbol, history in record.get("history", {}).items():
+                state.workbuddy_history[symbol] = {**history, "session": secrets.token_urlsafe(24)}
             state.disk_stamp, state.restored_at = stamp, saved
             if len(self._items) >= MAX_STATES:
                 self.close(min(self._items.values(), key=lambda s: s.last_access).context_ref)
@@ -132,9 +167,30 @@ class WorkBuddyStore(CodexChartStore):
         state = self._items[context_ref]
         if state.restored_at:
             data.update(restored_snapshot_at=state.restored_at, data_provenance="workbuddy_local_snapshot")
+        if history := self.history_hint(state):
+            data["drawing_history"] = history
         if state.save_failed:
             data["snapshot_warning"] = "local_snapshot_unavailable"
         return data
+
+    @staticmethod
+    def history_hint(state):
+        entry = state.workbuddy_history.get(state.payload.get("symbol"))
+        if entry and entry["binding"] == _binding(state.payload):
+            return {"history_session": entry["session"], "history_direction": entry["direction"]}
+
+    def _resolve_params(self, state, edit, params):
+        if edit.kind == "drawing_history" and edit.history_session not in state.candidates:
+            hint = self.history_hint(state)
+            if hint and edit.history_session == hint["history_session"] and edit.history_direction == hint["history_direction"]:
+                view = state.payload
+                entry = state.workbuddy_history[view["symbol"]]
+                other = {**view, "chartCommands": [c for c in view["chartCommands"]
+                                                   if c.get("type") not in DRAWING_COMMANDS] + entry["target"]}
+                before, after = (other, view) if edit.history_direction == "undo" else (view, other)
+                restored, obj = restore_drawing_commands(view, before, after, view["interval"], edit.history_direction)
+                return {"restored": restored, "object": obj}
+        return super()._resolve_params(state, edit, params)
 
     def acknowledge(self, context_ref, candidate_chart_session, **kwargs):
         state = self._state(context_ref)
@@ -142,6 +198,12 @@ class WorkBuddyStore(CodexChartStore):
         already_saved = candidate and candidate.ui_acknowledged
         data = super().acknowledge(context_ref, candidate_chart_session, **kwargs)
         if not already_saved and data["ui_receipt"] == "rendered" and candidate.revision + 1 == state.revision:
+            event = candidate.edited_payload.get("drawing_history_event") or {}
+            state.workbuddy_history[state.payload["symbol"]] = {
+                "session": event.get("session", candidate.token),
+                "direction": "redo" if event.get("direction") == "undo" else "undo",
+                "binding": _binding(state.payload), "target": _drawings(candidate.parent_payload),
+            }
             self._save(state)
         return data
 

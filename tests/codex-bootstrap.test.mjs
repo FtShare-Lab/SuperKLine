@@ -137,3 +137,27 @@ test('WorkBuddy panel preference only affects chart opens on capable WorkBuddy c
     } finally { f.close() }
   }
 })
+
+test('WorkBuddy optionally shares only an explicit key file path', async t => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = mkdtempSync(join(tmpdir(), 'wb-test-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file = join(dir, 'test key.json')
+  const config = (...args)=>spawnSync(process.execPath, ['scripts/run-workbuddy.mjs','--config', ...args], {encoding:'utf8'})
+  assert.equal(JSON.parse(config().stdout).mcpServers.superkline.env,undefined)
+  assert.notEqual(config('--key-file',file).status,0)
+  writeFileSync(file, JSON.stringify({version:1,api_key:'fake-only'}), {mode:0o600})
+  const out = config('--inline','--no-restore','--key-file',file)
+  assert.equal(out.status,0)
+  assert.ok(!out.stdout.includes('fake-only'))
+  const server = JSON.parse(out.stdout).mcpServers.superkline
+  assert.deepEqual(server.env,{FTSHARE_API_KEY_FILE:file})
+  assert.deepEqual(server.args.slice(1),['--inline','--no-restore'])
+  if(process.platform!=='win32'){
+    chmodSync(file,0o644)
+    assert.notEqual(config('--key-file',file).status,0)
+  }
+})

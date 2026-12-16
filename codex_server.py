@@ -367,7 +367,7 @@ if not IS_CLI:
                 return result(page, json_text(page), error=not page["ok"])
             response = context_response(data, summary=detail == "summary")
             if WORKBUDDY:
-                response.update({key: data[key] for key in ("restored_snapshot_at", "snapshot_warning") if key in data})
+                response.update({key: data[key] for key in ("restored_snapshot_at", "snapshot_warning", "drawing_history") if key in data})
             return result(response, "get_chart_context ok", chart=True)
         except Exception as exc: return failure(exc)
 
@@ -492,6 +492,8 @@ if not IS_CLI:
                 if WORKBUDDY and arguments.get("check_edit") is True:
                     # Only a committed edit on this exact context can refresh a
                     # card. Never return a prepared candidate or a local view.
+                    if arguments.get("include_history") and hasattr(STORE, "history_hint"):
+                        data["drawing_history"] = STORE.history_hint(state)
                     if arguments.get("panel") is True and arguments.get("panel_rendered") is True and arguments.get("session") == state.chart_session:
                         state.panel_seen = (app_instance, state.chart_session, time.monotonic())
                     if state.panel_seen:

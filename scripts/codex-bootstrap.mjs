@@ -56,6 +56,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
     return catalogs[mode].tools.map(tool => {
       const copy = { ...tool, description: tool.description?.replaceAll('Codex', 'WorkBuddy') }
       if (tool.name === 'get_chart_edit_status') copy.description = 'Read status only. WorkBuddy may mount the edited card after the response. If pending, wait for the card to appear and recheck status once. Never reapply.'
+      if (tool.name === 'get_chart_context') copy.description += ' For undo or redo after reopening, read drawing_history on the current chart. Use its fresh history_session and matching history_direction only when requested. Never reuse an old session.'
       if (tool.name === 'prepare_chart_edit') copy.description += ' For a user-specified horizontal price use only kind=horizontal_line, action=create, price and optional name. Omit all candidate fields, including user_confirmed_candidate.'
       // Only explicit chart opens may opt into the task panel. Edits follow
       // their existing chart and data-only calls never claim a surface.

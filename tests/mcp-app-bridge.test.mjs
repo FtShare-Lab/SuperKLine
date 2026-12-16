@@ -284,9 +284,10 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
   assert.deepEqual(receipts,[2,3])
   // The native panel can be remounted with a much older, different stock.
   // Only an explicit current snapshot of this very same context may replace it.
-  const restored = []
+  const restored = [], recovered = []
+  window.restoreWorkBuddyHistory = hint => recovered.push(hint.history_direction)
   window.restoreWorkBuddyTabs = tabs => restored.push(tabs)
-  next = {panel_snapshot:true,revision:6,chart_session:'s6',inactive_charts:[initial],
+  next = {context_ref:'ctx',drawing_history:{history_direction:'undo'},panel_snapshot:true,revision:6,chart_session:'s6',inactive_charts:[initial],
     chart_payload:{...initial,symbol:'OTHER',context_ref:'another-task',revision:6,chart_session:'s6'}}
   await tick()
   next.chart_payload.context_ref='ctx'
@@ -297,10 +298,47 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
   await tick()
   assert.deepEqual(rendered,[2,3,6])
   assert.deepEqual(restored,[[initial]])
+  assert.deepEqual(recovered,["undo"])
   assert.deepEqual(receipts,[2,3])
   listeners.message({source:parent,data:{jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{chart_payload:initial}}})
   assert.equal(window.__DSH_CHART_SESSION__.symbol,'OTHER')
   listeners.message({source:parent,data:{jsonrpc:'2.0',id:42,method:'ui/resource-teardown'}})
   await new Promise(resolve=>setImmediate(resolve))
   assert.equal(timers.size,0)
+})
+
+test('WorkBuddy requires matching SDK trend and channel geometry, style and history direction', async () => {
+  const { chartResource } = await import('../scripts/codex-bootstrap.mjs')
+  const { runInNewContext } = await import('node:vm')
+  const html = chartResource(true)
+  const check = html.slice(html.indexOf('window.__DSH_KLINE_RENDERED__ = payload =>'),
+    html.indexOf('window.__DSH_KLINE_CHANGE_TARGETS__ = commands =>'))
+  const from = {time:100,price:20}, to = {time:200,price:30}
+  const trend = {type:'DRAW_AGENT_TREND_LINE',id:'t',from,to}
+  const channel = {type:'DRAW_AGENT_CHANNEL',id:'c',upper:{from,to},
+    lower:{from:{time:100,price:18},to:{time:200,price:28}},show_midline:false}
+  const chart = {symbol:'TEST.X',context_ref:'test',revision:5,chartCommands:[trend,channel]}
+  const window = {__FT_KLINE_APP__:{workBuddy:true}}
+  const history = {undo:[],redo:[],seen:new Set()}
+  const style = {label:'',colorName:'info'}
+  const points = [{timestamp:100000,value:20},{timestamp:200000,value:30}]
+  const overlays = {t:{points,extendData:style},c:{points:[...points,{timestamp:100000,value:18},{timestamp:200000,value:28}],
+    extendData:{...style,showMidline:false,extendToLatest:false}}}
+  runInNewContext(check,{window,currentCandles:[from,to],lastChartPayload:chart,currentSymbol:chart.symbol,
+    document:{getElementById:()=>({clientWidth:800,clientHeight:600})},drawingHistory:()=>history,
+    renderDrawingInteraction(){},kchart:{getOverlayById:id=>overlays[id]}})
+  const rendered = () => window.__DSH_KLINE_RENDERED__(chart)
+  assert.equal(rendered(),true)
+  overlays.c.points[3].value++
+  assert.equal(rendered(),false)
+  overlays.c.points[3].value--
+  overlays.c.extendData.showMidline = true
+  assert.equal(rendered(),false)
+  overlays.c.extendData.showMidline = false
+  overlays.t.extendData.colorName = 'warning'
+  assert.equal(rendered(),false)
+  window.restoreWorkBuddyHistory({history_direction:'redo',history_session:'fresh'})
+  window.restoreWorkBuddyHistory({history_direction:'undo',history_session:'stale'})
+  assert.equal(history.redo[0].session,'fresh')
+  assert.equal(history.undo.length,0)
 })

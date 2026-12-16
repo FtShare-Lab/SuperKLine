@@ -134,7 +134,7 @@ def _bridge() -> str:
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
-  let launchDeadline = 0, panelButton, tabsLoaded = false, summary, keepInline = false, snapshotLabel = '';
+  let historySession, launchDeadline = 0, panelButton, tabsLoaded = false, summary, keepInline = false, snapshotLabel = '';
   const foldInline = collapsed => {
     if (!summary || summary.hidden === !collapsed) return;
     const chart = window.__DSH_CHART_SESSION__;
@@ -175,7 +175,7 @@ def _bridge() -> str:
     checking = true;
     try {
       if (document.hidden || !current?.context_ref) return;
-      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, panel: !!panelStatus, panel_rendered: !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current), include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
+      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, include_history: historySession !== current.chart_session, panel: !!panelStatus, panel_rendered: !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current), include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
       if (current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
       if (!result?.ok) { foldInline(false); showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
@@ -208,6 +208,12 @@ def _bridge() -> str:
           next.interval === current.interval && next.revision > current.revision &&
           result.apply_status === 'applied' && result.candidate_chart_session && !result.panel_snapshot) {
         await deliver(next, result.candidate_chart_session);
+      }
+      const displayed = window.__DSH_CHART_SESSION__;
+      if (result.context_ref === displayed?.context_ref && result.chart_session === displayed?.chart_session &&
+          result.revision === displayed?.revision && window.__DSH_KLINE_RENDERED__?.(displayed)) {
+        if (result.drawing_history) window.restoreWorkBuddyHistory?.(result.drawing_history);
+        if (result.drawing_history || !result.candidate_chart_session) historySession = displayed.chart_session;
       }
       if (result.panel_visible && !keepInline && result.context_ref === current.context_ref &&
           result.chart_session === window.__DSH_CHART_SESSION__?.chart_session) foldInline(true);

@@ -206,6 +206,7 @@ class ChartState:
     payload: dict[str, Any]
     revision: int = 1
     selected_drawing_id: str | None = None
+    workbuddy_history: dict[str, dict[str, Any]] = field(default_factory=dict)
     disk_stamp: bytes | None = None
     restored_at: int | None = None
     save_failed: bool = False
