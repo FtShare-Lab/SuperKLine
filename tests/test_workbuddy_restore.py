@@ -1,0 +1,128 @@
+import sqlite3
+
+import pytest
+
+from codex_runtime.workbuddy_store import WorkBuddyStore
+from test_codex_v060 import payload
+from tools.lines import LineError
+
+
+def add_line(store, state, price=110):
+    ref = state.context_ref
+    edit = store.prepare(ref, state.revision, state.chart_session, "TEST.X", "edit-" + str(price),
+                         {"kind": "horizontal_line", "action": "create", "price": price})
+    token = edit["candidate_chart_session"]
+    store.apply(ref, token)
+    return token
+
+
+def confirm(store, state, token):
+    return store.acknowledge(state.context_ref, token, rendered=True, rendered_revision=state.revision,
+                             rendered_session=state.chart_session)
+
+
+def test_workbuddy_only_confirmed_drawings_and_fresh_edit_authority(tmp_path):
+    store = WorkBuddyStore(tmp_path)
+    a = store.create(payload())
+    b = store.create(payload())
+    a.session_key = "never-save"
+    a.watchlist["items"] = ["private"]
+    token = add_line(store, a)
+    assert WorkBuddyStore(tmp_path).context(a.context_ref)["drawings"] == []
+    confirm(store, a, token)
+    before = store.context(a.context_ref)["drawings"]
+    restored = WorkBuddyStore(tmp_path)
+    c = restored._state(a.context_ref)
+    assert c.revision > a.revision and c.chart_session != a.chart_session
+    assert c.session_key is None and not c.watchlist["items"] and not c.app_instances and not c.candidates
+    assert restored.context(b.context_ref)["drawings"] == []
+    assert restored.context(a.context_ref)["drawings"] == before
+    with pytest.raises(LineError):
+        restored.apply(a.context_ref, token)
+    with pytest.raises(LineError):
+        restored.prepare(a.context_ref, a.revision, a.chart_session, "TEST.X", "stale",
+                         {"kind":"horizontal_line", "action":"create", "price":105})
+    confirm(restored, c, add_line(restored, c, 111))
+    assert len(WorkBuddyStore(tmp_path).context(a.context_ref)["drawings"]) == 2
+    raw = store.path.read_bytes()
+    for value in (a.context_ref, a.chart_session, token, "TEST.X", "never-save", "private"):
+        assert value.encode() not in raw
+
+
+def test_workbuddy_invalid_expired_and_conflicting_snapshots(tmp_path):
+    first = WorkBuddyStore(tmp_path)
+    a = first.create(payload())
+    ref = a.context_ref
+    other = WorkBuddyStore(tmp_path)
+    b = other._state(ref)
+    prepared = other.prepare(ref, b.revision, b.chart_session, "TEST.X", "parallel",
+                             {"kind": "horizontal_line", "action": "create", "price": 120})
+    confirm(first, a, add_line(first, a))
+    with pytest.raises(LineError):
+        other.apply(ref, prepared["candidate_chart_session"])
+    assert other.context(ref)["drawings"][0]["price"] == 110
+    assert WorkBuddyStore(tmp_path).context(ref)["drawings"][0]["price"] == 110
+    with sqlite3.connect(first.path) as db:
+        db.execute("UPDATE charts SET body=randomblob(128)")
+    with pytest.raises(LineError):
+        WorkBuddyStore(tmp_path).context(ref)
+    with sqlite3.connect(first.path) as db:
+        db.execute("UPDATE charts SET saved=0")
+    WorkBuddyStore(tmp_path)
+    with sqlite3.connect(first.path) as db:
+        assert db.execute("SELECT count(*) FROM charts").fetchone()[0] == 0
+
+
+def test_panel_visibility_requires_live_matching_renderer(monkeypatch, tmp_path):
+    import asyncio
+    import codex_server as server
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    chart = store.create(payload())
+    other = store.create(payload())
+
+    def observe(state, owner="inline", **extra):
+        args = dict(context_ref=state.context_ref, check_edit=True, session=state.chart_session)
+        result = asyncio.run(server.ft_kline_app_action("observe", {**args, **extra}, "wb-view-" + owner))
+        return result.structuredContent.get("panel_visible", False)
+
+    observe(chart, "panel", panel=True, panel_rendered=False)
+    assert not observe(chart)
+    observe(chart, "panel", panel=True, panel_rendered=True, session="stale")
+    assert not observe(chart)
+    assert not observe(chart, "panel", panel=True, panel_rendered=True)
+    assert observe(chart)
+    assert not observe(other, "other")
+    owner, session, seen = chart.panel_seen
+    chart.panel_seen = owner, session, seen - 9
+    assert not observe(chart)
+
+
+def test_restored_tabs_preserve_complex_anchors(tmp_path):
+    store = WorkBuddyStore(tmp_path)
+    a = store.create(payload())
+    ref = a.context_ref
+    bars = a.payload["chartCommands"][0]["rows"]
+    anchors = dict(start_time=str(bars[0]["time"]), start_price=100,
+                   end_time=str(bars[10]["time"]), end_price=110)
+    edits = [dict(kind="trend_line", action="create", name="L", **anchors),
+             dict(kind="channel", action="create", name="LC", **anchors,
+                  parallel_time=str(bars[5]["time"]), parallel_price=108)]
+    edit = store.prepare(ref, 1, a.chart_session, "TEST.X", "shapes",
+                         dict(kind="drawing_batch", action="create", edits=edits))
+    token = edit["candidate_chart_session"]
+    store.apply(ref, token)
+    confirm(store, a, token)
+    original = store.chart_payload(ref)
+    assert WorkBuddyStore(tmp_path).chart_payload(ref)["chartCommands"] == original["chartCommands"]
+    store.claim(ref, "workbuddy-panel-test")
+    store.sync_view(ref, {**payload(), "symbol": "OTHER.X", "local_render": True},
+                    app_instance="workbuddy-panel-test")
+    a.inactive_charts["TEST.X"] = original
+    store.save_view(a)
+    restored = WorkBuddyStore(tmp_path)
+    assert restored.context(ref)["drawings"] == []
+    tab = restored._state(ref).inactive_charts["TEST.X"]
+    assert tab["chartCommands"] == original["chartCommands"]
+    assert "chart_session" not in tab and "context_ref" not in tab

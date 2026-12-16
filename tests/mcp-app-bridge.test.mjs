@@ -171,6 +171,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     let live = {context_ref:"test",chart_session:"new",revision:2}
     const payload = {context_ref:'test', chart_session:'new', revision:2, chartCommands:[]}
     const buttons = []
+    let summary, folded
     let receive
     const parent = {postMessage(message) {
       calls.push(message)
@@ -184,6 +185,8 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     }}
     const document = {readyState:'complete', createElement:tag=>tag==='button'?{style:{},dataset:{},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]}}:{dataset:{}},
       querySelector:selector=>selector==='#productBrand'?{append(el){buttons.push(el)}}:{before(){}}, getElementById:()=>({scrollHeight:900})}
+    document.body = {prepend(el){summary=el}}
+    document.documentElement = {classList:{toggle(name,value){if(name==='wb-folded') folded=value}}}
     const window = {parent, fetch(){}, addEventListener(name,fn){if (name==='message') receive=fn}, requestAnimationFrame:fn=>fn(),
       recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
     runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,setTimeout:()=>1,clearTimeout(){}})
@@ -200,6 +203,13 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.match(panel.innerHTML, /<svg.*currentColor/)
     assert.equal(button.title,'聚焦内嵌图表')
     await panel.onclick()
+    assert.equal(folded,true)
+    assert.equal(summary.hidden,false)
+    assert.equal(calls.filter(m=>m.method==='ui/notifications/size-changed').at(-1).params.height,38)
+    panel.focus = ()=>{}
+    summary.onclick()
+    assert.equal(folded,false)
+    assert.equal(summary.hidden,true)
     const open = calls.find(m=>m.params?.arguments?.action==='open_panel')
     assert.equal(open.params._meta.workbuddy.ui.launchSurface, 'panel')
     assert.equal(open.params.arguments.arguments.context_ref,'test')

@@ -206,6 +206,10 @@ class ChartState:
     payload: dict[str, Any]
     revision: int = 1
     selected_drawing_id: str | None = None
+    disk_stamp: bytes | None = None
+    restored_at: int | None = None
+    save_failed: bool = False
+    panel_seen: tuple[str, str, float] | None = None
     panel_launch_until: float = 0.0
     inactive_charts: dict[str, dict[str, Any]] = field(default_factory=dict)
     app_instances: set[str] = field(default_factory=set)

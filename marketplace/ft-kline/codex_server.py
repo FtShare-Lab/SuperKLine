@@ -50,7 +50,11 @@ from core.result_pages import json_text, paged_result, read_data_page
 CLIENT = (os.environ.get("FT_KLINE_CLIENT") or "desktop").strip().lower()
 IS_CLI = CLIENT == "cli"
 WORKBUDDY = os.environ.get("FT_KLINE_HOST") == "workbuddy"
-STORE = CodexChartStore()
+if WORKBUDDY and not IS_CLI and os.environ.get("FT_KLINE_WORKBUDDY_CHARTS"):
+    from codex_runtime.workbuddy_store import WorkBuddyStore
+    STORE = WorkBuddyStore(Path(os.environ["FT_KLINE_WORKBUDDY_CHARTS"]))
+else:
+    STORE = CodexChartStore()
 
 
 class ToolOutput(BaseModel):
@@ -361,7 +365,10 @@ if not IS_CLI:
                 from tools.context_response import candle_page
                 page = candle_page(data, page_size or 50)
                 return result(page, json_text(page), error=not page["ok"])
-            return result(context_response(data, summary=detail == "summary"), "get_chart_context ok", chart=True)
+            response = context_response(data, summary=detail == "summary")
+            if WORKBUDDY:
+                response.update({key: data[key] for key in ("restored_snapshot_at", "snapshot_warning") if key in data})
+            return result(response, "get_chart_context ok", chart=True)
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="list_chart_functions", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
@@ -470,6 +477,10 @@ if not IS_CLI:
                 data = {"ok": True, "context_ref": state.context_ref, "revision": state.revision, "chart_session": state.chart_session}
                 if WORKBUDDY:
                     data["symbol"] = state.payload.get("symbol")
+                    if state.restored_at:
+                        data["restored_snapshot_at"] = state.restored_at
+                    if state.save_failed:
+                        data["snapshot_warning"] = "local_snapshot_unavailable"
                     # Some hosts ignore launchSurface on model-originated calls.
                     # Consume the preference once, even if already in the panel.
                     if arguments.get("mount_session") == state.chart_session and state.panel_launch_until:
@@ -481,10 +492,16 @@ if not IS_CLI:
                 if WORKBUDDY and arguments.get("check_edit") is True:
                     # Only a committed edit on this exact context can refresh a
                     # card. Never return a prepared candidate or a local view.
+                    if arguments.get("panel") is True and arguments.get("panel_rendered") is True and arguments.get("session") == state.chart_session:
+                        state.panel_seen = (app_instance, state.chart_session, time.monotonic())
+                    if state.panel_seen:
+                        owner, session, seen = state.panel_seen
+                        data["panel_visible"] = (owner != app_instance and owner in state.app_instances and
+                                                 session == state.chart_session and time.monotonic() - seen < 8)
                     current = next((c for c in reversed(state.candidates.values())
                                     if c.status == "applied" and c.revision + 1 == state.revision), None)
                     changed = arguments.get("session") != state.chart_session
-                    if changed and arguments.get("panel") is True:
+                    if changed and (arguments.get("panel") is True or state.restored_at):
                         # WorkBuddy remounts the original tool result on task return.
                         # Restore only this capability's validated, committed views.
                         data.update(panel_snapshot=True, chart_payload=STORE.chart_payload(state.context_ref),
@@ -509,6 +526,8 @@ if not IS_CLI:
                         tabs[previous["symbol"]] = previous
                     while len(tabs) > 7:
                         del tabs[next(iter(tabs))]
+                if WORKBUDDY and hasattr(STORE, "save_view"):
+                    STORE.save_view(state)
             elif action == "configure_session_key":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
                 key = str(arguments.get("api_key") or "").strip()

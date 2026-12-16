@@ -26,8 +26,8 @@ WorkBuddy
   node scripts/run-workbuddy.mjs --config
   在自定义连接器中合并输出的 superkline 条目，保留其他配置。详见目录内 README。
   Merge the superkline entry into custom MCP connectors. See README for details.
-  WorkBuddy Desktop 5.13.1 可点击图表名称旁的双向斜箭头，在左侧对话中编辑原图。未收到渲染回执时只查状态，不重发编辑。
-  In WorkBuddy Desktop 5.13.1 click the diagonal arrows beside the chart title to edit from the chat on the left. Check pending edits without replaying them.
+  WorkBuddy Desktop 5.13.1 默认尝试在右侧打开分析图，左侧图表折叠为一行。可点击摘要还原。加密快照保存 7 天。使用 --inline 手动展开，--no-restore 停用快照。未收到渲染回执时只查状态，不重发编辑。
+  In WorkBuddy Desktop 5.13.1 analysis charts request the right panel and collapse inline. Click the summary to reopen. Encrypted snapshots expire in 7 days. Use --inline for manual expansion and --no-restore to disable snapshots. Check pending edits without replaying them.
 """
 
 

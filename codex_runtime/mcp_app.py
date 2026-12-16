@@ -134,7 +134,16 @@ def _bridge() -> str:
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
-  let panelButton, tabsLoaded = false;
+  let launchDeadline = 0, panelButton, tabsLoaded = false, summary, keepInline = false, snapshotLabel = '';
+  const foldInline = collapsed => {
+    if (!summary || summary.hidden === !collapsed) return;
+    const chart = window.__DSH_CHART_SESSION__;
+    summary.textContent = [chart?.name, chart?.symbol, hostElement.lang.startsWith('en') ? 'Show chart' : '展开图表'].filter(Boolean).join(' · ');
+    summary.hidden = !collapsed;
+    document.documentElement.classList.toggle('wb-folded', collapsed);
+    post({method:'ui/notifications/size-changed',params:{height:collapsed ? 38 : enlarged ? 760 : 540}});
+    if (!collapsed) window.recalcChartHeight?.();
+  };
   let panelStatus, initialEdit, expandButton, enlarged = false, checking = false, checkTimer, checkActive = false;
   // Some hosts keep showing only the original analysis card. Reconcile
   // visible cards without replaying writes or crossing local tab changes.
@@ -144,7 +153,7 @@ def _bridge() -> str:
     const en = hostElement.lang.startsWith('en');
     const lines = payload?.chartCommands?.filter(c => c.type === 'DRAW_HORIZONTAL_LINE') || [];
     const shapes = payload?.chartCommands?.filter(c => ['DRAW_AGENT_TREND_LINE','DRAW_AGENT_CHANNEL'].includes(c.type)) || [];
-    panelStatus.textContent = message || (en ? 'Revision ' : '版本 ') + payload?.revision +
+    panelStatus.textContent = message || snapshotLabel + (en ? 'Revision ' : '版本 ') + payload?.revision +
       (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '') +
       (shapes.length ? ' · ' + shapes.length + (en ? ' trends/channels' : ' 条趋势线/通道') : '');
     panelStatus.title = panelStatus.textContent;
@@ -166,13 +175,25 @@ def _bridge() -> str:
     checking = true;
     try {
       if (document.hidden || !current?.context_ref) return;
-      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, panel: !!panelStatus, include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
+      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, panel: !!panelStatus, panel_rendered: !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current), include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
       if (current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
-      if (!result?.ok) { showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
+      if (!result?.ok) { foldInline(false); showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
-      if (next?.context_ref === current.context_ref && next.revision > current.revision &&
+      const en = hostElement.lang.startsWith('en');
+      snapshotLabel = result.snapshot_warning ? (en ? 'Not saved · ' : '未保存 · ') :
+        result.restored_snapshot_at ? (en ? 'Snapshot · ' : '快照 · ') : '';
+      if (panelButton && summary) {
+        const badge = document.getElementById('wb-snapshot');
+        if (badge) {
+          badge.hidden = !snapshotLabel;
+          badge.textContent = snapshotLabel.replace(/ · $/, '');
+          badge.title = result.restored_snapshot_at ? new Date(result.restored_snapshot_at * 1000).toLocaleString() : badge.textContent;
+        }
+      }
+      const recovering = result.restored_snapshot_at && next?.symbol === current.symbol;
+      if (next?.context_ref === current.context_ref && (next.revision > current.revision || (result.restored_snapshot_at && next.revision === current.revision && next.chart_session !== current.chart_session)) &&
           next.revision === result.revision && next.chart_session === result.chart_session &&
-          result.panel_snapshot === true && panelStatus) {
+          result.panel_snapshot === true && (panelStatus || recovering)) {
         next.drawing_only = true;
         await deliver(next, result.apply_status === 'applied' ? result.candidate_chart_session : null);
         if (window.__DSH_CHART_SESSION__ === next) {
@@ -188,8 +209,11 @@ def _bridge() -> str:
           result.apply_status === 'applied' && result.candidate_chart_session && !result.panel_snapshot) {
         await deliver(next, result.candidate_chart_session);
       }
+      if (result.panel_visible && !keepInline && result.context_ref === current.context_ref &&
+          result.chart_session === window.__DSH_CHART_SESSION__?.chart_session) foldInline(true);
+      else if (!result.panel_visible && Date.now() >= launchDeadline) foldInline(false);
       showPanelState();
-    } catch { showPanelState('同步中断 / Disconnected'); stopChecks(); }
+    } catch { foldInline(false); showPanelState('同步中断 / Disconnected'); stopChecks(); }
     finally {
       checking = false;
       if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 1800 : 3500);
@@ -214,6 +238,13 @@ def _bridge() -> str:
     if (!settings) return;
     const style = document.createElement('style');
     style.textContent = `
+      html.wb-folded, html.wb-folded body { min-height:0!important; height:38px!important; overflow:hidden }
+      .wb-folded #viewShell { display:none!important }
+      .wb-summary:not([hidden]) { display:flex; align-items:center; gap:8px; height:38px; width:100%;
+        padding:0 12px; border:0; border-radius:6px; background:var(--bg-soft); color:var(--text-soft);
+        font:inherit; cursor:pointer; text-align:left }
+      .wb-summary::before { content:'›'; font-size:19px; line-height:1 }
+      .wb-summary:hover { color:var(--text) }
       .wb-chart-focus:has(#chartWorkspacePanel:not([hidden])) :is(#timebar,#securityNav,#marketTicker,#workspaceTabbar,#chartMeta) { display:none!important }
       .wb-chart-focus .workspace-bar { position:sticky; top:0; z-index:30 }
       .workspace-bar .symbol-search { position:relative; inset:auto; transform:none; flex:1 1 0; min-width:0; max-width:none; width:auto }
@@ -285,13 +316,38 @@ def _bridge() -> str:
           }
           confirmedSession = null;
           hint();
+          // A panel launch can move focus out of the iframe before the
+          // host replies. Collapse now, but recover if no panel checks in.
+          keepInline = false;
+          if (live.chart_session === chart.chart_session) {
+            launchDeadline = Date.now() + 8000;
+            foldInline(true);
+            startChecks();
+          }
           const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: live.chart_session, revision: live.revision});
           if (!result?.ok) throw Error(result?.message || 'Chart unavailable');
-        } catch (error) { window.showError?.(error.message); }
+        } catch (error) {
+          launchDeadline = 0;
+          foldInline(false);
+          window.showError?.(error.message);
+        }
         finally { panel.setAttribute('aria-busy', 'false'); }
       };
       brand.append(panel);
       panelButton = panel;
+      if (document.body) {
+        const badge = document.createElement('span');
+        badge.className = 'wb-state';
+        badge.id = 'wb-snapshot';
+        badge.hidden = true;
+        settings.before(badge);
+        summary = document.createElement('button');
+        summary.type = 'button';
+        summary.className = 'wb-summary';
+        summary.hidden = true;
+        summary.onclick = () => { launchDeadline = 0; keepInline = true; foldInline(false); panel.focus(); };
+        document.body.prepend(summary);
+      }
     }
     expandButton = document.createElement('button');
     expandButton.type = 'button';
