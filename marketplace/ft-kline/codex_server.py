@@ -488,7 +488,8 @@ if not IS_CLI:
             # A status result can become the App's initial delivery. Include the
             # current committed chart so that a fresh view can restore it; never
             # render an uncommitted candidate or imply a UI acknowledgment.
-            if WORKBUDDY:
+            if WORKBUDDY or not status["current_edit"]:
+                # A prior candidate must never be paired with a newer snapshot.
                 # WorkBuddy creates a new iframe per UI tool. Only the apply
                 # result should mount a chart, not each subsequent status read.
                 return result(status, "get_chart_edit_status ok")
@@ -536,6 +537,14 @@ if not IS_CLI:
                         state.panel_launch_until = 0.0
                     if arguments.get("panel") is True and arguments.get("include_tabs") is True:
                         data["inactive_charts"] = list(state.inactive_charts.values())
+                if not WORKBUDDY and arguments.get("check_edit") is True:
+                    current = next((c for c in reversed(state.candidates.values())
+                                    if c.status == "applied" and c.revision + 1 == state.revision), None)
+                    if (current and arguments.get("symbol") == state.payload.get("symbol")
+                            and arguments.get("interval") == state.payload.get("interval")):
+                        data.update(candidate_chart_session=current.token, apply_status="applied")
+                        if arguments.get("session") != state.chart_session:
+                            data["chart_payload"] = STORE.chart_payload(state.context_ref)
                 if WORKBUDDY and arguments.get("check_edit") is True:
                     # Only a committed edit on this exact context can refresh a
                     # card. Never return a prepared candidate or a local view.
@@ -561,11 +570,10 @@ if not IS_CLI:
             elif action == "close": STORE.close(str(arguments.get("context_ref") or ""), app_instance=app_instance); data = {"ok": True}
             elif action == "sync_chart_view":
                 context_ref = _app_context(arguments, app_instance)
-                if WORKBUDDY:
-                    state = STORE._state(context_ref, app_instance=app_instance)
-                    if arguments.get("base_session") != state.chart_session or arguments.get("base_revision") != state.revision:
-                        raise LineError("chart_context_revision_conflict", "图表已变化，请回到最新右侧栏核对标的。")
-                    previous = state.payload
+                state = STORE._state(context_ref, app_instance=app_instance)
+                if arguments.get("base_session") != state.chart_session or arguments.get("base_revision") != state.revision:
+                    raise LineError("chart_context_revision_conflict", "图表已变化，请回到最新图表核对标的。")
+                previous = state.payload
                 data = STORE.sync_view(context_ref, arguments.get("payload"), app_instance=app_instance)
                 if WORKBUDDY and previous.get("symbol") != data["symbol"]:
                     state.selected_drawing_id = None
@@ -624,9 +632,16 @@ if not IS_CLI:
             elif action == "workbench_edit_status":
                 _app_context(arguments, app_instance); data = STORE.status(**arguments)
             elif action == "ack_render":
-                if WORKBUDDY and (not arguments.get("rendered_session") or not arguments.get("rendered_revision")):
+                if not arguments.get("rendered_session") or type(arguments.get("rendered_revision")) is not int or type(arguments.get("rendered")) is not bool:
                     raise LineError("chart_context_revision_conflict", "请重新打开图表后确认当前版本。")
-                _app_context(arguments, app_instance); data = STORE.acknowledge(**arguments)
+                ref = _app_context(arguments, app_instance)
+                data = STORE.acknowledge(**arguments)
+                if data["ui_receipt"] == "rendered" and data["current_edit"]:
+                    candidate = STORE._state(ref).candidates[data["candidate_chart_session"]]
+                    if candidate.edit["kind"] == "drawing_history":
+                        event = candidate.edited_payload["drawing_history_event"]
+                        data["drawing_history"] = {"history_session": event["session"],
+                                                   "history_direction": "redo" if event["direction"] == "undo" else "undo"}
             elif action == "analyze_kline":
                 context_ref = _app_context(arguments, app_instance, consume=True)
                 with _session_credential(context_ref): analyzed = analyze_symbol(**arguments)

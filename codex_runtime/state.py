@@ -592,6 +592,8 @@ class CodexChartStore:
             if (rendered_revision != state.revision or rendered_session != state.chart_session
                     or candidate.revision + 1 != state.revision):
                 raise LineError("chart_context_revision_conflict", "渲染回执与当前图表版本不一致。")
+        if candidate.ui_acknowledged:
+            return self.status(context_ref, candidate_chart_session)
         candidate.ui_acknowledged = bool(rendered)
         candidate.render_failure = None if rendered else str(reason or "ui_render_failed")[:240]
         return self.status(context_ref, candidate_chart_session)
@@ -601,16 +603,19 @@ class CodexChartStore:
         candidate = state.candidates.get(candidate_chart_session)
         if candidate is None:
             raise LineError("chart_edit_candidate_not_found", "候选不属于当前对话。")
+        current = candidate.status == "applied" and candidate.revision + 1 == state.revision
         return {"ok": True, "context_ref": context_ref, "candidate_chart_session": candidate_chart_session,
+                "current_edit": current,
                 "history_session": candidate.token if candidate.status == "applied" and candidate.ui_acknowledged and candidate.edit["kind"] != "drawing_history" else None,
                 "history_state": ("unavailable" if candidate.edit["kind"] == "drawing_history" or candidate.render_failure
                                   else "available" if candidate.ui_acknowledged
-                                  else "awaiting_confirmation" if candidate.status in {"applied", "prepared"}
+                                  else "awaiting_confirmation" if current or candidate.status == "prepared"
                                   else "unavailable"),
                 "receipt_guidance": ("服务端已提交。请打开原图表并用原候选查询 get_chart_edit_status，"
                                      "界面确认并返回 history_session 后才可撤销。不要重复提交。"
-                                     if candidate.status == "applied" and not candidate.ui_acknowledged
-                                     and candidate.edit["kind"] != "drawing_history" else None),
+                                     if current and not candidate.ui_acknowledged and candidate.edit["kind"] != "drawing_history"
+                                     else "图表版本已变化。请核对当前对象，不要重发原操作。" if candidate.status == "applied"
+                                     and not current and not candidate.ui_acknowledged else None),
                 "apply_status": candidate.status, "state_commit": candidate.status == "applied",
                 "ui_receipt": "rendered" if candidate.ui_acknowledged else ("failed" if candidate.render_failure else "not_reported"),
                 "ui_failure": candidate.render_failure, "render_verified": False, "pixel_verified": False,

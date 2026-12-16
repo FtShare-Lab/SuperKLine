@@ -291,3 +291,16 @@ test('news preserves links and source order, grouping only matching events on th
   assert.equal(groups[3][0], news[4])
   assert.equal(group(news, true)[0][0], news[0])
 })
+
+test('monthly reports require a matching issuer, period and quantity, daily trades remain separate', () => {
+  const group = runInNewContext(source('function newsGroups(', 'function workspaceHasContent(') + '; newsGroups')
+  const rows = ['紫金矿业（A股）11月累计回购100万股', '紫金矿业（H股）11月份合计回购1,000,000股',
+    '紫金矿业11月累计回购200万股', '紫金矿业11月15日累计回购100万股', '其他公司11月累计回购100万股',
+    '紫金矿业11月回购100万股A股', '紫金矿业11月回购100万股H股'].map(title => ({title,time:'2026-12-01 08:30:00'}))
+  rows[1].time = '2026-12-01T00:31:00Z'
+  const groups = group(rows, false, '紫金矿业股份有限公司')
+  assert.equal(groups.length, 6)
+  assert.equal(groups[0][0], rows[1])
+  assert.equal(groups[0][1], rows[0])
+  assert.equal(group(rows, true, '紫金矿业').length, 7)
+})

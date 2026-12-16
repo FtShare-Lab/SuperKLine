@@ -864,6 +864,10 @@
   .insight-source { color: var(--text-soft); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .insight-source.mock { color: var(--warn); }
   .insight-source-footer { display: flex; align-items: center; justify-content: flex-end; min-height: 32px; margin-top: 18px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .news-list select { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--border); padding: 4px 8px; border-radius: 6px; }
+  .news-list details { margin: -4px 0 12px 8px; border-left: 2px solid var(--border); padding-left: 10px; }
+  .news-list summary { cursor: pointer; font-size: 12px; color: var(--text-soft); }
+  .news-list details .news-item-title { white-space: normal; }
   .news-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; padding: 13px 0; border-top: 1px solid var(--border); }
   .news-item:first-child { border-top: 0; }
   .news-item-title { overflow: hidden; color: var(--text); font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
@@ -4302,12 +4306,16 @@ function renderSecurityWorkspace() {
   };
   const originalOrder = newsPanel.newsOriginalOrder === true;
   const english = typeof viewLanguage !== "undefined" && viewLanguage === "en";
-  const groups = newsGroups(news, originalOrder);
+  const groups = newsGroups(news, originalOrder, (typeof currentName === "string" && currentName && currentName !== currentSymbol && currentSymbol === data.symbol) ? currentName : data.overview?.company_name);
   const newsMarkup = groups.map(items => {
     const [first, ...more] = items;
     if (!more.length) return articleMarkup(first);
-    const sources = new Set(items.map(item => item.kind).filter(Boolean)).size;
-    const label = english ? `${items.length} reports · ${sources} sources` : `${items.length} 篇报道 · ${sources} 个来源`;
+    const sources = new Set(items.map(item => {
+      if (item.publisher) return item.publisher.trim().toLowerCase();
+      try { return new URL(item.source_url).hostname.replace(/^www\./, ""); } catch { return ""; }
+    }).filter(Boolean)).size;
+    const label = (english ? `${items.length} reports` : `${items.length} 篇报道`) +
+      (sources ? (english ? ` · ${sources} known sources` : ` · ${sources} 个已知来源`) : "");
     return articleMarkup(first) + `<details><summary>${label}</summary>${more.map(articleMarkup).join("")}</details>`;
   }).join("");
   const notice = securityWorkspaceLoading
@@ -4324,19 +4332,36 @@ function renderSecurityWorkspace() {
   });
   companyPanel.innerHTML = `${workspaceRefreshBar("company")}${companyWorkspaceMarkup(data)}${sourceFooter}`;
 }
-function newsGroups(news, originalOrder) {
+function newsGroups(news, originalOrder, companyName = "") {
   if (originalOrder) return news.map(item => [item]);
   const groups = new Map();
+  // Only infer a monthly disclosure for this issuer, with an explicit month
+  // and share count. Never combine daily transactions or YTD totals by topic.
+  const issuer = String(companyName || "").replace(/(?:股份有限公司|有限公司)$/, "");
+  const monthlyReport = title => {
+    if (issuer.length < 2 || !title.includes(issuer) || !/回购/.test(title) ||
+        /\d+月\d+日|年内|年初|年度|截至|方案|计划|注销|拟|首次|单日/.test(title)) return "";
+    const month = title.match(/(?:(\d{4})年)?(1[0-2]|0?[1-9])月(?:份)?/);
+    const amounts = [...title.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(万|亿)?股(?!份)/g)];
+    if (!month || amounts.length !== 1 || !/累计|合计|共计|共回购|月(?:份)?回购/.test(title)) return "";
+    const shares = Number(amounts[0][1].replaceAll(",", "")) * ({万:10000, 亿:100000000}[amounts[0][2]] || 1);
+    if (!Number.isSafeInteger(shares) || shares <= 0) return "";
+    const shareClass = title.match(/([AH])股(?:股份)?(?:共计|累计)?回购|回购(?:了)?([AH])股|股([AH])股/i);
+    return JSON.stringify([issuer, month[1], Number(month[2]), shares, shareClass?.slice(1).find(Boolean)]);
+  };
   const dated = news.map(item => {
-    const raw = String(item.time || "");
-    const time = /^\d{10}(\d{3})?$/.test(raw) ? Number(raw) * (raw.length === 10 ? 1000 : 1) : Date.parse(raw);
+    const raw = String(item.time || "").trim();
+    const local = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    const time = /^\d{10}(\d{3})?$/.test(raw) ? Number(raw) * (raw.length === 10 ? 1000 : 1)
+      : local ? Date.UTC(+local[1], +local[2]-1, +local[3], +(local[4] || 0)-8, +(local[5] || 0), +(local[6] || 0))
+      : Date.parse(raw);
     return { item, time: Number.isFinite(time) ? time : -Infinity };
   });
   for (const {item, time} of dated.sort((a, b) => b.time - a.time)) {
-    const day = String(item.time || "").match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    const day = Number.isFinite(time) ? new Date(time + 8 * 3600000).toISOString().slice(0, 10) : "";
     const title = String(item.title || "").trim().replace(/\s+/g, " ");
     const key = day && Number.isFinite(time) && (title || item.event_id)
-      ? JSON.stringify([item.entity_id, day, item.event_id || null, item.event_id ? null : title]) : Symbol();
+      ? JSON.stringify([item.entity_id, day, item.event_id || null, item.event_id ? null : monthlyReport(title) || title]) : Symbol();
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   }
@@ -6849,7 +6874,7 @@ function clearCurrentUserDrawings(silent = false) {
 /* Curated workbench: UI and host both use the same guarded chart edit protocol. */
 const workbenchState = { anchors: [], picking: false, replaceIndex: null, pending: null, selectedId: null,
   selectedParameters: null, busy: false, scope: null, mode: "drawing", candidate: null, candidateResults: null,
-  previewSuppressed: false, autoSelected: false, indicatorType: null };
+  previewSuppressed: false, autoSelected: false, indicatorType: null, manualRevision: 0 };
 let previewFocusBarSpace = null;
 let lastFocusedDrawing = null;
 const autoDrawingIds = new Map();
@@ -6857,7 +6882,13 @@ function autoDrawingKey(type) { return `${currentSymbol}|${currentInterval}|${ty
 let workbenchEditTimer = null;
 function scheduleWorkbenchEdit() {
   window.clearTimeout(workbenchEditTimer);
+  const key = drawingInteractionKey();
+  const session = lastChartPayload?._live_chart_session || window.__DSH_KLINE_INITIAL_CHART_SESSION__;
+  const owner = workbenchState.selectedId;
   workbenchEditTimer = window.setTimeout(() => {
+    if (window.__DSH_KLINE_DISPOSED__ || document.hidden || key !== drawingInteractionKey() ||
+        session !== (lastChartPayload?._live_chart_session || window.__DSH_KLINE_INITIAL_CHART_SESSION__) ||
+        owner !== workbenchState.selectedId) return;
     const type = workbenchType(), count = WORKBENCH_ANCHORS[type];
     if (!WORKBENCH_KINDS[type] || workbenchState.picking) return;
     if (workbenchState.busy) { scheduleWorkbenchEdit(); return; }
@@ -7207,6 +7238,7 @@ async function findWorkbenchCandidates(scope = "current", preferredIndex = 0) {
   const type = workbenchType();
   if (!["horizontal", "trend", "channel", "rectangle", "fibonacci", "abc"].includes(type) || workbenchState.busy) return;
   workbenchState.busy = true;
+  const manualRevision = workbenchState.manualRevision;
   clearWorkbenchCandidate(); workbenchInvalidate();
   const button = document.getElementById("workbenchCandidateBtn");
   button.disabled = true;
@@ -7216,7 +7248,9 @@ async function findWorkbenchCandidates(scope = "current", preferredIndex = 0) {
     const recent = !["channel", "rectangle"].includes(type);
     const result = await workbenchTool("workbench_run_chart_function", { ...binding,
       ...automaticDrawingRequest(type, { scope }) });
-    if (workbenchType() !== type || workbenchState.mode !== "drawing") return;
+    // A price entered while the candidate request was in flight takes precedence.
+    if (manualRevision !== workbenchState.manualRevision || workbenchType() !== type ||
+        workbenchState.mode !== "drawing" || document.hidden || window.__DSH_KLINE_DISPOSED__) return;
     if (JSON.stringify(binding) !== JSON.stringify(workbenchCurrentBinding()))
       throw new Error("图表数据已变化，请重新查找候选。");
     const candidates = result.summary?.candidates || [];
@@ -7492,7 +7526,13 @@ async function workbenchApplyProposal(proposal) {
     if (applied.apply_status === "rejected" || applied.apply_status === "failed") throw new Error(applied.reason || "图形应用被拒绝");
     for (let attempt = 0; attempt < 15; attempt++) {
       const status = await workbenchTool("workbench_edit_status", { context_ref: binding.context_ref, candidate_chart_session: candidate });
-      if (status.apply_status === "applied") return { prepared, status };
+      if (status.apply_status === "applied") {
+        if (window.__FT_KLINE_APP__ && status.ui_receipt !== "rendered") {
+          throw new Error(workbenchCopy("服务端已提交，界面尚未确认。请回到原图核对，勿重复操作。",
+            "Saved on server. Return to the original chart to check the receipt. Do not repeat the edit."));
+        }
+        return { prepared, status };
+      }
       if (["rejected", "failed", "outcome_unknown"].includes(status.apply_status)) throw new Error(`应用状态：${status.apply_status}。请按候选引用核对，勿重复创建。`);
       await sleep(300);
     }
@@ -9532,6 +9572,15 @@ async function drawingDrawMany() {
     const names = { box_levels: researchText("箱体＋上下沿", "Box + boundary levels"), horizontal: t("drawHorizontal"), trend: t("drawTrend"), fibonacci: t("drawFibonacci"), abc: "ABC", channel: workbenchCopy("通道", "Channel"), double_bottom: workbenchCopy("双底", "Double bottom"),
       double_top: workbenchCopy("双顶", "Double top"), head_shoulders_bottom: workbenchCopy("头肩底", "Inverse head and shoulders"),
       platform: workbenchCopy("平台", "Platform"), nine_count: workbenchCopy("九转", "Nine Count") };
+    if (window.__FT_KLINE_APP__ && result.state_commit) {
+      const status = await workbenchTool("workbench_edit_status", { context_ref: binding.context_ref,
+        candidate_chart_session: result.candidate_chart_session });
+      if (status.ui_receipt !== "rendered") {
+        drawingInteractionMessage(workbenchCopy("服务端已提交，界面回执待确认。请核对原图，不要重复绘制。",
+          "Saved on server. Check the original chart before drawing again."));
+        return;
+      }
+    }
     drawingInteractionMessage(result.items.map(item => `${names[item.tool] || item.tool}：${item.status === "applied"
       ? workbenchCopy("已绘制", "Drawn") : item.status === "no_candidate" ? workbenchCopy("无合格候选", "No suitable candidate") : ["queued", "delivered"].includes(item.status) ? workbenchCopy("等待确认", "Awaiting confirmation") : workbenchCopy("未完成", "Not completed")}`).join(" · "));
   } catch (error) { drawingInteractionMessage(workbenchCopy("未完成绘图：", "Drawing not completed: ") + error.message); }
@@ -9539,19 +9588,29 @@ async function drawingDrawMany() {
 }
 function bindDrawingInteraction() {
   window.__DSH_KLINE_SELECTED_DRAWING__ = () => drawingSelectedCommand()?.id || null;
-  window.__DSH_KLINE_RENDERED__ = payload => {
+  window.__DSH_KLINE_RENDERED__ = (payload, targets = []) => {
     const el = document.getElementById("klineChart");
     if (!kchart || !el?.clientWidth || !el.clientHeight || !currentCandles.length
         || lastChartPayload?.context_ref !== payload.context_ref || lastChartPayload?.revision !== payload.revision
         || currentSymbol !== payload.symbol) return false;
-    if (window.__FT_KLINE_APP__?.workBuddy) {
+    // A delete is only complete once the previous SDK overlay is gone.
+    if (targets.some(target => !payload.chartCommands.some(cmd => cmd.id === target.id) &&
+        kchart.getOverlayById(target.id))) return false;
+    if (window.__FT_KLINE_APP__) {
       for (const cmd of payload.chartCommands) {
         const channel = cmd.type === "DRAW_AGENT_CHANNEL";
-        if (!channel && cmd.type !== "DRAW_AGENT_TREND_LINE") continue;
-        if (cmd.interval && cmd.interval !== currentInterval) continue;
+        const rectangle = cmd.type === "DRAW_AGENT_RECTANGLE";
+        const annotation = cmd.type === "DRAW_AGENT_ANNOTATION";
+        if (!channel && !rectangle && !annotation && cmd.type !== "DRAW_AGENT_TREND_LINE") continue;
+        if (cmd.interval && cmd.interval !== currentInterval) return false;
         const overlay = kchart.getOverlayById(cmd.id);
         const style = overlay?.extendData;
-        const anchors = channel ? [cmd.upper?.from, cmd.upper?.to, cmd.lower?.from, cmd.lower?.to] : [cmd.from, cmd.to];
+        const anchors = channel ? [cmd.upper?.from, cmd.upper?.to, cmd.lower?.from, cmd.lower?.to]
+          : rectangle ? [{time:cmd.start_time, price:cmd.upper_price}, {time:cmd.end_time, price:cmd.lower_price}]
+          : annotation ? [cmd] : [cmd.from, cmd.to];
+        if (rectangle && style?.showFill !== (cmd.show_fill !== false)) return false;
+        if (annotation && (style?.annotationKind !== cmd.kind || style.annotationIcon !== cmd.icon ||
+            style.text !== String(cmd.text ?? cmd.value ?? ""))) return false;
         if (!style || style.label !== (cmd.label || "") || style.colorName !== (cmd.color || "info")
             || channel && (style.showMidline !== (cmd.show_midline !== false) || style.extendToLatest !== (cmd.extend_to_latest === true))
             || !anchors.every((anchor, i) => anchor && overlay.points?.[i]?.timestamp === Number(anchor.time) * 1000
@@ -9561,8 +9620,8 @@ function bindDrawingInteraction() {
     return payload.chartCommands.every(cmd => cmd.type !== "DRAW_HORIZONTAL_LINE" ||
       Number(kchart.getOverlayById(cmd.id)?.points?.[0]?.value) === Number(cmd.price));
   };
-  if (window.__FT_KLINE_APP__?.workBuddy) {
-    window.restoreWorkBuddyHistory = hint => {
+  if (window.__FT_KLINE_APP__) {
+    window.restoreConfirmedHistory = hint => {
       const history = drawingHistory();
       if (history.undo.length || history.redo.length || !hint?.history_session) return;
       if (!["undo", "redo"].includes(hint.history_direction)) return;
@@ -9571,6 +9630,7 @@ function bindDrawingInteraction() {
       renderDrawingInteraction();
     };
   }
+  if (window.__FT_KLINE_APP__?.workBuddy) window.restoreWorkBuddyHistory = window.restoreConfirmedHistory;
   window.__DSH_KLINE_CHANGE_TARGETS__ = commands => drawingChangeTargets(lastChartPayload?.chartCommands, commands);
   window.__DSH_KLINE_RECORD_DRAWING__ = (token, event, focusIds, targets) => drawingRecordApplication({ token, event, focusIds, targets, key: drawingInteractionKey() });
   document.getElementById("workbenchMultiBtn")?.addEventListener("click", event => {
@@ -10413,7 +10473,7 @@ async function renderCurrentViewLocally(options = {}) {
 async function syncRenderedChartView(payload) {
   if (!window.__FT_KLINE_APP__) return;
   const base = window.__DSH_CHART_SESSION__;
-  const guard = window.__FT_KLINE_APP__.workBuddy ? { base_session: base?.chart_session, base_revision: base?.revision } : {};
+  const guard = { base_session: base?.chart_session, base_revision: base?.revision };
   const result = await callTool("sync_chart_view", { ...guard, payload: { ...payload, local_render: true } });
   const synced = result?.structuredContent || result || {};
   if (result?.isError || synced.ok !== true || synced.symbol !== currentSymbol) {
@@ -13738,7 +13798,10 @@ document.getElementById("workbenchType").addEventListener("change", event => {
 for (const id of ["workbenchName", "workbenchColor", "workbenchPeriod", "workbenchDeviation", "workbenchPrice", "workbenchRatios", "workbenchExtend", "workbenchMidline", "workbenchFill"])
   document.getElementById(id).addEventListener("input", () => {
     // An edited horizontal price is now a manual value, not the referenced pivot.
-    if (id === "workbenchPrice" && workbenchState.candidate) clearWorkbenchCandidate();
+    if (id === "workbenchPrice") {
+      workbenchState.manualRevision++;
+      if (workbenchState.candidate) clearWorkbenchCandidate();
+    }
     workbenchInvalidate(false); syncWorkbenchPickUi(); scheduleWorkbenchEdit();
   });
 document.getElementById("workbenchPick").addEventListener("click", beginWorkbenchPick);

@@ -51,8 +51,10 @@ def test_nine(store):
     binding = chart(store, True)
     result = run_chart_function(store, *binding, "nine_count", {"display_bars": 120})
     assert result["summary"]["returned_marks"] == 9
-    assert draw_many(store, binding[0], binding[-1], "nine", [
-        dict(tool="nine_count", lookback_bars=120)])["status"] == "applied"
+    batch = draw_many(store, binding[0], binding[-1], "nine", [
+        dict(tool="nine_count", lookback_bars=120)])
+    assert batch["status"] == batch["apply_status"] == "applied"
+    assert batch["state_commit"] and batch["history_state"] == "awaiting_confirmation"
 
 
 @pytest.mark.parametrize("bad", [dict(high=0), dict(close=50), dict(volume=-1), dict(volume=1)])
@@ -117,3 +119,21 @@ def test_anonymous_auth(monkeypatch):
     monkeypatch.delenv("FTSHARE_API_KEY", raising=False)
     for message in ["HTTP 401 invalid key", "HTTP 403"]:
         assert "本次请求未使用" in _classify_ftshare_error(RuntimeError(message))[1]
+
+
+def test_old_status_cannot_confirm_a_different_revision(store):
+    from tools.lines import LineError
+    binding = chart(store)
+    ref = binding[0]
+    tokens = []
+    for n in range(2):
+        prepared = store.prepare(*binding, f"edit-{n}", dict(kind="horizontal_line", action="create", price=22+n))
+        tokens.append(prepared["candidate_chart_session"])
+        result = store.apply(ref, tokens[-1])
+        binding = ref, result["current_revision"], result["current_chart_session"], binding[-1]
+    old = store.status(ref, tokens[0])
+    assert not old["current_edit"] and old["history_state"] == "unavailable"
+    with pytest.raises(LineError, match="版本"):
+        store.acknowledge(ref, tokens[0], rendered=True, rendered_revision=binding[1], rendered_session=binding[2])
+    store.acknowledge(ref, tokens[1], rendered=True, rendered_revision=binding[1], rendered_session=binding[2])
+    assert store.acknowledge(ref, tokens[1], rendered=False)["ui_receipt"] == "rendered"

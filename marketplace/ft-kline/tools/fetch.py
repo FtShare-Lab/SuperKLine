@@ -4481,6 +4481,7 @@ def _workspace_news(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
                 "kind": str(_workspace_value(row, "kind", "source", "media", "category") or "资讯"),
                 "source_url": str(_workspace_value(row, "source_url", "url", "link", "article_url") or ""),
                 **({"event_id": str(row["event_id"])} if row.get("event_id") else {}),
+                **({"publisher": str(publisher)} if (publisher := _workspace_value(row, "publisher", "media", "source")) else {}),
                 "article_id": str(_workspace_value(row, "article_id", "news_id", "id", "uuid") or ""),
                 "entity_id": str(_workspace_value(row, "symbol", "security_id", "entity_id", "stock_code") or ""),
             }

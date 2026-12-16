@@ -141,6 +141,7 @@ test('updates received during the initial render are replayed on mount before ac
     } }))
   } }
   const window = { parent, fetch: async () => ({}), addEventListener(type, handler) { listeners.set(type, handler) },
+    requestAnimationFrame:fn=>fn(), __DSH_KLINE_RENDERED__:()=>true,
     __DSH_KLINE_CHANGE_TARGETS__: () => { assert.deepEqual(rendered, []); return [{id:'P', label:'W-X-Y'}] },
     __DSH_KLINE_RECORD_DRAWING__: (token, _event, _ids, targets) => history.push({token, targets}),
     handleToolResult: async result => rendered.push(result.structuredContent.revision) }
@@ -150,7 +151,7 @@ test('updates received during the initial render are replayed on mount before ac
   runInNewContext(bridgeSource(), { window, document, navigator: { language: 'en' }, crypto: { randomUUID: () => 'buffered-view' },
     Response, console, setTimeout: () => 1, clearTimeout() {}, queueMicrotask })
   await window.__FT_KLINE_APP__.ready
-  const update = { structuredContent: { ...initial, chart_session: 's2', revision: 2, candidate_chart_session: 'candidate' } }
+  const update = { structuredContent: { ...initial, chart_session: 's2', revision: 2, apply_status:'applied', candidate_chart_session: 'candidate' } }
   const delivery = { source: parent, data: { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: update } }
   listeners.get('message')(delivery)
   assert.deepEqual(rendered, [])
@@ -322,7 +323,7 @@ test('WorkBuddy requires matching SDK trend and channel geometry, style and hist
   const { chartResource } = await import('../scripts/codex-bootstrap.mjs')
   const { runInNewContext } = await import('node:vm')
   const html = chartResource(true)
-  const check = html.slice(html.indexOf('window.__DSH_KLINE_RENDERED__ = payload =>'),
+  const check = html.slice(html.indexOf('window.__DSH_KLINE_RENDERED__ = (payload, targets = []) =>'),
     html.indexOf('window.__DSH_KLINE_CHANGE_TARGETS__ = commands =>'))
   const from = {time:100,price:20}, to = {time:200,price:30}
   const trend = {type:'DRAW_AGENT_TREND_LINE',id:'t',from,to}
@@ -352,4 +353,78 @@ test('WorkBuddy requires matching SDK trend and channel geometry, style and hist
   window.restoreWorkBuddyHistory({history_direction:'undo',history_session:'stale'})
   assert.equal(history.redo[0].session,'fresh')
   assert.equal(history.undo.length,0)
+})
+
+test('Codex initial commit confirms after visibility returns, never after the chart changes', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const chart = { context_ref:'original', symbol:'TEST.X', interval:'day', revision:2, chart_session:'s2', chartCommands:[] }
+  const commit = { ...chart, chart_payload:chart, candidate_chart_session:'edit', apply_status:'applied', ok:true }
+  const receipts = []
+  let receive, visible
+  const parent = {postMessage(message) {
+    if (!message.id) return
+    const args = message.params.arguments
+    if (args?.action === 'ack_render') receipts.push(args.arguments)
+    const result = message.method === 'ui/initialize' ? {toolResult:{structuredContent:commit}}
+      : {structuredContent: args?.arguments?.check_edit ? commit : {...chart,chartCommands:undefined,ok:true,ui_receipt:'rendered'}}
+    queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
+  }}
+  const document = {readyState:'complete',hidden:true,createElement:()=>({dataset:{}}),
+    addEventListener(name,fn){if(name==='visibilitychange')visible=fn}}
+  const window = {parent,fetch(){},addEventListener(name,fn){if(name==='message')receive=fn},
+    requestAnimationFrame:fn=>fn(),__DSH_KLINE_RENDERED__:p=>p===chart}
+  runInNewContext(bridgeSource(),{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,Response,setTimeout:()=>1,clearTimeout(){}})
+  await window.__FT_KLINE_APP__.ready
+  await window.__FT_KLINE_APP__.mounted()
+  assert.equal(receipts.length,0)
+  document.hidden=false
+  await visible()
+  assert.equal(receipts.length,1)
+  assert.equal(receipts[0].rendered_revision,2)
+  assert.equal(receipts[0].rendered_session,'s2')
+  window.__DSH_CHART_SESSION__={...chart,context_ref:'other'}
+  await visible()
+  assert.equal(receipts.length,1)
+})
+
+test('delayed workbench edits cannot follow a task, session or selection change', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const { readFileSync } = await import('node:fs')
+  const html = readFileSync(new URL('../view/kline.html',import.meta.url),'utf8')
+  const script = html.slice(html.indexOf('let workbenchEditTimer'),html.indexOf('const WORKBENCH_KINDS'))
+  let fire, count=0, key='A'
+  const ctx = {window:{clearTimeout(){},setTimeout(fn){fire=fn}},document:{hidden:false,getElementById:()=>({value:'21'})},
+    drawingInteractionKey:()=>key,lastChartPayload:{_live_chart_session:'one'},workbenchState:{selectedId:'line'},
+    workbenchType:()=> 'horizontal',WORKBENCH_ANCHORS:{},WORKBENCH_KINDS:{horizontal:'horizontal_line'},workbenchConfirm:()=>count++}
+  const schedule = runInNewContext(script+';scheduleWorkbenchEdit',ctx)
+  schedule(); key='B'; fire()
+  schedule(); ctx.lastChartPayload._live_chart_session='two'; fire()
+  schedule(); ctx.workbenchState.selectedId='other'; fire()
+  schedule(); ctx.document.hidden=true; fire()
+  assert.equal(count,0)
+  ctx.document.hidden=false
+  schedule(); fire()
+  assert.equal(count,1)
+})
+
+test('a late horizontal candidate cannot replace a price entered during lookup', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const { readFileSync } = await import('node:fs')
+  const html = readFileSync(new URL('../view/kline.html',import.meta.url),'utf8')
+  const state = {manualRevision:0,mode:'drawing'}
+  let resolve, selected=false, onInput
+  const script = html.slice(html.indexOf('async function findWorkbenchCandidates('),html.indexOf('function selectWorkbenchCandidate('))
+  const listener = html.slice(html.indexOf('for (const id of ["workbenchName"'),html.indexOf('document.getElementById("workbenchPick").addEventListener'))
+  const ctx = {workbenchState:state,window:{},document:{getElementById:id=>({addEventListener(_name,fn){if(id==='workbenchPrice')onInput=fn}})},
+    workbenchCurrentBinding:()=>({}),workbenchType:()=> 'horizontal',clearWorkbenchCandidate(){},workbenchInvalidate(){},
+    syncWorkbenchPickUi(){},scheduleWorkbenchEdit(){},workbenchStatus(){},workbenchCopy(){},automaticDrawingRequest(){},
+    workbenchDataKey(){selected=true},workbenchTool:()=>new Promise(done=>{resolve=done})}
+  const find = runInNewContext(script+listener+';findWorkbenchCandidates',ctx)
+  const lookup=find()
+  onInput()
+  resolve({summary:{candidates:[{anchors:[{price:24.12}]}]}})
+  await lookup
+  assert.equal(state.manualRevision,1)
+  assert.equal(selected,false)
+  assert.equal(state.busy,false)
 })

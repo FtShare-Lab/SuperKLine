@@ -50,7 +50,7 @@ def _bridge() -> str:
       // with a payload that has no context_ref, breaking the next App action.
       if (Array.isArray(payload?.chartCommands) && payload?.context_ref) {
         const candidate = current.candidate_chart_session || payload.candidate_chart_session;
-        return { payload, candidate: workBuddy && current.apply_status !== 'applied' ? null : candidate };
+        return { payload, candidate: current.apply_status !== 'applied' ? null : candidate };
       }
       for (const field of ['structuredContent', 'result', 'toolResult', 'toolOutput', 'params', 'mcp_tool_result', 'mcpToolResult', 'call_tool_result', 'callToolResult', 'toolResponseMetadata']) {
         if (current[field]) pendingValues.push(current[field]);
@@ -83,11 +83,13 @@ def _bridge() -> str:
     return value;
   });
   const refreshObservation = async (mount = false) => {
-    const ref = window.__DSH_CHART_SESSION__?.context_ref;
+    const active = window.__DSH_CHART_SESSION__;
+    const ref = active?.context_ref;
     if (!ref) return null;
     const observed = await action('observe', { context_ref: ref,
       ...(workBuddy && mount === true ? {mount_session: window.__DSH_CHART_SESSION__.chart_session} : {}),
       selected_drawing_id: window.__DSH_KLINE_SELECTED_DRAWING__?.() || null });
+    if (active !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return null;
     if (!observed?.ok) return observed;
     const key = String(observed.chart_session || '');
     window.__DSH_KLINE_OBSERVATION__ = { ok: true, context_ref: observed.context_ref, revision: observed.revision,
@@ -99,8 +101,9 @@ def _bridge() -> str:
   const deliver = async (payload, candidate) => {
     if (!payload || !Array.isArray(payload.chartCommands)) return;
     const active = window.__DSH_CHART_SESSION__;
-    if (workBuddy && mounted && active && (payload.context_ref !== active.context_ref ||
-        payload.revision < active.revision)) return;
+    if (active && ((payload.context_ref === active.context_ref && payload.revision < active.revision) ||
+        (payload.context_ref !== active.context_ref && (workBuddy || candidate)))) return;
+    if (candidate) payload.drawing_only = true;
     const deliveryKey = [payload.context_ref || '', payload.chart_session || payload.source_chart_session || '', payload.revision || '', candidate || ''].join('|');
     if (deliveryKey && deliveryKey === lastDeliveryKey) return;
     if (payload.context_ref) activeContextRef = String(payload.context_ref);
@@ -115,7 +118,7 @@ def _bridge() -> str:
       lastDeliveryKey = deliveryKey;
       first = false;
       clearTimeout(payloadTimer);
-      if (workBuddy && candidate) initialEdit = {payload, candidate};
+      if (candidate) initialEdit = {payload, candidate};
       window.__DSH_CHART_SESSION__ = payload;
       resolvePayload(payload);
       return;
@@ -125,7 +128,7 @@ def _bridge() -> str:
     // An applied edit already contains the authoritative candle window.
     // Recomputing the local range here would post sync_chart_view, rotate
     // the committed revision and overwrite the edit with old drawing data.
-    if (workBuddy && (candidate || payload.drawing_only)) {
+    if (candidate || (workBuddy && payload.drawing_only)) {
       payload.drawing_only = true;
       window.rememberAnalysisCommands?.(payload);
     }
@@ -383,17 +386,36 @@ def _bridge() -> str:
   const confirmEdit = async (payload, candidate, targets) => {
     if (!candidate || window.__DSH_CHART_SESSION__ !== payload) return;
     const args = {context_ref: payload.context_ref, candidate_chart_session: candidate, rendered: true};
-    if (workBuddy) {
-      // A fresh iframe can start from an applied edit. Wait for the shared
-      // renderer and check the actual SDK overlay before recording history.
-      await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
-      if (window.__DSH_KLINE_DISPOSED__ || window.__DSH_CHART_SESSION__ !== payload ||
-          !window.__DSH_KLINE_RENDERED__?.(payload)) return;
-      args.rendered_revision = payload.revision;
-      args.rendered_session = payload.chart_session;
-    }
+    // A commit can be the first delivery to a newly mounted card.
+    // Confirm only the matching, visible SDK overlays, including on tab return.
+    await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
+    if (document.hidden || window.__DSH_KLINE_DISPOSED__ || window.__DSH_CHART_SESSION__ !== payload ||
+        !window.__DSH_KLINE_RENDERED__?.(payload, targets)) return;
+    args.rendered_revision = payload.revision;
+    args.rendered_session = payload.chart_session;
     const receipt = await action('ack_render', args).catch(() => null);
-    if (receipt?.ui_receipt === 'rendered' && window.__DSH_CHART_SESSION__ === payload) window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
+    if (window.__DSH_CHART_SESSION__ !== payload || window.__DSH_KLINE_DISPOSED__) return;
+    if (receipt?.ui_receipt === 'rendered') {
+      window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
+      if (receipt.drawing_history) window.restoreConfirmedHistory?.(receipt.drawing_history);
+    } else {
+      window.drawingInteractionMessage?.(hostElement.lang.startsWith('en')
+        ? 'Edit submitted. Reopen this chart and check the original status before editing again.'
+        : '修改已提交，界面回执未确认。请重新打开原图并查询原操作状态，不要重复提交。');
+    }
+  };
+  const recoverEdit = async () => {
+    const active = window.__DSH_CHART_SESSION__;
+    if (!mounted || workBuddy || !active || document.hidden || window.__DSH_KLINE_DISPOSED__) return;
+    const result = await action('observe', {context_ref: active.context_ref, check_edit:true,
+      session:active.chart_session, symbol:active.symbol, interval:active.interval}).catch(() => null);
+    if (active !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__ ||
+        result?.apply_status !== 'applied' || result.context_ref !== active.context_ref) return;
+    if (result.chart_session === active.chart_session && result.revision === active.revision) {
+      await confirmEdit(active, result.candidate_chart_session);
+    } else if (result.chart_payload && result.revision > active.revision) {
+      await deliver(result.chart_payload, result.candidate_chart_session);
+    }
   };
   const sessionOnlyPresentation = () => {
     // Re-apply the host-specific credential controls after mounting.
@@ -412,6 +434,10 @@ def _bridge() -> str:
           window.__DSH_CHART_SESSION__ === chart && chart?.revision === 1 &&
           live.context_ref === chart.context_ref && live.chart_session === chart.chart_session) {
         panelButton.click();
+      }
+      if (!workBuddy) {
+        document.addEventListener?.('visibilitychange', recoverEdit);
+        if (live?.revision > chart?.revision) await recoverEdit();
       }
       if (initialEdit) {
         const edit = initialEdit;
