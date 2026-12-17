@@ -91,6 +91,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
   const progress = runtimeProgress()
   const pending = new Map()
   const status = () => ({ ok: !failed, phase: failed ? 'failed' : ready ? 'ready' : 'preparing', client: mode,
+    plugin_version: catalogs[mode].version,
     runtime: progress.snapshot(), retryable: !failed, message: ready ? 'Runtime ready.' : runtimeGuidance(progress.snapshot()) })
   const unavailable = id => reply(id, { content: [{ type: 'text', text: status().message }],
     structuredContent: { ...status(), ok: false, error: failed ? 'runtime_unavailable' : 'runtime_preparing', operation_dispatched: false }, isError: true })

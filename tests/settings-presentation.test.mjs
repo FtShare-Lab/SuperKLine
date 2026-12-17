@@ -204,12 +204,32 @@ test('one click stages only a managed release and never changes the running vers
     f.translate('zh')
     await el('checkReleaseBtn').onclick()
     assert.equal(el('requestUpgrade').textContent, '升级')
+    assert.equal(f.doc.querySelector('[data-settings-copy="updateDescription"]').hidden,true)
     await Promise.all([el('requestUpgrade').onclick(),el('requestUpgrade').onclick()])
     assert.deepEqual(calls, [['check_release','{"mode":"manual"}'],['install_update','{"target_version":"1.0.0"}']])
     assert.match(el('updateCopyStatus').textContent,/重.*连接/)
     assert.equal(el('settingsVersionValue').textContent,'0.8.2')
     assert.equal(el('requestUpgrade').hidden,true)
   } finally {f.window.close()}
+})
+
+test('a rolled back version is marked as retry and does not change the running version', async () => {
+  const f = fixture(true)
+  try {
+    const el = id => f.doc.getElementById(id)
+    const app = f.window.__FT_KLINE_APP__
+    app.workBuddy = true
+    app.action = async () => ({ok:true,tag_name:'v1.0.0',update_source:'managed',update_rolled_back_from:'1.0.0'})
+    el('settingsVersionValue').textContent = '0.8.2'
+    f.translate('zh')
+    await el('checkReleaseBtn').onclick()
+    assert.match(el('updateInstallation').textContent,/v1\.0\.0.*已恢复上一版/)
+    assert.equal(el('settingsVersionValue').textContent,'0.8.2')
+    assert.equal(el('requestUpgrade').textContent,'重试升级')
+    el('previewFeedback').onclick()
+    assert.match(el('feedbackDraft').value,/更新检查.*v1\.0\.0/)
+    assert.match(el('feedbackDraft').value,/v1\.0\.0.*已恢复上一版/)
+  } finally { f.window.close() }
 })
 
 test('market routes never install an archive and diagnostic drafts exclude app and chart data', async () => {

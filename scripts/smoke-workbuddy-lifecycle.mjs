@@ -22,6 +22,7 @@ try {
           ({symbol,interval:'day',rows:rows.slice(i+1)}))}] }
     window.rebuild = () => {
       window.deferResult = true
+      window.coldReads = 0
       frame.srcdoc = html
     }
     window.deliver = () => frame.contentWindow.postMessage({
@@ -54,6 +55,11 @@ try {
         result.structuredContent = {ok:true,enabled:true,tag_name:'v99.1.0',update_source:window.updateSource,checked:Math.floor(Date.now()/1000)}
       }
       if (window.deferResult && args?.check_edit) {
+        if (args.panel_rendered === undefined && ++window.coldReads === 1) {
+          source.postMessage({jsonrpc:'2.0',id:data.id,
+            result:{isError:true,structuredContent:{ok:false,error:'runtime_preparing'}}}, '*')
+          return
+        }
         const restored = {...chart,revision:2,chart_session:'saved'}
         Object.assign(result.structuredContent, {chart_session:'saved',revision:2})
         if (args.session !== 'saved') Object.assign(result.structuredContent, {panel_snapshot:true,chart_payload:restored})
@@ -113,6 +119,7 @@ try {
   await page.evaluate(() => deliver())
   await page.waitForFunction(n => checks.length > n, last)
   await frame.waitForFunction(pixels)
+  assert.ok(await page.evaluate(() => coldReads >= 2), 'cold restore automatically retried the pending runtime')
   assert.equal(await page.evaluate(() => checks.at(-1).context_ref), 'only-this-task')
   assert.equal(await frame.evaluate(() => window.__DSH_CHART_SESSION__.revision), 2)
   assert.equal(await frame.locator('#comparisonLegend .comparison-legend-item').count(), 2)

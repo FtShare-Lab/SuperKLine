@@ -623,8 +623,20 @@ def _bridge() -> str:
       const current = window.__DSH_CHART_SESSION__;
       notice.textContent = en ? 'Checking saved chart and drawings…' : '正在核对原图与画线…';
       mark('checking');
-      const result = await action('observe', {context_ref:current.context_ref, session:current.chart_session,
-        check_edit:true, panel:true, include_history:true, include_tabs:true}, 6500).catch(() => null);
+      let result;
+      // After reconnecting, the launcher can still be preparing Python. A
+      // bounded retry can recover this same read without replaying an edit
+      // or swapping in a chart from elsewhere.
+      for (let attempt = 0; attempt < 4; attempt++) {
+        if (window.__DSH_KLINE_DISPOSED__ || current !== window.__DSH_CHART_SESSION__) break;
+        result = await action('observe', {context_ref:current.context_ref, session:current.chart_session,
+          check_edit:true, panel:true, include_history:true, include_tabs:true}, 6500).catch(() => null);
+        if (result?.error !== 'runtime_preparing') break;
+        if (attempt < 3) {
+          notice.textContent = en ? 'Waiting for the plugin runtime…' : '正在等待插件启动…';
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
       if (window.__DSH_KLINE_DISPOSED__) break;
       if (current !== window.__DSH_CHART_SESSION__) continue;
       const next = panelSnapshot(current, result);
@@ -644,8 +656,13 @@ def _bridge() -> str:
         return [ready[0], next || current];
       }
       mark('unconfirmed');
-      notice.textContent = en ? 'Could not verify this chart. Retry or reopen the original chart in this task.'
-        : '暂时无法核对原图。请重试，或在本任务中要求恢复原图。';
+      if (result?.error === 'runtime_unavailable') {
+        notice.textContent = en ? 'The plugin did not start. Reconnect it and reopen this chart.'
+          : '插件启动失败。请重连插件后重新打开原图。';
+      } else {
+        notice.textContent = en ? 'Could not verify this chart. Retry or reopen the original chart in this task.'
+          : '暂时无法核对原图。请重试，或在本任务中要求恢复原图。';
+      }
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'btn';
