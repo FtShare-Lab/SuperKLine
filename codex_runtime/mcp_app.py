@@ -44,6 +44,27 @@ def _bridge() -> str:
   const appInstance = `ft-kline-${crypto.randomUUID()}`;
   let hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] };
   const hostElement = document.createElement('div');
+  const paletteKeys = ['--color-background-primary', '--color-background-secondary',
+    '--color-border-primary', '--color-border-secondary', '--color-text-primary', '--color-text-secondary'];
+  let paletteRevision = 0;
+  function applyHostAppearance(context) {
+    hostElement.lang = hostContext.locale || navigator.language || 'en';
+    if (hostElement.dataset.theme !== (hostContext.theme || '')) hostElement.dataset.theme = hostContext.theme || '';
+    if (!Object.hasOwn(context, 'styles')) return;
+    const variables = context.styles?.variables;
+    const root = document.documentElement;
+    let changed = false;
+    for (const key of paletteKeys) {
+      const candidate = variables?.[key];
+      const value = typeof candidate === 'string' && !/var\(|currentcolor|^(?:inherit|initial|unset|revert)/i.test(candidate.trim())
+        && window.CSS?.supports('color', candidate) ? candidate.trim() : '';
+      if (root.style.getPropertyValue(key) === value) continue;
+      if (value) root.style.setProperty(key, value);
+      else root.style.removeProperty(key);
+      changed = true;
+    }
+    if (changed) hostElement.dataset.paletteRevision = String(++paletteRevision);
+  }
   const post = message => parent?.postMessage({ jsonrpc: '2.0', ...message }, '*');
   const request = (method, params = {}, timeout = 60000) => new Promise((resolve, reject) => {
     if (!parent) return reject(new Error('MCP Apps host is unavailable'));
@@ -803,7 +824,13 @@ def _bridge() -> str:
       return message.error ? item.reject(new Error(message.error.message || 'Host request failed')) : item.resolve(message.result);
     }
     if (message.method === 'ui/notifications/tool-result') consumeDelivery(message.params).catch(console.warn);
-    if (message.method === 'ui/notifications/host-context-changed') { hostContext = { ...hostContext, ...message.params }; hostElement.lang = hostContext.locale || navigator.language || 'en'; hostElement.dataset.theme = hostContext.theme || ''; if (workBuddy && message.params?.displayMode) setFocus(enlarged || hostContext.displayMode === 'fullscreen'); updateExpand(); }
+    if (message.method === 'ui/notifications/host-context-changed') {
+      const context = message.params || {};
+      hostContext = { ...hostContext, ...context };
+      applyHostAppearance(context);
+      if (workBuddy && context.displayMode) setFocus(enlarged || hostContext.displayMode === 'fullscreen');
+      updateExpand();
+    }
     if (message.method === 'ui/resource-teardown' && message.id != null) {
       clearTimeout(payloadTimer);
       if (workBuddy) {
@@ -824,8 +851,7 @@ def _bridge() -> str:
     if (typeof hostVersion === 'string' && /^\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/.test(hostVersion)) {
       window.__FT_KLINE_APP__.hostVersion = hostVersion;
     }
-    hostElement.lang = hostContext.locale || navigator.language || 'en';
-    hostElement.dataset.theme = hostContext.theme || '';
+    applyHostAppearance(result?.hostContext || {});
     await consumeDelivery(result);
     await consumeCompatibilityResult();
     post({ method: 'ui/notifications/initialized' });

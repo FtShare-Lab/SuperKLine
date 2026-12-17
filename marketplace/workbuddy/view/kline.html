@@ -55,6 +55,26 @@
     --text: var(--dsw-alias-label-primary, #f5f5f5);
     --text-soft: var(--dsw-alias-label-secondary, #b0b0b0);
   }
+  html[data-theme-source="host"][data-mcp-app] {
+    --bg: var(--color-background-primary, #ffffff);
+    --bg-soft: var(--color-background-secondary, #f7f9fb);
+    --border: var(--color-border-primary, #e7ebef);
+    --text: var(--color-text-primary, #20242b);
+    --text-soft: var(--color-text-secondary, #7a828c);
+  }
+  html[data-theme="dark"][data-theme-source="host"][data-mcp-app] {
+    --bg: var(--color-background-primary, #141414);
+    --bg-soft: var(--color-background-secondary, #1c1c1c);
+    --border: var(--color-border-primary, #333333);
+    --text: var(--color-text-primary, #f5f5f5);
+    --text-soft: var(--color-text-secondary, #b0b0b0);
+  }
+  #mcpChartPalette {
+    color: var(--color-text-secondary);
+    outline-color: var(--color-text-primary);
+    border-top-color: var(--color-border-primary, var(--color-border-secondary));
+    border-bottom-color: var(--color-border-secondary, var(--color-border-primary));
+  }
   html[data-market="foreign"] {
     --up: #00b578;
     --down: #f04462;
@@ -129,6 +149,10 @@
   }
   .btn:hover { border-color: #cfd6de; background: #eef2f6; }
   html[data-theme="dark"] .btn:hover { background: #2a323c; border-color: #465260; }
+  html[data-theme-source="host"][data-mcp-app] .btn:hover {
+    background: color-mix(in srgb, var(--bg-soft) 92%, var(--text));
+    border-color: var(--border);
+  }
   .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn.data-unavailable:not(.active) { opacity: .58; border-style: dashed; }
@@ -1269,6 +1293,7 @@
 </style>
 </head>
 <body>
+<span id="mcpChartPalette" hidden aria-hidden="true"></span>
 <div id="viewShell">
 <div id="viewScroll">
 <div id="viewContent">
@@ -2857,6 +2882,10 @@ function currentTheme() {
 }
 function applyTheme() {
   const theme = currentTheme();
+  if (globalThis.window?.__FT_KLINE_APP__) {
+    document.documentElement.dataset.mcpApp = "";
+    document.documentElement.style.colorScheme = theme;
+  }
   // In standalone preview the observed host is this same document element.
   // Rewriting an unchanged attribute retriggers its MutationObserver forever.
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
@@ -2896,7 +2925,7 @@ function observeHostPreferences() {
   if (!host || !globalThis.MutationObserver) return;
   hostPreferenceObserver?.disconnect();
   hostPreferenceObserver = new globalThis.MutationObserver(syncHostPreferences);
-  hostPreferenceObserver.observe(host, { attributes: true, attributeFilter: ["class", "style", "lang", "data-theme", "data-color-scheme", "data-locale", "data-language"] });
+  hostPreferenceObserver.observe(host, { attributes: true, attributeFilter: ["class", "style", "lang", "data-theme", "data-color-scheme", "data-locale", "data-language", "data-palette-revision"] });
   hostThemeMediaQuery = globalThis.matchMedia?.("(prefers-color-scheme: dark)") || null;
   hostThemeMediaQuery?.addEventListener?.("change", syncHostPreferences);
 }
@@ -3118,7 +3147,7 @@ function chartColors() {
   const css = typeof getComputedStyle === "function" ? getComputedStyle(document.documentElement) : null;
   const cssUp = css?.getPropertyValue("--up")?.trim();
   const cssDown = css?.getPropertyValue("--down")?.trim();
-  return dark ? {
+  const colors = dark ? {
     grid: "#303944", axis: "#aeb9c6", axisLine: "#3d4855", tooltip: "#f5f7fa",
     up: cssUp || "#ff6179", down: cssDown || "#20c997", neutral: "#97a2af",
     upBar: cssUp || "#ff6179", downBar: cssDown || "#20c997",
@@ -3143,6 +3172,19 @@ function chartColors() {
     kdj: ["#ff7a00", "#00a5ef", "#ed6de6"],
     rsi: ["#e6a700"], atr: ["#00b578"],
   };
+  const root = document.documentElement;
+  if (root.dataset.themeSource === "host" && "mcpApp" in root.dataset && css) {
+    // Ask the browser to resolve CSS colors such as light-dark() before
+    // passing them to the canvas API.
+    const palette = getComputedStyle(document.getElementById("mcpChartPalette"));
+    if (css.getPropertyValue("--color-text-secondary")) colors.axis = palette.color;
+    if (css.getPropertyValue("--color-text-primary")) colors.tooltip = palette.outlineColor;
+    if (css.getPropertyValue("--color-border-primary") || css.getPropertyValue("--color-border-secondary")) {
+      colors.axisLine = palette.borderTopColor;
+      colors.grid = palette.borderBottomColor;
+    }
+  }
+  return colors;
 }
 function chartStyles() {
   const c = chartColors();

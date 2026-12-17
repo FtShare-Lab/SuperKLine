@@ -33,15 +33,26 @@ test('MCP App uses the chart result included in ui/initialize before waiting for
         queueMicrotask(() => emit({
           jsonrpc: '2.0', id: message.id,
           result: {
-            hostContext: { locale: 'zh-CN', theme: 'dark' },
+            hostContext: { locale: 'zh-CN', theme: 'dark', styles: { variables: {
+              '--color-background-primary': 'light-dark(#eeeeee, #202020)',
+              '--color-text-primary': '#eeeeee',
+              '--color-border-primary': 'url(https://example.test/)',
+              '--up': '#fff',
+            } } },
             toolResult: { structuredContent: firstPayload },
           },
         }))
       }
     },
   }
+  const palette = new Map()
   const document = {
     readyState: 'complete',
+    documentElement: { style: {
+      getPropertyValue: name => palette.get(name) || '',
+      setProperty: (name, value) => palette.set(name, value),
+      removeProperty: name => palette.delete(name),
+    } },
     createElement: () => ({ dataset: {} }),
     getElementById: () => null,
     querySelector: () => null,
@@ -49,6 +60,7 @@ test('MCP App uses the chart result included in ui/initialize before waiting for
   }
   window = {
     parent,
+    CSS: { supports: (type, value) => type === 'color' && /^(#|light-dark\()/.test(value) },
     fetch: async () => ({ ok: true }),
     addEventListener(type, listener) { listeners.set(type, listener) },
   }
@@ -70,9 +82,17 @@ test('MCP App uses the chart result included in ui/initialize before waiting for
   assert.equal(readiness[1], firstPayload)
   assert.equal(window.__FT_KLINE_APP__.hostElement.lang, 'zh-CN')
   assert.equal(window.__FT_KLINE_APP__.hostElement.dataset.theme, 'dark')
+  assert.deepEqual(Object.fromEntries(palette), {
+    '--color-background-primary': 'light-dark(#eeeeee, #202020)',
+    '--color-text-primary': '#eeeeee',
+  })
   emit({jsonrpc:'2.0',method:'ui/notifications/host-context-changed',params:{locale:'en-US',theme:'light'}})
   assert.equal(window.__FT_KLINE_APP__.hostElement.lang, 'en-US')
   assert.equal(window.__FT_KLINE_APP__.hostElement.dataset.theme, 'light')
+  assert.equal(palette.get('--color-text-primary'), '#eeeeee')
+  emit({jsonrpc:'2.0',method:'ui/notifications/host-context-changed',params:{styles:{ variables:{'--color-text-primary':'#222222'} }}})
+  assert.deepEqual(Object.fromEntries(palette), {'--color-text-primary':'#222222'})
+  assert.equal(window.__FT_KLINE_APP__.hostElement.dataset.paletteRevision, '2')
   assert.ok(sent.some(message => message.method === 'ui/notifications/initialized'))
   for (const args of [{api_key:'fixture',persist:true},{api_key:'fixture',persist:false},{api_key:'',clear_source:'codex_store'}]) {
     const pending = window.fetch('/dsh-kline/api/tools/configure_ftshare',{body:JSON.stringify(args)})
