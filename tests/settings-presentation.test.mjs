@@ -186,6 +186,7 @@ test('WorkBuddy settings distinguish direct access, imports and stable release a
     app.action = async () => ({ok:true, tag_name:'v0.9.9'})
     await check.onclick()
     assert.match(status.textContent, /No newer.*Checked/)
+    assert.equal(f.doc.getElementById("copyUpdateRequest").hidden,true)
     assert.ok(!f.doc.getElementById('copyUpdateRequest').classList.contains('primary'))
     app.action = async () => ({ok:true, tag_name:'v1.0.0-rc.1'})
     await check.onclick()

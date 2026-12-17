@@ -226,7 +226,10 @@ def _bridge() -> str:
     const en = hostElement.lang.startsWith('en');
     const lines = payload?.chartCommands?.filter(c => c.type === 'DRAW_HORIZONTAL_LINE') || [];
     const shapes = payload?.chartCommands?.filter(c => ['DRAW_AGENT_TREND_LINE','DRAW_AGENT_CHANNEL'].includes(c.type)) || [];
-    panelStatus.textContent = message || snapshotLabel + (en ? 'Revision ' : '版本 ') + payload?.revision +
+    const confirmation = payload && payload === confirmedPayload
+      ? (payload === undoPayload ? (en ? 'Rendered · Undo available' : '已绘制 · 可撤销') : (en ? 'Rendered' : '已渲染'))
+      : payload && payload === pendingPayload ? (en ? 'Confirming' : '确认中') : '';
+    panelStatus.textContent = message || (confirmation ? confirmation + ' · ' : '') + snapshotLabel + (en ? 'Revision ' : '版本 ') + payload?.revision +
       (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '') +
       (shapes.length ? ' · ' + shapes.length + (en ? ' trends/channels' : ' 条趋势线/通道') : '');
     panelStatus.title = panelStatus.textContent;
@@ -312,7 +315,7 @@ def _bridge() -> str:
       // generation owns the timer, even if an older read eventually returns.
       if (started === epoch) {
         checking = false;
-        if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 1800 : 3500);
+        if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 700 : 3500);
       }
     }
   };
@@ -486,9 +489,13 @@ def _bridge() -> str:
       }
     };
   };
-  let confirmedPayload;
+  let confirmedPayload, pendingPayload, undoPayload;
   const confirmEdit = async (payload, candidate, targets) => {
     if (!candidate || window.__DSH_CHART_SESSION__ !== payload) return;
+    if (workBuddy && payload !== confirmedPayload) {
+      pendingPayload = payload;
+      showPanelState();
+    }
     const args = {context_ref: payload.context_ref, candidate_chart_session: candidate, rendered: true};
     // A commit can be the first delivery to a newly mounted card.
     // Confirm only the matching, visible SDK overlays, including on tab return.
@@ -497,10 +504,16 @@ def _bridge() -> str:
         !window.__DSH_KLINE_RENDERED__?.(payload, targets)) return;
     args.rendered_revision = payload.revision;
     args.rendered_session = payload.chart_session;
+    if (workBuddy) args.display = displayReport();
     const receipt = await action('ack_render', args).catch(() => null);
     if (window.__DSH_CHART_SESSION__ !== payload || window.__DSH_KLINE_DISPOSED__) return;
     if (receipt?.ui_receipt === 'rendered') {
       confirmedPayload = payload;
+      if (workBuddy) {
+        pendingPayload = null;
+        undoPayload = receipt.history_state === 'available' && receipt.history_session ? payload : null;
+        showPanelState();
+      }
       window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
       if (receipt.drawing_history) window.restoreConfirmedHistory?.(receipt.drawing_history);
     } else {

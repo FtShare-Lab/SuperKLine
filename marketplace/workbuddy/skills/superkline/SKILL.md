@@ -18,7 +18,9 @@ description: 用 Super K-Line 打开交互 K 线、技术指标和画线。可�
 
 ## 普通复盘与体验
 
-- 复盘涉及多只股票时，先打开用户指定的主图，同行用 scan_kline 做只读比较，避免抢走右栏。若要复用已授权的官方 FtShare MCP，优先查找 ft_v1_stock_candlesticks（日线），不要重复枚举整个工具目录。可用工具及名称以本次宿主提供的接口为准。仅在需要时查看特定工具参数。
+- 复盘涉及多只股票时，使用内置行情时优先在主图 analyze_kline 传 compare_symbols（最多四只同行），按共同基准日同图对比，核对 comparisons 中各自结果。画线只作用于主标的。批量巡检用 scan_kline 做只读比较，避免抢走右栏。若要复用已授权的官方 FtShare MCP，优先查找 ft_v1_stock_candlesticks（日线），不要重复枚举整个工具目录。可用工具及名称以本次宿主提供的接口为准。仅在需要时查看特定工具参数。
+- prepare_chart_edit 只生成候选。用户要求画线且该操作还未提交时，用返回的原候选调用一次 apply_chart_edit。只预览、已提交或提交结果不明时不要再提交。查询状态不能把候选画到图上。
+- 当前编辑已收到 ui_receipt=rendered 时无需再查渲染，可见性单看 chart_display.visible。待确认时查一次原候选 get_chart_edit_status(wait_ms=4500)，收到回执就会提前返回。仍待确认时如实报告，不要重发。
 - 用 get_chart_context 区分开图结果和可见回执。若宿主停留在「新标签页」并列出了原图，提示点击对应图表条目。版本检查、升级确认和 Key 设置是图表内操作。无法亲自看到界面时请说明，避免用检查本机文件、执行命令或直接调用应用私有接口替代用户体验。
 
 ## 使用已有 FtShare 行情

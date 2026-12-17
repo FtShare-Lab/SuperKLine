@@ -225,6 +225,8 @@ _SYMBOL_DIRECTORY_SEED = (
     {"symbol": "NVDA.US", "name": "NVIDIA", "market": "US"},
     {"symbol": "AMD.US", "name": "超威半导体", "market": "US"},
     {"symbol": "601899.XSHG", "name": "紫金矿业", "market": "CN"},
+    {"symbol": "603993.XSHG", "name": "洛阳钼业", "market": "CN"},
+    {"symbol": "600547.XSHG", "name": "山东黄金", "market": "CN"},
     {"symbol": "600519.XSHG", "name": "贵州茅台", "market": "CN"},
     {"symbol": "601318.XSHG", "name": "中国平安", "market": "CN"},
     {"symbol": "600036.XSHG", "name": "招商银行", "market": "CN"},

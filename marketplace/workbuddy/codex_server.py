@@ -30,6 +30,7 @@ from codex_runtime.analysis import (AVAILABLE_METRICS, analyze_rows, analyze_sym
                                     resolve_symbol, search_symbols, validate_interval)
 from codex_runtime.drawing_tasks import draw_many as draw_many_codex
 from tools.drawing_requests import DrawingRequest
+from tools.comparisons import attach_comparisons
 from codex_runtime.functions import (list_chart_functions, list_ta_catalog, read_ta, run_chart_function, run_ta)
 from codex_runtime.mcp_app import APP_META, register_resource
 from codex_runtime.state import APP_RESOURCE_URI, CodexChartEdit, CodexChartStore
@@ -232,6 +233,65 @@ def _display_status(state):
         status.update(receipt=receipt if fresh else "stale", rendered=True,
                       visible=visible if fresh else None, surface=surface, age_ms=int((now - seen) * 1000))
     return status
+
+
+def _prepared_guidance(data):
+    if WORKBUDDY and data.get("apply_status") in ("not_requested", "prepared"):
+        state = STORE._state(data["context_ref"])
+        candidate = state.candidates[data["candidate_chart_session"]]
+        current = candidate.revision == state.revision and candidate.status == "prepared"
+        data.update(state_commit=False, can_undo=False, history_state="unavailable",
+                    next_action="apply_chart_edit" if current else "get_chart_context",
+                    receipt_guidance=("仅生成候选，尚未画到图上。等待或查询不会提交。用户已要求绘制且尚未尝试提交时，"
+                                      "用此 context_ref 和 candidate_chart_session 调用一次 apply_chart_edit。"
+                                      "只读预览或上次提交结果不明时不要提交。"
+                                      if current else "候选已过期，不能提交。请先核对当前图表。"))
+    return data
+
+
+async def _edit_receipt(ref, token, wait_ms):
+    # Yield to the panel's observe/ack calls. Never submit a second edit.
+    deadline = time.monotonic() + wait_ms / 1000
+    while True:
+        status = STORE.status(ref, token)
+        if not status["current_edit"]:
+            return _prepared_guidance(status)
+        if WORKBUDDY:
+            status["chart_display"] = _display_status(STORE._state(ref))
+        remaining = deadline - time.monotonic()
+        pending = status["ui_receipt"] == "not_reported"
+        if WORKBUDDY:
+            # A renderer may acknowledge before IntersectionObserver delivers
+            # its first measurement. Use the same budget for both signals.
+            pending |= (status["ui_receipt"] == "rendered"
+                        and status["chart_display"]["visible"] is None)
+            status["can_undo"] = bool(status.get("history_session") and status["history_state"] == "available")
+            if status["ui_receipt"] == "not_reported":
+                status["receipt_guidance"] = ("已提交，图表会自动确认。用原候选调用一次 get_chart_edit_status"
+                                              "(wait_ms=4500) 等待回执，不要重发绘图。")
+        if not pending or remaining <= 0:
+            return status
+        await asyncio.sleep(min(0.05, remaining))
+
+
+async def _drawing_result(data, label):
+    if WORKBUDDY and data.get("candidate_chart_session") and data.get("state_commit"):
+        ref = data["context_ref"]
+        state = STORE._state(ref)
+        panel = state.panel_seen
+        live = panel and panel[0] in state.app_instances and time.monotonic() - panel[2] < 4
+        status = await _edit_receipt(ref, data["candidate_chart_session"], 1200 if live else 0)
+        data = {**data, **status}
+        if not status["current_edit"]:
+            data.pop("chart_payload", None)
+            label += " · 原操作已被后续版本替代"
+        elif status["ui_receipt"] == "rendered":
+            label += " · 已渲染" + (" · 可撤销" if status.get("can_undo") else "")
+        elif status["ui_receipt"] == "failed":
+            label += " · 界面渲染失败"
+        else:
+            label += " · 等待图表自动确认"
+    return result(data, label, chart=WORKBUDDY)
 
 
 def _auto_panel() -> bool:
@@ -437,7 +497,8 @@ async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name:
                                ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url, compact)
 
 
-@mcp.tool(name="analyze_kline", meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
+@mcp.tool(name="analyze_kline", annotations=types.ToolAnnotations(readOnlyHint=True) if IS_CLI else None,
+          meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
 async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value: Annotated[int, Field(ge=1, le=240)] = 1,
                              session_count: Annotated[int | None, Field(ge=1, le=10)] = None,
                              limit: Annotated[int, Field(ge=2, le=4000)] = 220, adjust: str = "none",
@@ -448,7 +509,8 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
                              boll_std: Annotated[float, Field(ge=0.5, le=5)] = DEFAULT_BOLL_STD,
                              volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
                              atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
-                             context_ref: str | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
+                             context_ref: str | None = None,
+                             compare_symbols: Annotated[list[str] | None, Field(max_length=4, description="Up to four peer symbols for normalized comparison on the same chart. Drawings target the primary only.")] = None) -> Annotated[types.CallToolResult, ToolOutput]:
     try:
         # context_ref is an opaque per-connection capability, never a secret.
         # The temporary environment value is restored before this tool returns.
@@ -457,6 +519,8 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
                                   adjust=adjust, indicators=indicators, metrics=metrics, mark_support_resistance=mark_support_resistance,
                                   ma_periods=ma_periods, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std,
                                   volume_ma=volume_ma, atr_period=atr_period)
+            attach_comparisons(data, compare_symbols, resolve_symbol=resolve_symbol, fetch_candles=fetch_candles,
+                               interval_value=interval_value, session_count=session_count, limit=limit)
     except Exception as exc: return result({"ok": False, "error": "analysis_failed", "message": str(exc)}, str(exc), error=True)
     if not data.get("ok"): return result(data, str(data.get("message") or data.get("error")), error=True)
     if IS_CLI:
@@ -500,7 +564,7 @@ if not IS_CLI:
         try:
             item = next((item for item in template_state.get("templates", []) if item["name"] == name), None)
             if item is None: raise LineError("template_not_found", "请先读取或保存模板。")
-            return result(draw_many_codex(STORE, context_ref, symbol, request_id, template_drawings(item)), "template task", chart=WORKBUDDY)
+            return await _drawing_result(draw_many_codex(STORE, context_ref, symbol, request_id, template_drawings(item)), "template task")
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="reopen_chart", meta={"ui": {"resourceUri": APP_RESOURCE_URI}}, structured_output=True,
@@ -585,7 +649,7 @@ if not IS_CLI:
     async def draw_chart(context_ref: str, symbol: str, request_id: str,
                          drawings: Annotated[list[DrawingRequest], Field(min_length=1, max_length=8)]) -> Annotated[types.CallToolResult, ToolOutput]:
         """Automatic candidates only. For an exact price use prepare_chart_edit with horizontal_line and price, never a numeric label. Analyze and draw 1–8 requested tools in one guarded task. Stable request_id prevents duplicates. Each tool uses shared analysis and reports applied/no_candidate. State commit and optional App receipt do not prove visible pixels. No fetching or guessed anchors. ABC interpretation records price geometry, not Elliott subwave or wave-completion validation; failed review sequences are not drawable candidates."""
-        try: return result(draw_many_codex(STORE, context_ref, symbol, request_id, drawings), "drawing task completed; check item outcomes", chart=WORKBUDDY)
+        try: return await _drawing_result(draw_many_codex(STORE, context_ref, symbol, request_id, drawings), "drawing task completed; check item outcomes")
         except (LineError, ValueError, TypeError) as exc: return failure(exc)
 
     @mcp.tool(name="prepare_chart_edit", structured_output=True,
@@ -598,12 +662,15 @@ if not IS_CLI:
         ))
     async def prepare_chart_edit(context_ref: str, expected_revision: Annotated[int, Field(gt=0)], chart_session: str, symbol: str,
                                  request_id: Annotated[str, Field(min_length=1, max_length=128)], edit: CodexChartEdit) -> Annotated[types.CallToolResult, ToolOutput]:
-        try: return result(STORE.prepare(context_ref, expected_revision, chart_session, symbol, request_id, edit), "prepare_chart_edit ok", chart=True)
+        try:
+            data = _prepared_guidance(STORE.prepare(context_ref, expected_revision, chart_session, symbol, request_id, edit))
+            label = "仅生成候选，未提交" if data.get("state_commit") is False else "prepare_chart_edit ok"
+            return result(data, label, chart=True)
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="apply_chart_edit", structured_output=True)
     async def apply_chart_edit(context_ref: str, candidate_chart_session: str) -> Annotated[types.CallToolResult, ToolOutput]:
-        try: return result(STORE.apply(context_ref, candidate_chart_session), "apply_chart_edit committed; UI receipt pending", chart=WORKBUDDY)
+        try: return await _drawing_result(STORE.apply(context_ref, candidate_chart_session), "apply_chart_edit committed")
         except LineError as exc:
             if exc.code == "chart_context_unavailable":
                 return result({"ok": False, "error": exc.code, "apply_status": "outcome_unknown", "retry_mutation": False,
@@ -615,9 +682,8 @@ if not IS_CLI:
     @mcp.tool(name="get_chart_edit_status", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
     async def get_chart_edit_status(context_ref: str, candidate_chart_session: str,
                                     wait_ms: Annotated[int, Field(ge=0, le=5000)] = 0) -> Annotated[types.CallToolResult, ToolOutput]:
-        if wait_ms: await asyncio.sleep(wait_ms / 1000)
         try:
-            status = STORE.status(context_ref, candidate_chart_session)
+            status = await _edit_receipt(context_ref, candidate_chart_session, wait_ms)
             # A UI resource here mounts another chart on every status check.
             return result(status, "get_chart_edit_status ok")
         except Exception as exc: return failure(exc)
@@ -753,8 +819,11 @@ if not IS_CLI:
                 if not arguments.get("rendered_session") or type(arguments.get("rendered_revision")) is not int or type(arguments.get("rendered")) is not bool:
                     raise LineError("chart_context_revision_conflict", "请重新打开图表后确认当前版本。")
                 ref = _app_context(arguments, app_instance)
+                display = arguments.pop("display", None)
                 data = STORE.acknowledge(**arguments)
                 if data["ui_receipt"] == "rendered" and data["current_edit"]:
+                    if WORKBUDDY:
+                        _record_display(STORE._state(ref), app_instance, display)
                     candidate = STORE._state(ref).candidates[data["candidate_chart_session"]]
                     if candidate.edit["kind"] == "drawing_history":
                         event = candidate.edited_payload["drawing_history_event"]

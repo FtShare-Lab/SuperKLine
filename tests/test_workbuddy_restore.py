@@ -378,3 +378,152 @@ def test_workbuddy_only_unmounted_analysis_can_pass_launch_to_first_edit(tmp_pat
         confirm(store, state, token)
         add_line(store, state, 111)
         assert not mount(state).get("launch_panel")
+
+
+def test_live_panel_ack_is_returned_with_commit(tmp_path, monkeypatch):
+    import asyncio
+    import time
+    import codex_server as server
+
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    state = store.create(payload())
+    ref = state.context_ref
+    owner = "wb-panel-receipt"
+    store.claim(ref, owner)
+    state.panel_seen = (owner, state.chart_session, time.monotonic())
+    token = store.prepare(ref, state.revision, state.chart_session, "TEST.X", "draw-once",
+                          {"kind": "horizontal_line", "action": "create", "price": 110})["candidate_chart_session"]
+
+    async def exercise():
+        committing = asyncio.create_task(server.apply_chart_edit(ref, token))
+        await asyncio.sleep(0)
+        assert not committing.done()
+        report = dict(session=state.chart_session, revision=state.revision, symbol="TEST.X",
+                      surface="fullscreen", rendered=True, visible=True)
+        args = dict(context_ref=ref, candidate_chart_session=token, rendered=True, display=report,
+                    rendered_session=state.chart_session, rendered_revision=state.revision)
+        ack = await server.ft_kline_app_action("ack_render", args, owner)
+        assert not ack.isError
+        result = (await committing).structuredContent
+        assert result["ui_receipt"] == "rendered" and result["chart_display"]["visible"] is True
+        assert result["history_session"] == token and not result["pixel_verified"]
+        assert state.revision == 2
+        assert (await server.get_chart_edit_status(ref, token)).structuredContent["current_edit"]
+
+    asyncio.run(exercise())
+
+
+def test_comparison_peer_isolation_and_restore(tmp_path, monkeypatch):
+    from codex_runtime import analysis
+    from test_codex_v060 import rows
+    requested = []
+
+    def fetch(symbol, **options):
+        requested.append(symbol)
+        assert options["adjust"] == "none" and options["interval"] == "day"
+        if symbol == "BAD":
+            raise ValueError("private upstream message")
+        return dict(ok=True, symbol=symbol, rows=rows(), adjust="forward" if symbol == "OTHER" else "none")
+
+    monkeypatch.setattr(analysis, "resolve_symbol", lambda symbol: (symbol.upper(), symbol, None))
+    monkeypatch.setattr(analysis, "fetch_candles", fetch)
+    data = dict(ok=True, symbol="TEST.X", interval="day", adjust="none", chart_payload=payload())
+    from tools.comparisons import attach_comparisons
+    data["chart"] = {"rows": rows()}
+    attach_comparisons(data, ["peer", "PEER", "test.x", "BAD", "OTHER"], limit=20,
+                       resolve_symbol=analysis.resolve_symbol, fetch_candles=fetch)
+    assert data["comparison_period"]["common_bars"] == 20
+    assert requested == ["PEER", "BAD", "OTHER"]
+    assert [x.get("error") for x in data["comparisons"]] == [None, "duplicate_symbol", "duplicate_symbol",
+                                                             "comparison_unavailable", "comparison_metadata_mismatch"]
+    store = WorkBuddyStore(tmp_path)
+    state = store.create(data["chart_payload"])
+    token = add_line(store, state)
+    confirm(store, state, token)
+    restored = WorkBuddyStore(tmp_path)._state(state.context_ref)
+    assert restored.payload["symbol"] == "TEST.X"
+    [overlay] = [c for c in restored.payload["chartCommands"] if c["type"] == "SET_COMPARISON_SERIES"]
+    assert len(overlay["series"]) == 1 and len(overlay["series"][0]["rows"]) == 20
+
+
+def test_receipt_wait_includes_delayed_visibility(tmp_path, monkeypatch):
+    import asyncio
+    import codex_server as server
+
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    state = store.create(payload())
+    token = add_line(store, state)
+    store.claim(state.context_ref, "workbuddy-delay-test")
+    confirm(store, state, token)
+
+    async def exercise():
+        read = asyncio.create_task(server.get_chart_edit_status(state.context_ref, token, 1500))
+        await asyncio.sleep(0)
+        assert not read.done()
+        server._record_display(state, "workbuddy-delay-test", dict(session=state.chart_session, revision=state.revision,
+                               symbol="TEST.X", surface="fullscreen", rendered=True, visible=True))
+        result = (await asyncio.wait_for(read, .8)).structuredContent
+        assert result["can_undo"] and result["chart_display"]["visible"] is True
+        assert result["ui_receipt"] == "rendered"
+    asyncio.run(exercise())
+
+
+def test_common_period_uses_only_joint_sessions_for_ranking():
+    from tools.comparisons import _returns
+    main = dict(symbol="TEST.X", name="Primary", rows=[dict(time=i, close=i*10) for i in [1, 2, 3, 4]])
+    peer = dict(symbol="OTHER.X", name="Peer", rows=[dict(time=i, close=i*i) for i in [2, 3, 5]])
+    result = _returns(main, [peer], True)
+    assert (result["start"], result["end"], result["common_bars"]) == (2, 3, 2)
+    assert [x["change_pct"] for x in result["ranking"]] == [125, 50]
+    assert not _returns(main, [{**peer, "rows": peer["rows"][1:]}], True)["ok"]
+
+
+def test_dsh_overlay_published_with_matching_text_summary(monkeypatch):
+    import asyncio
+    import server
+    from test_codex_v060 import rows
+    published = []
+
+    def fetch(symbol, **kwargs):
+        return dict(ok=True, rows=rows(10), symbol=symbol, name=symbol, adjust="none", source="public")
+
+    def publish(chart):
+        published.append(chart)
+        return ("s" * 32, "fixture")
+
+    monkeypatch.setattr(server, "_resolve_symbol_input", lambda raw: (raw, raw, None))
+    monkeypatch.setattr(server, "fetch_candles", fetch)
+    monkeypatch.setattr(server, "publish_chart", publish)
+    result = asyncio.run(server.analyze_kline("TEST.X", limit=8, compare_symbols=["PEER.X"]))
+    assert not result.isError and len(published) == 1
+    assert result.structuredContent["comparison_period"]["common_bars"] == 8
+    assert "comparison_period" in result.content[0].text
+    assert published[0]["chartCommands"][-1]["series"][0]["symbol"] == "PEER.X"
+
+
+def test_workbuddy_prepared_is_not_waiting_for_render(tmp_path, monkeypatch):
+    import asyncio
+    import codex_server as server
+
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "STORE", store)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    state = store.create(payload())
+    ref = state.context_ref
+    edit = {"kind": "horizontal_line", "action": "create", "price": 110}
+    prepared = asyncio.run(server.prepare_chart_edit(ref, 1, state.chart_session, "TEST.X", "preview", edit)).structuredContent
+    token = prepared["candidate_chart_session"]
+    status = asyncio.run(server.get_chart_edit_status(ref, token, 4500)).structuredContent
+    for item in (prepared, status):
+        assert item["next_action"] == "apply_chart_edit"
+        assert not item["state_commit"] and not item["can_undo"]
+        assert item["history_state"] == "unavailable"
+    assert state.revision == 1
+    store.claim(ref, "wb-preview-switch")
+    store.sync_view(ref, {**payload(), "symbol": "OTHER.X", "local_render": True}, app_instance="wb-preview-switch")
+    stale = asyncio.run(server.get_chart_edit_status(ref, token)).structuredContent
+    assert stale["next_action"] == "get_chart_context"

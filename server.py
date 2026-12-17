@@ -39,6 +39,7 @@ from core.rows import RowsValidationError, validate_rows
 from core.adjustment import AdjustmentInput, ADJUSTMENT_DESCRIPTION, normalize_adjustment, adjustment_error
 from tools.calc import run_calc_metrics
 from tools.draw import draw_kline
+from tools.comparisons import attach_comparisons
 from tools.drawing_templates import template_drawings
 from tools.lines import ColorInput, LineError, edit_horizontal_line, horizontal_lines
 from tools.trend_lines import edit_trend_line, trend_lines
@@ -306,7 +307,7 @@ def _data_result(payload):
 
 def _analysis_summary(data):
     keys = ("ok", "symbol", "name", "interval", "adjust", "source", "status", "count", "as_of", "freshness",
-            "latest", "indicator_last", "metrics", "chart_ready", "chart_session", "warnings", "history_warnings",
+            "latest", "indicator_last", "metrics", "chart_ready", "chart_session", "warnings", "history_warnings", "comparisons", "comparison_period",
             "adjust_requested", "adjustment_warning", "requested_symbol", "resolved_symbol", "fallback_from", "fallback_reason", "notice",
             "data_freshness", "bar_time_convention", "timestamp_convention", "trading_date", "exchange_timezone")
     return paged_result({key: data[key] for key in keys if key in data})
@@ -876,6 +877,7 @@ async def analyze_kline(
     boll_std: Annotated[float, Field(ge=0.5, le=5.0)] = DEFAULT_BOLL_STD,
     volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
     atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
+    compare_symbols: Annotated[list[str] | None, Field(max_length=4, description="最多四个同行代码，同图对比并返回共同区间涨跌幅。画线只作用于主标的。")] = None,
 ) -> types.CallToolResult:
     """Use this single call for ordinary K-line analysis; it also opens the native chart sidebar."""
     canonical_adjust = normalize_adjustment(adjust)
@@ -954,6 +956,12 @@ async def analyze_kline(
     chart_payload.update(provider_metadata)
     chart_payload.setdefault("data_meta", {}).update({key: provider_metadata[key] for key in ("bar_time_convention", "trading_date", "exchange_timezone", "data_freshness") if key in provider_metadata})
     chart = _chart_spec(rows, active_indicators, periods, normalized_interval or "day", analysis_marks)
+    comparison = dict(ok=True, symbol=fetched.get("symbol") or resolved_symbol or symbol, name=chart_payload.get("name"),
+                      interval=normalized_interval, adjust=effective_adjust, chart=chart,
+                      exchange_timezone=fetched.get("exchange_timezone"), chart_payload=chart_payload)
+    attach_comparisons(comparison, compare_symbols, resolve_symbol=_resolve_symbol_input,
+                       fetch_candles=fetch_candles, limit=requested, interval_value=interval_value,
+                       session_count=session_count)
     chart_session: str | None = None
     chart_service_status: dict[str, Any]
     try:
@@ -970,6 +978,7 @@ async def analyze_kline(
         "ok": True,
         "workflow": "fetch_analyze_chart_session",
         **provider_metadata,
+        **{key: comparison[key] for key in ("comparisons", "comparison_period") if key in comparison},
         "symbol": fetched.get("symbol") or resolved_symbol or symbol,
         "name": fetched.get("name") or resolved_name or symbol,
         "interval": normalized_interval or "day",

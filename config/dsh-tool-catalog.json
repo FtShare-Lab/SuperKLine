@@ -1171,6 +1171,23 @@
             "title": "Boll Std",
             "type": "number"
           },
+          "compare_symbols": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "最多四个同行代码，同图对比并返回共同区间涨跌幅。画线只作用于主标的。",
+            "title": "Compare Symbols"
+          },
           "indicators": {
             "anyOf": [
               {

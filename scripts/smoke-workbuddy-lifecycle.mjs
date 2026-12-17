@@ -17,7 +17,9 @@ try {
       time:1700000000+i*86400, open:100+i, high:102+i, low:99+i, close:101+i, volume:1000+i,
     }))
     const chart = { context_ref:'only-this-task', chart_session:'initial', revision:1,
-      symbol:'TEST.X', interval:'day', adjust:'none', chartCommands:[{type:'SET_CANDLES', rows}] }
+      symbol:'TEST.X', interval:'day', adjust:'none', chartCommands:[{type:'SET_CANDLES', rows},
+        {type:'SET_COMPARISON_SERIES',series:['ONE.X','TWO.X'].map((symbol, i) =>
+          ({symbol,interval:'day',rows:rows.slice(i+1)}))}] }
     window.rebuild = () => {
       window.deferResult = true
       frame.srcdoc = html
@@ -100,6 +102,8 @@ try {
   await frame.waitForFunction(pixels)
   assert.equal(await page.evaluate(() => checks.at(-1).context_ref), 'only-this-task')
   assert.equal(await frame.evaluate(() => window.__DSH_CHART_SESSION__.revision), 2)
+  assert.equal(await frame.locator('#comparisonLegend .comparison-legend-item').count(), 2)
+  assert.match(await frame.locator('#comparisonLegend .comparison-primary').innerText(), /TEST.X .*%/)
   const events = await frame.evaluate(() => window.__FT_KLINE_APP__.lifecycle().map(item=>item.event))
   assert.ok(events.includes('rehydrated') && events.indexOf('rehydrated') < events.indexOf('mount'))
   assert.deepEqual(await page.evaluate(() => writes), [])

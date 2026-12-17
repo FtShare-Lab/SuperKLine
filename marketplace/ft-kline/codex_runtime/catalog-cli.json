@@ -554,6 +554,9 @@
       }
     },
     {
+      "annotations": {
+        "readOnlyHint": true
+      },
       "description": "",
       "inputSchema": {
         "properties": {
@@ -582,6 +585,23 @@
             "minimum": 0.5,
             "title": "Boll Std",
             "type": "number"
+          },
+          "compare_symbols": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Up to four peer symbols for normalized comparison on the same chart. Drawings target the primary only.",
+            "title": "Compare Symbols"
           },
           "context_ref": {
             "anyOf": [
