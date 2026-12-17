@@ -40,6 +40,7 @@ python scripts/smoke-codex-package.py "$out/dist/MCP.zip" --workbuddy-runtime
 
 WorkBuddy 另需检查默认右栏自动展开、内联折叠、失败回退、--inline 手动展开、重启后恢复已确认对象和重新取得编辑权限。Codex 检查本地会话与 Work 会话的目录差异。DeepSeek Harness 检查侧栏与本宿主自选范围。未收到界面回执时只查询原候选，不重发编辑。协议测试不能证明桌面渲染、侧栏状态或真实撤销成功。
 
+- WorkBuddy 用官方 FtShare MCP 导入行情，画线前后分别切到无图任务再返回。记录是否自动显示原图，空白时单独验证右栏「＋」新标签页中的图表条目能否恢复。核对标的、日期、线价和撤销结果。手动恢复成功不能计为自动恢复通过。
 - WorkBuddy 完全退出后重启，回到原任务，用原引用调用 `reopen_chart`。核对标的、末根日期和画线价格，确认没有重新分析。旧编辑凭据应失效，新的图表版本可以继续编辑。
 - Codex 桌面在原图上用 `prepare_chart_edit` 指定水平线价格并提交一次。让图表进入可见区域，用原候选查询 `get_chart_edit_status`，确认 `rendered` 和历史凭据。撤销、重做后分别核对版本、回执和对象数量。
 

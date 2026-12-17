@@ -3,7 +3,12 @@ name: superkline
 description: 用 Super K-Line 打开交互 K 线、技术指标和画线。可复用 WorkBuddy 中已授权的 FtShare 行情结果。Open interactive charts and draw on existing FtShare candles.
 ---
 
-本插件在 WorkBuddy 中的 MCP 服务名为 ft-kline，工具可能显示为 mcp__ft-kline__analyze_kline_rows 等。普通开图先按下方规则检查可复用行情，无匹配行情或可用连接时调用本插件的 analyze_kline 一次。切换任务或重启后如果右栏空白或只剩标签，使用本任务原 context_ref 调用 reopen_chart 一次，再核对标的和绘图。不要把 context_ref、chart_session 等内部引用输出到对话。修改前读取 get_chart_context，明确指定价格时用 prepare_chart_edit 的 horizontal_line 和 price，提交一次后查询原候选的 get_chart_edit_status。未收到 rendered 时先显示原图并查状态，不重复提交。
+本插件在 WorkBuddy 中的 MCP 服务名为 ft-kline，工具可能显示为 mcp__ft-kline__analyze_kline_rows 等。普通开图先按下方规则检查可复用行情，无匹配行情或可用连接时调用本插件的 analyze_kline 一次。不要把 context_ref、chart_session 等内部引用输出到对话。修改前读取 get_chart_context，明确指定价格时用 prepare_chart_edit 的 horizontal_line 和 price，提交一次后查询原候选的 get_chart_edit_status。未收到 rendered 时先显示原图并查状态，不重复提交。
+
+## 切回任务后右栏空白
+
+- 用户要求恢复时，用本任务原 context_ref 调用 reopen_chart 一次，随后用 get_chart_context 核对标的、日期、画线和 chart_display。没有可见回执时明确说明，不能仅凭旧回执或标签判断原图可见。不要重新取数、重画或猜测引用。
+- 若原引用丢失、面板仍空白或用户想手动恢复，提示在原任务右栏点「＋」打开新标签页，从列表选择对应的图表条目（例如 reopen_chart）。只点已空白的顶部标签可能无效。若有多个同名条目，先核对标的、周期和画线再修改。
 
 ## 使用已有 FtShare 行情
 
