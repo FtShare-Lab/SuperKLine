@@ -405,11 +405,12 @@ if not IS_CLI:
             return result(draw_many_codex(STORE, context_ref, symbol, request_id, template_drawings(item)), "template task", chart=WORKBUDDY)
         except Exception as exc: return failure(exc)
 
-    @mcp.tool(name="reopen_chart", meta={"ui": {"resourceUri": APP_RESOURCE_URI}}, structured_output=True)
+    @mcp.tool(name="reopen_chart", meta={"ui": {"resourceUri": APP_RESOURCE_URI}}, structured_output=True,
+              description=(
+                  "Reopen this conversation's original interactive chart by context_ref, including after WorkBuddy restarts.\n"
+                  "Use for a blank or missing panel. No new analysis, price fetch or edit. Never guess a ref or substitute a symbol.\n"
+              ))
     async def reopen_chart(context_ref: str) -> Annotated[types.CallToolResult, ToolOutput]:
-        """Reopen this conversation's original interactive chart by context_ref, including after WorkBuddy restarts.
-        Use for a blank or missing panel. No new analysis, price fetch or edit. Never guess a ref or substitute a symbol.
-        """
         try:
             state = STORE._state(context_ref)
             chart = STORE.chart_payload(context_ref)
