@@ -137,3 +137,31 @@ def test_old_status_cannot_confirm_a_different_revision(store):
         store.acknowledge(ref, tokens[0], rendered=True, rendered_revision=binding[1], rendered_session=binding[2])
     store.acknowledge(ref, tokens[1], rendered=True, rendered_revision=binding[1], rendered_session=binding[2])
     assert store.acknowledge(ref, tokens[1], rendered=False)["ui_receipt"] == "rendered"
+
+
+@pytest.mark.parametrize("lag", [1, 2, 4])
+def test_quarter_recent_truncation(monkeypatch, lag):
+    from tools import fetch
+    import time
+    end = int(time.time())
+    sample = bars() * 10
+    daily = [dict(bar, time=end - (offset + offset // 5 * 2) * 86400)
+             for offset, bar in enumerate(sample)][::-1]
+    monkeypatch.setattr(fetch, "fetch_stock_daily", lambda symbol, limit, adjust:
+                        daily[-limit:] if limit == 880 else daily[:-lag][-limit:])
+    for n in (10, 20, 30):
+        result = fetch._free_stock_candles_result("601899.SH", interval="quarter", interval_value=1,
+                                                  limit=n, adjust="none")
+        assert result["rows"][-1]["time"] == end
+        assert result["rows"][-1]["close"] == daily[-1]["close"]
+        assert result["history_complete"] and len(result["rows"]) == n
+
+
+@pytest.mark.parametrize("message", ["permission required", "upgrade required"])
+@pytest.mark.parametrize("configured", [False, True])
+def test_permission_required_is_not_missing_key(monkeypatch, message, configured):
+    from tools.fetch import _classify_ftshare_error
+    monkeypatch.setenv("FTSHARE_API_KEY", "x" * 32 if configured else "")
+    code, detail = _classify_ftshare_error(RuntimeError(f"HTTP 403 {message}"))
+    assert code == "capability_limited"
+    assert ("当前凭据" if configured else "匿名访问") in detail

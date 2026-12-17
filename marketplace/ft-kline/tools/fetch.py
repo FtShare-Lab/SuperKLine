@@ -1045,16 +1045,16 @@ def _classify_ftshare_error(exc: Exception) -> tuple[str, str]:
     status = str(structured_status) if structured_status is not None else ""
     if status in {"401", "403"}:
         limited = re.search(r"额度|配额|quota|permission|route_not_allowed|权限|订阅|套餐|upgrade|plan", safe_raw, re.IGNORECASE)
-        if not configured_key and not limited:
-            return "auth_required", "本次请求未使用 FtShare Key。请在当前图表设置中配置，或检查插件进程的凭据配置。"
-        if re.search(r"未携带|缺少|missing|required|not provided", raw, re.IGNORECASE):
-            return "auth_required", "FtShare 未收到 API Key，请检查配置后重试。"
-        if configured_key and not limited and re.search(r"格式|非法|invalid|malformed", safe_raw, re.IGNORECASE):
-            return "invalid_key", "FtShare API Key 校验失败，请检查 Key 是否完整后重试。"
         if limited:
             if not configured_key:
                 return "capability_limited", "FtShare 当前匿名访问无权使用此接口；可配置具备相应权限的 Key，或使用其他数据源。"
             return "capability_limited", "FtShare 当前凭据或套餐无权访问此项数据，请检查该接口的访问权限。"
+        if not configured_key:
+            return "auth_required", "本次请求未使用 FtShare Key。请在当前图表设置中配置，或检查插件进程的凭据配置。"
+        if re.search(r"未携带|缺少|missing|required|not provided", safe_raw, re.IGNORECASE):
+            return "auth_required", "FtShare 未收到 API Key，请检查配置后重试。"
+        if re.search(r"格式|非法|invalid|malformed", safe_raw, re.IGNORECASE):
+            return "invalid_key", "FtShare API Key 校验失败，请检查 Key 是否完整后重试。"
         return "auth_required", "FtShare 拒绝了本次请求，请核对凭据和接口权限。"
     if status == "429":
         return "rate_limited", "FtShare 请求过于频繁，请稍后重试。"
@@ -3415,12 +3415,11 @@ def _free_stock_candles_result(
     source_name, source_url = BAOSTOCK_SOURCE, BAOSTOCK_SOURCE_URL
     daily_limit = min(4000, requested * daily_factor + daily_factor)
     raw = fetch_stock_daily(sym, limit=daily_limit, adjust=adjust)
-    if normalized_interval == "quarter" and daily_limit > 880 and (
-        not raw or time.time() - raw[-1]["time"] > 5 * 86400
-    ):
-        # A long history request can be truncated at the recent end. Prefer a
-        # shorter complete tail over stale bars. Never splice adjustment bases.
-        recent = fetch_stock_daily(sym, limit=880, adjust=adjust)
+    # A long query can lose even one recent session without becoming stale.
+    # Compare against the same cached tail used for ten quarterly bars.
+    quarter_tail_limit = 11 * daily_factor
+    if normalized_interval == "quarter" and daily_limit > quarter_tail_limit:
+        recent = fetch_stock_daily(sym, limit=quarter_tail_limit, adjust=adjust)
         if recent and (not raw or recent[-1]["time"] > raw[-1]["time"]):
             overlap = {bar["time"]: bar for bar in raw or [] if bar["time"] >= recent[0]["time"]}
             common = [bar for bar in recent if bar["time"] in overlap]
