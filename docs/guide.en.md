@@ -6,7 +6,7 @@
 
 ## WorkBuddy
 
-[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts with the local marketplace from the `test` branch. After adding it, choose **FtShare → Super K-Line → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
+[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts by adding the remote ZIP marketplace from the `test` branch in WorkBuddy's Bundles tab. Then choose **ftshare → superkline → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
 
 - **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
 - **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.

@@ -1,5 +1,12 @@
 # WorkBuddy 本地验收记录
 
+## 三宿主干净配置首装（2026-12-17）
+
+- WorkBuddy Desktop 5.13.2，macOS arm64。用干净的应用配置和 HOME 启动，未配置 FtShare Key，PATH 仅含系统目录。通过「专家·技能·连接器 → 技能 → 套件 → ＋」添加 `https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip`，安装 `superkline@ftshare`，缓存文件与 `2f45df7` 一致。首次启动从 WorkBuddy 自带的 Node.js 22.23.4 和 Python 3.13.12 准备依赖。新任务请求上证指数日 K，右栏停在「新标签页」，选中「产物」里的「上证指数 · 000001.XSHG」后右栏实际显示图表，共 220 根，2026-01-21 至 2026-12-17。
+- 冷启动协议复验另行屏蔽了 Homebrew、`/usr/local` 和系统 Python 入口，复用 WorkBuddy 自带的运行时。旧启动器无法找到可用 Python，修复后建立独立 venv、加载 TA-Lib，并从 `eastmoney_free` 返回 20 根日线，`resources/read` 返回图表资源。桌面验收和协议复验均在同一台 macOS 机器的隔离配置上进行。WorkBuddy 5.13.2 的 CLI 会把 Git 市场 URL 的 `#test` 原样交给 `git clone`，远程 ZIP 地址在 CLI 和桌面都安装成功。
+- Codex Desktop 26.1212.41730 使用隔离配置，从 `main` 的项目市场安装当前正式版 `superkline@ftshare` 0.8.2。免 FtShare Key 打开上证指数 220 根日线。用户截图显示首张图留在对话里并出现欢迎提示。随后在同一隔离配置切换到从远程市场安装的 `test` 候选包 `2f45df7`，重启后新建本机对话，再请求上证指数日 K。用户确认未点箭头，右栏自动打开，聊天图卡收起为「Opened Super K-Line」。候选包未改版本号，界面仍显示 0.8.2。
+- DeepSeek Harness Desktop 0.3.0-rc.1 使用隔离配置，在「Plugins → Add plugin」输入 npm 包名 `superkline`，安装后点「Enable now」。未重启，未配置 FtShare Key。在原生侧栏搜索 `601899`，显示紫金矿业 232 根日线，2026-01-05 至 2026-12-17。
+
 ## 三宿主主题回归（2026-12-17）
 
 - Codex Desktop 26.1212.41730 使用隔离配置中的候选包。用户在同一张三根合成日线上切换浅色和深色。两张截图中的临时探针均显示宿主传入 72 个样式变量，包含主次背景、边框和文字。图表底色采用宿主的透明背景，文字符合对应模式，网格读到宿主浅色与深色边框值。图表持续显示在原生右栏。

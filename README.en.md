@@ -16,7 +16,7 @@ Without a key, public sources cover selected A-share, Hong Kong and US historica
 | --- | --- |
 | DeepSeek Harness | [Add `superkline` on the Plugins page](#deepseek-harness-desktop-recommended) |
 | Codex | [Copy one command to add the FtShare marketplace and install](#codex) |
-| WorkBuddy | [Import the local test marketplace, then select Install](#workbuddy-desktop-plugin-marketplace) |
+| WorkBuddy | [Paste the remote marketplace address, then select Install](#workbuddy-desktop-plugin-marketplace) |
 
 [![Shanghai Composite daily candles and indicators in Super K-Line](docs/images/superkline/en/chart.png)](docs/images/superkline/en/chart.png)
 
@@ -157,7 +157,7 @@ Market values reflect the local DSH Desktop session at capture time.
 
 ### DeepSeek Harness Desktop (recommended)
 
-Open **Plugins → Add plugin**, paste the npm package name below, and confirm the installation. Enable it and restart if prompted.
+Open **Plugins → Add plugin**, paste the npm package name below, and confirm the installation. Select **Enable now** after installation, and restart if prompted.
 
 ```text
 superkline
@@ -201,11 +201,18 @@ If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-**The current entry is a local test marketplace.** The WorkBuddy marketplace manifest is available on `test`. Add the marketplace once, then select Install in WorkBuddy.
+**Install from the remote test marketplace.** WorkBuddy 5.13.2 on macOS can use its bundled Node.js and Python. Sign in to WorkBuddy first. The first chart needs an internet connection to prepare dependencies. You can try public quotes before configuring an FtShare key.
 
-1. Install Node.js 22.19+ and Python 3.11+. Disable any manual `superkline` connector for this project first. Keep its settings and any independent FtShare data connector.
-2. [Download and extract the `test` branch](https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip). Open **Experts · Skills · Connectors → Skills → Plugins**, select **+** beside the marketplaces, and add the repository root containing `.codebuddy-plugin/marketplace.json`.
-3. Choose `ftshare` and install `superkline`. Check for the skill and the `ft-kline` MCP server. Start a new task and ask “Open 60 daily bars for 601899.SH with Super K-Line.” First use downloads dependencies. The plugin and manual launcher use the same local WorkBuddy settings.
+1. Open **Experts · Skills · Connectors → Skills → Bundles** and select **+** next to the marketplace tabs.
+2. Paste the address below and submit. WorkBuddy downloads the ZIP.
+3. Choose **ftshare → superkline → Install**. Start a new task and ask “Use SuperKLine to open the Shanghai Composite daily chart.”
+4. If the right sidebar stays on the new tab page, select **Shanghai Composite · 000001.XSHG** under **Artifacts**. The stock name may appear as **上证指数**.
+
+```text
+https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip
+```
+
+If you already have a manual SuperKLine connector, keep its configuration and disable it before enabling the marketplace plugin. Keep any independent FtShare data connector enabled. If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.
 
 Manage marketplace installations from WorkBuddy's Installed plugins page. Managed standalone installations can stage an update under **Settings → Version & updates** and load it on reconnect. [Installation sources and updates](docs/guide.en.md)
 

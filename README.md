@@ -16,7 +16,7 @@
 | --- | --- |
 | DeepSeek Harness | [在插件页添加 `superkline`](#deepseek-harness-desktop推荐) |
 | Codex | [复制一条命令，添加 FtShare 市场并安装](#codex) |
-| WorkBuddy | [导入本地测试市场，再点安装](#workbuddy-desktop插件市场) |
+| WorkBuddy | [粘贴远程市场地址，再点安装](#workbuddy-desktop插件市场) |
 
 [![开发版中的上证指数日 K 与指标](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
@@ -157,7 +157,7 @@ Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS
 
 ### DeepSeek Harness Desktop（推荐）
 
-打开 **插件 → 添加插件**，粘贴下面的 npm 包名，确认安装并启用。宿主提示重启时再重启。
+打开 **插件 → 添加插件**，粘贴下面的 npm 包名。安装完成后点击 **立即启用**。宿主提示重启时再重启。
 
 ```text
 superkline
@@ -201,11 +201,18 @@ codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin a
 
 ### WorkBuddy Desktop（插件市场）
 
-**当前入口是本地测试市场。** `main` 尚未提供 WorkBuddy 市场清单。首次需添加本地市场，之后在宿主内点击安装。
+**当前可从远程测试市场安装。** macOS WorkBuddy 5.13.2 可使用宿主自带的 Node.js 和 Python。登录 WorkBuddy 后即可安装，首次开图联网准备依赖。用公开行情体验无需先配置 FtShare Key。
 
-1. 安装 Node.js 22.19+ 和 Python 3.11+。若已手动配置本项目的 `superkline` 连接器，请先停用它，保留原配置。独立的 FtShare 行情连接器可以继续使用。
-2. [下载并解压 `test` 分支](https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip)。在 **专家·技能·连接器 → 技能 → Plugins** 点击市场列表旁的 **＋**，添加包含 `.codebuddy-plugin/marketplace.json` 的仓库根目录。
-3. 选择 `ftshare`，安装 `superkline`，详情中应有技能和 `ft-kline` MCP 服务。新建任务说「用 Super K-Line 打开紫金矿业日线 60 根」。首次使用需联网准备依赖。若只发现技能而没有 ft-kline 工具，完全退出 WorkBuddy 后重新打开并新建任务。插件与手动入口共用 WorkBuddy 的本机保存设置。
+1. 打开 **专家·技能·连接器 → 技能 → 套件**，点市场标签右侧的 **＋**。
+2. 粘贴下方的地址并提交。WorkBuddy 会直接下载 ZIP。
+3. 选 **ftshare → superkline → 安装**。新建任务，发送「用 SuperKLine 打开上证指数日 K」。
+4. 若右栏停在「新标签页」，在该页的 **产物** 下选 **上证指数 · 000001.XSHG**。
+
+```text
+https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip
+```
+
+已有手动 SuperKLine 连接器时，先保留原配置并停用该连接器，避免加载两份。独立的 FtShare 行情连接器可以照常使用。若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
 
 市场安装从 WorkBuddy 已安装插件页管理。托管独立安装可在图表的 **设置 → 版本与更新** 准备升级，下次重连启用新版。[安装来源与升级说明](docs/guide.md)
 
