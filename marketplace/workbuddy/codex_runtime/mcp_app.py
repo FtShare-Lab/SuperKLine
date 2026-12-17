@@ -77,6 +77,7 @@ def _bridge() -> str:
   };
   const consumeDelivery = value => {
     const delivery = extractDelivery(value);
+    if (workBuddy && delivery?.candidate) mark('edit_result_received', delivery.payload.revision);
     return delivery ? deliver(delivery.payload, delivery.candidate) : Promise.resolve();
   };
   // ChatGPT's compatibility bridge preserves the first result here on hosts
@@ -194,8 +195,17 @@ def _bridge() -> str:
       payload.drawing_only = true;
       window.rememberAnalysisCommands?.(payload);
     }
+    if (workBuddy && candidate) mark('edit_draw_begin', payload.revision);
     await window.handleToolResult({ structuredContent: payload });
+    if (workBuddy && candidate) mark('edit_draw_end', payload.revision);
     lastDeliveryKey = deliveryKey;
+    if (workBuddy && candidate) {
+      // The mounted frame already owns this context. A separate context
+      // observation must not gate the committed edit's render receipt.
+      await confirmEdit(payload, candidate, targets);
+      await refreshObservation().catch(console.warn);
+      return;
+    }
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
@@ -212,8 +222,8 @@ def _bridge() -> str:
   // Per-frame, bounded diagnostics. Never persist task or chart identifiers.
   const lifecycle = [];
   let eventNumber = 0;
-  const mark = event => {
-    lifecycle.push({at: Date.now(), seq: ++eventNumber, event});
+  const mark = (event, revision) => {
+    lifecycle.push({at: Date.now(), seq: ++eventNumber, event, ...(revision ? {revision} : {})});
     if (lifecycle.length > 32) lifecycle.shift();
   };
   let epoch = 0, detachLifecycle, resumePanel;
@@ -262,20 +272,28 @@ def _bridge() -> str:
     if (checking || !checkActive || window.__DSH_KLINE_DISPOSED__) return;
     const started = epoch;
     checking = true;
+    let watchingEdit = false;
     try {
       if (document.hidden || !current?.context_ref) return;
       const panelRendered = !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current);
+      const visibleInline = !panelStatus && (!summary || summary.hidden) && inViewport === true &&
+        !!window.__DSH_KLINE_RENDERED__?.(current);
+      watchingEdit = (visibleInline || (panelRendered && tabsLoaded)) &&
+        historySession === current.chart_session;
       const result = await action('observe', {
         context_ref: current.context_ref, check_edit: true,
         include_history: historySession !== current.chart_session,
         panel: !!panelStatus, panel_rendered: panelRendered,
         include_tabs: !!panelStatus && !tabsLoaded,
-        wait_for_edit: panelRendered && tabsLoaded && historySession === current.chart_session,
+        wait_for_edit: watchingEdit,
         session: current.chart_session,
       });
       if (started !== epoch || !checkActive || document.hidden || current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
       if (!result?.ok) { foldInline(false); showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
+      if (result.candidate_chart_session && next?.context_ref === current.context_ref) {
+        mark('edit_observe_received', next.revision);
+      }
       const en = hostElement.lang.startsWith('en');
       snapshotLabel = result.snapshot_warning ? (en ? 'Not saved · ' : '未保存 · ') :
         result.restored_snapshot_at ? (en ? 'Snapshot · ' : '快照 · ') : '';
@@ -326,7 +344,9 @@ def _bridge() -> str:
       // generation owns the timer, even if an older read eventually returns.
       if (started === epoch) {
         checking = false;
-        if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 150 : 3500);
+        if (checkActive && !window.__DSH_KLINE_DISPOSED__) {
+          checkTimer = setTimeout(checkEdit, watchingEdit ? 150 : panelStatus ? 700 : 3500);
+        }
       }
     }
   };
@@ -512,10 +532,18 @@ def _bridge() -> str:
     // Confirm only the matching, visible SDK overlays, including on tab return.
     await new Promise(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)));
     if (document.hidden || window.__DSH_KLINE_DISPOSED__ || window.__DSH_CHART_SESSION__ !== payload ||
-        !window.__DSH_KLINE_RENDERED__?.(payload, targets)) return;
+        !window.__DSH_KLINE_RENDERED__?.(payload, targets)) {
+      if (workBuddy) mark('edit_render_deferred', payload.revision);
+      return;
+    }
     args.rendered_revision = payload.revision;
     args.rendered_session = payload.chart_session;
-    if (workBuddy) args.display = displayReport();
+    if (workBuddy) {
+      mark('edit_ack_sent', payload.revision);
+      args.display = displayReport();
+      args.surface = hostContext.displayMode;
+      args.lifecycle = lifecycle.slice(-8);
+    }
     const receipt = await action('ack_render', args).catch(() => null);
     if (window.__DSH_CHART_SESSION__ !== payload || window.__DSH_KLINE_DISPOSED__) return;
     if (receipt?.ui_receipt === 'rendered') {
@@ -608,6 +636,7 @@ def _bridge() -> str:
           window.__DSH_CHART_SESSION__ = next;
           initialEdit = result.apply_status === 'applied' && result.candidate_chart_session
             ? {payload:next, candidate:result.candidate_chart_session} : null;
+          if (initialEdit) mark('edit_observe_received', next.revision);
           buffered = null;
         }
         mark(next ? 'rehydrated' : 'current');

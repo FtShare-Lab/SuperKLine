@@ -83,8 +83,14 @@ def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bo
     surface = payload.get("chart_payload") or payload
     chart = chart and bool(surface.get("context_ref")) and isinstance(surface.get("chartCommands"), list)
     meta = APP_META if chart and not IS_CLI else None
-    if meta and open_panel and WORKBUDDY and _auto_panel():
-        meta = {**meta, "workbuddy": {"ui": {"launchSurface": "panel"}}}
+    if meta and open_panel and WORKBUDDY:
+        # WorkBuddy 5.13.2 titles MCP artifacts from result metadata.
+        # Keep protocol tool names and existing chart identities unchanged.
+        parts = (" ".join(str(surface.get(field) or "").split())[:48] for field in ("name", "symbol"))
+        title = " · ".join(dict.fromkeys(part for part in parts if part))
+        meta = {**meta, "workbuddy.ai/artifact": {"title": title or "Super K-Line"}}
+        if _auto_panel():
+            meta["workbuddy"] = {"ui": {"launchSurface": "panel"}}
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], structuredContent=payload,
                                 _meta=meta, isError=error)
 
@@ -281,9 +287,13 @@ async def _drawing_result(data, label):
     if WORKBUDDY and data.get("candidate_chart_session") and data.get("state_commit"):
         ref = data["context_ref"]
         state = STORE._state(ref)
-        panel = state.panel_seen
-        live = panel and panel[0] in state.app_instances and time.monotonic() - panel[2] < 4
-        status = await _edit_receipt(ref, data["candidate_chart_session"], 2200 if live else 0)
+        # A recent visibility receipt does not prove that WorkBuddy can
+        # deliver another App call while a model tool is awaiting its result.
+        watching = any(owner in state.app_instances and revision == state.revision - 1
+                       for owner, (_, revision) in state.workbuddy_edit_watchers.items())
+        if hasattr(STORE, "record_edit_stage"):
+            STORE.record_edit_stage(state, "edit_commit_wait" if watching else "edit_commit_no_watcher")
+        status = await _edit_receipt(ref, data["candidate_chart_session"], 2200 if watching else 0)
         data = {**data, **status}
         if not status["current_edit"]:
             data.pop("chart_payload", None)
@@ -294,6 +304,8 @@ async def _drawing_result(data, label):
             label += " · 界面渲染失败"
         else:
             label += " · 等待图表自动确认"
+        if status["current_edit"] and hasattr(STORE, "record_edit_stage"):
+            STORE.record_edit_stage(state, "edit_reply_" + status["ui_receipt"])
     return result(data, label, chart=WORKBUDDY)
 
 
@@ -713,19 +725,29 @@ if not IS_CLI:
                 data = {"ok": True, "chart_payload": STORE.chart_payload(ref, app_instance=app_instance)}
             elif action == "observe":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
+                _record_display(state, app_instance, arguments.get("display"))
+                displayed = state.display_receipts.get(app_instance)
+                visible_chart = (displayed and displayed[:2] == (state.chart_session, state.revision)
+                                 and displayed[4] is True and time.monotonic() - displayed[2] < 4)
                 if (WORKBUDDY and arguments.get("wait_for_edit") is True
-                        and arguments.get("check_edit") is True and arguments.get("panel") is True
-                        and arguments.get("panel_rendered") is True
+                        and arguments.get("check_edit") is True
+                        and (visible_chart or (arguments.get("panel") is True and arguments.get("panel_rendered") is True))
                         and arguments.get("session") == state.chart_session):
                     # Wait on this panel's version so a commit need not wait
                     # for the browser's next polling interval. Release the
                     # event loop to serve the commit and later render receipt.
                     session = state.chart_session
                     deadline = time.monotonic() + 1.2
-                    while state.chart_session == session and time.monotonic() < deadline:
-                        await asyncio.sleep(0.04)
-                        state = STORE._state(state.context_ref, app_instance=app_instance)
-                _record_display(state, app_instance, arguments.get("display"))
+                    watchers = state.workbuddy_edit_watchers
+                    watch = (object(), state.revision)
+                    watchers[app_instance] = watch
+                    try:
+                        while state.chart_session == session and time.monotonic() < deadline:
+                            await asyncio.sleep(0.04)
+                            state = STORE._state(state.context_ref, app_instance=app_instance)
+                    finally:
+                        if watchers.get(app_instance) == watch:
+                            watchers.pop(app_instance, None)
                 if WORKBUDDY and hasattr(STORE, "record_frame"):
                     STORE.record_frame(state, app_instance, arguments.get("surface"), arguments.get("lifecycle"))
                 selected = arguments.get("selected_drawing_id")
@@ -774,6 +796,8 @@ if not IS_CLI:
                     if current and changed:
                         data.update(candidate_chart_session=current.token, apply_status="applied",
                                     chart_payload=STORE.chart_payload(state.context_ref))
+                        if hasattr(STORE, "record_edit_stage"):
+                            STORE.record_edit_stage(state, "edit_observe_reply_panel" if arguments.get("panel") is True else "edit_observe_reply_inline")
             elif action == "close": STORE.close(str(arguments.get("context_ref") or ""), app_instance=app_instance); data = {"ok": True}
             elif action == "sync_chart_view":
                 context_ref = _app_context(arguments, app_instance)
@@ -835,10 +859,17 @@ if not IS_CLI:
                     raise LineError("chart_context_revision_conflict", "请重新打开图表后确认当前版本。")
                 ref = _app_context(arguments, app_instance)
                 display = arguments.pop("display", None)
+                if WORKBUDDY and hasattr(STORE, "record_edit_stage"):
+                    state = STORE._state(ref)
+                    STORE.record_frame(state, app_instance, arguments.pop("surface", None), arguments.pop("lifecycle", None))
+                    if arguments["rendered_revision"] == state.revision and arguments["rendered_session"] == state.chart_session:
+                        STORE.record_edit_stage(state, "edit_ack_arrived")
                 data = STORE.acknowledge(**arguments)
                 if data["ui_receipt"] == "rendered" and data["current_edit"]:
                     if WORKBUDDY:
                         _record_display(STORE._state(ref), app_instance, display)
+                        if hasattr(STORE, "record_edit_stage"):
+                            STORE.record_edit_stage(STORE._state(ref), "edit_ack_saved")
                     candidate = STORE._state(ref).candidates[data["candidate_chart_session"]]
                     if candidate.edit["kind"] == "drawing_history":
                         event = candidate.edited_payload["drawing_history_event"]
@@ -890,7 +921,7 @@ if not IS_CLI:
                     "fetch_comparison_candles": fetch_comparison_candles,
                 }[action]
                 with _session_credential(context_ref): data = market_action(**arguments)
-            return result(data, "app action ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False), chart=True)
+            return result(data, "app action ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False), chart=True, open_panel=action == "open_panel")
         except Exception as exc:
             return failure(exc)
 

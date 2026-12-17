@@ -211,6 +211,7 @@ class ChartState:
     restored_at: int | None = None
     save_failed: bool = False
     panel_seen: tuple[str, str, float] | None = None
+    workbuddy_edit_watchers: dict[str, tuple[object, int]] = field(default_factory=dict)
     display_receipts: dict[str, tuple[str, int, float, str, bool | None]] = field(default_factory=dict)
     panel_launch_until: float = 0.0
     panel_launch_revision: int = 0

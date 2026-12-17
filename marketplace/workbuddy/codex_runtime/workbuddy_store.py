@@ -22,7 +22,9 @@ MAX_BYTES = 8 * 1024 * 1024
 MAX_CHARTS = 64
 _FRAME_EVENTS = frozenset({"top", "iframe", "child-frame", "result", "waiting-for-result",
                            "checking", "rehydrated", "current", "unconfirmed",
-                           "mount", "pagehide", "pageshow", "hidden", "visible", "manual"})
+                           "mount", "pagehide", "pageshow", "hidden", "visible", "manual",
+                           "edit_result_received", "edit_observe_received", "edit_draw_begin",
+                           "edit_draw_end", "edit_render_deferred", "edit_ack_sent"})
 RETENTION = 7 * 86400
 _FIELDS = {"symbol", "name", "interval", "interval_value", "adjust", "range_key",
            "provider", "volume_unit", "chartCommands", "indicators", "indicators_explicit", "data_meta", "dataMeta"}
@@ -92,16 +94,25 @@ class WorkBuddyStore(CodexChartStore):
         except (OSError, sqlite3.Error):
             self.disabled = True
 
+    def _trace(self, state):
+        key = _digest(state.context_ref)
+        trace = self._traces.setdefault(key, {"frames": {}, "events": deque(maxlen=48), "next": 0})
+        self._traces.move_to_end(key)
+        if len(self._traces) > MAX_CHARTS:
+            self._traces.popitem(last=False)
+        return trace
+
+    def record_edit_stage(self, state, event):
+        self._trace(state)["events"].append({
+            "revision": state.revision, "event": event, "at_ms": time.time_ns() // 1_000_000,
+        })
+
     def record_frame(self, state, owner, surface, events):
         if not owner or owner not in state.app_instances or not isinstance(events, list):
             return
         if surface not in ("inline", "fullscreen", "panel"):
             return
-        key = _digest(state.context_ref)
-        trace = self._traces.setdefault(key, {"frames": {}, "events": deque(maxlen=24), "next": 0})
-        self._traces.move_to_end(key)
-        if len(self._traces) > MAX_CHARTS:
-            self._traces.popitem(last=False)
+        trace = self._trace(state)
         frames = trace["frames"]
         identity = _digest(owner)
         if identity not in frames:
@@ -118,7 +129,11 @@ class WorkBuddyStore(CodexChartStore):
                     or not 0 < at < 2**53 or not isinstance(event, str) or event not in _FRAME_EVENTS):
                 continue
             frame[1] = seq
-            trace["events"].append({"frame": frame[0], "surface": surface, "event": event, "at_ms": at})
+            entry = {"frame": frame[0], "surface": surface, "event": event, "at_ms": at}
+            revision = item.get("revision")
+            if event.startswith("edit_") and type(revision) is int and 0 < revision <= state.revision:
+                entry["revision"] = revision
+            trace["events"].append(entry)
 
     def close(self, context_ref, *, app_instance=None):
         state = self._items.get(context_ref)

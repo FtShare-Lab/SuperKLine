@@ -73,7 +73,8 @@ def test_workbuddy_invalid_expired_and_conflicting_snapshots(tmp_path):
         assert db.execute("SELECT count(*) FROM charts").fetchone()[0] == 0
 
 
-def test_waiting_panel_receives_commit_before_model_result(monkeypatch, tmp_path):
+@pytest.mark.parametrize("panel_visible", [True, False])
+def test_waiting_chart_receives_commit_before_model_result(monkeypatch, tmp_path, panel_visible):
     import asyncio
     import codex_server as server
 
@@ -82,8 +83,11 @@ def test_waiting_panel_receives_commit_before_model_result(monkeypatch, tmp_path
     monkeypatch.setattr(server, "STORE", store)
     chart = store.create(payload())
     panel = "wb-receipt-panel"
+    surface = "fullscreen" if panel_visible else "inline"
     args = dict(context_ref=chart.context_ref, session=chart.chart_session,
-                check_edit=True, panel=True, panel_rendered=True)
+                check_edit=True, panel=panel_visible, panel_rendered=panel_visible,
+                display=dict(session=chart.chart_session, revision=chart.revision,
+                             symbol="TEST.X", rendered=True, visible=True, surface=surface))
 
     async def exercise():
         await server.ft_kline_app_action("observe", args, panel)
@@ -99,10 +103,33 @@ def test_waiting_panel_receives_commit_before_model_result(monkeypatch, tmp_path
         assert delivery["candidate_chart_session"] == token
         assert delivery["chart_session"] == chart.chart_session
         assert not status.done()
-        confirm(store, chart, token)
+        receipt = await server.ft_kline_app_action("ack_render", {
+            "context_ref": chart.context_ref, "candidate_chart_session": token,
+            "rendered": True, "rendered_revision": chart.revision, "rendered_session": chart.chart_session,
+            "surface": surface,
+            "lifecycle": [{"seq": 1, "at": 123, "event": "edit_ack_sent", "revision": chart.revision, "extra": token}],
+        }, panel)
+        assert not receipt.isError
         result = (await status).structuredContent
         assert result["ui_receipt"] == "rendered"
         assert result["can_undo"]
+        events = store.frame_events(chart.context_ref)
+        assert [event["event"] for event in events] == [
+            "edit_commit_wait",
+            "edit_observe_reply_panel" if panel_visible else "edit_observe_reply_inline", "edit_ack_sent",
+            "edit_ack_arrived", "edit_ack_saved", "edit_reply_rendered",
+        ]
+        assert all(event["revision"] == chart.revision for event in events)
+        assert token not in str(events)
+        assert not chart.workbuddy_edit_watchers
+        # A reported panel/visible chart with no in-flight observation must
+        # not spend the full confirmation window waiting for host delivery.
+        token = add_line(store, chart, 111)
+        pending = await asyncio.wait_for(server._drawing_result(
+            {"state_commit": True, "context_ref": chart.context_ref,
+             "candidate_chart_session": token}, "edit"), timeout=0.5)
+        assert pending.structuredContent["ui_receipt"] == "not_reported"
+        assert store.frame_events(chart.context_ref)[-2]["event"] == "edit_commit_no_watcher"
 
     asyncio.run(exercise())
 
@@ -416,7 +443,6 @@ def test_workbuddy_only_unmounted_analysis_can_pass_launch_to_first_edit(tmp_pat
 
 def test_live_panel_ack_is_returned_with_commit(tmp_path, monkeypatch):
     import asyncio
-    import time
     import codex_server as server
 
     store = WorkBuddyStore(tmp_path)
@@ -426,13 +452,18 @@ def test_live_panel_ack_is_returned_with_commit(tmp_path, monkeypatch):
     ref = state.context_ref
     owner = "wb-panel-receipt"
     store.claim(ref, owner)
-    state.panel_seen = (owner, state.chart_session, time.monotonic())
     token = store.prepare(ref, state.revision, state.chart_session, "TEST.X", "draw-once",
                           {"kind": "horizontal_line", "action": "create", "price": 110})["candidate_chart_session"]
 
     async def exercise():
-        committing = asyncio.create_task(server.apply_chart_edit(ref, token))
+        observing = asyncio.create_task(server.ft_kline_app_action("observe", {
+            "context_ref": ref, "session": state.chart_session, "check_edit": True,
+            "panel": True, "panel_rendered": True, "wait_for_edit": True,
+        }, owner))
         await asyncio.sleep(0)
+        committing = asyncio.create_task(server.apply_chart_edit(ref, token))
+        observed = (await observing).structuredContent
+        assert observed["candidate_chart_session"] == token
         assert not committing.done()
         report = dict(session=state.chart_session, revision=state.revision, symbol="TEST.X",
                       surface="fullscreen", rendered=True, visible=True)
@@ -566,10 +597,13 @@ def test_workbuddy_prepared_is_not_waiting_for_render(tmp_path, monkeypatch):
 def test_panel_hint_only_for_requested_workbuddy_opens(monkeypatch):
     import codex_server as server
     monkeypatch.setattr(server, "IS_CLI", False)
-    chart = {**payload(), "context_ref": "synthetic"}
+    chart = {**payload(), "context_ref": "synthetic", "name": "Test stock"}
     for wb, surface, request, expected in [(True, "panel", True, True), (True, "inline", True, False),
                                            (True, "panel", False, False), (False, "panel", True, False)]:
         monkeypatch.setattr(server, "WORKBUDDY", wb)
         monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", surface)
         result = server.result(chart, "open", chart=True, open_panel=request)
         assert ("workbuddy" in result.meta) == expected
+        assert result.meta.get("workbuddy.ai/artifact") == (
+            {"title": "Test stock · TEST.X"} if wb and request else None
+        )
