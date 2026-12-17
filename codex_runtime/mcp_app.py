@@ -388,6 +388,7 @@ def _bridge() -> str:
       }
     };
   };
+  let confirmedPayload;
   const confirmEdit = async (payload, candidate, targets) => {
     if (!candidate || window.__DSH_CHART_SESSION__ !== payload) return;
     const args = {context_ref: payload.context_ref, candidate_chart_session: candidate, rendered: true};
@@ -401,6 +402,7 @@ def _bridge() -> str:
     const receipt = await action('ack_render', args).catch(() => null);
     if (window.__DSH_CHART_SESSION__ !== payload || window.__DSH_KLINE_DISPOSED__) return;
     if (receipt?.ui_receipt === 'rendered') {
+      confirmedPayload = payload;
       window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
       if (receipt.drawing_history) window.restoreConfirmedHistory?.(receipt.drawing_history);
     } else {
@@ -417,10 +419,41 @@ def _bridge() -> str:
     if (active !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__ ||
         result?.apply_status !== 'applied' || result.context_ref !== active.context_ref) return;
     if (result.chart_session === active.chart_session && result.revision === active.revision) {
-      await confirmEdit(active, result.candidate_chart_session);
+      if (active !== confirmedPayload) await confirmEdit(active, result.candidate_chart_session);
     } else if (result.chart_payload && result.revision > active.revision) {
       await deliver(result.chart_payload, result.candidate_chart_session);
     }
+  };
+  // Codex may keep the original analysis card visible without delivering
+  // model-originated edits to it. Observe only while the chart is on screen.
+  let stopObserving;
+  const watchVisibleChart = () => {
+    if (!window.IntersectionObserver) return;
+    let visible = false, running = false, timer;
+    const poll = async () => {
+      if (!visible || running || document.hidden || window.__DSH_KLINE_DISPOSED__) return;
+      running = true;
+      try { await recoverEdit(); }
+      catch (error) { console.warn(error); }
+      finally {
+        running = false;
+        if (visible && !document.hidden && !window.__DSH_KLINE_DISPOSED__) timer = setTimeout(poll, 2500);
+      }
+    };
+    const refresh = () => { clearTimeout(timer); void poll(); };
+    const observer = new window.IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      refresh();
+    });
+    observer.observe(document.documentElement);
+    document.addEventListener('visibilitychange', refresh);
+    stopObserving = () => {
+      visible = false;
+      clearTimeout(timer);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', refresh);
+    };
+    window.addEventListener('pagehide', stopObserving, {once:true});
   };
   const syncCredentialPresentation = () => {
     // Re-apply the host-specific credential controls after mounting.
@@ -436,12 +469,12 @@ def _bridge() -> str:
       const live = await refreshObservation(true).catch(console.warn);
       if (panelButton && !initialEdit && live?.launch_panel && !document.hidden &&
           !window.__DSH_KLINE_DISPOSED__ && hostContext.displayMode === 'inline' &&
-          window.__DSH_CHART_SESSION__ === chart && chart?.revision === 1 &&
+          window.__DSH_CHART_SESSION__ === chart &&
           live.context_ref === chart.context_ref && live.chart_session === chart.chart_session) {
         panelButton.click();
       }
       if (!workBuddy) {
-        document.addEventListener?.('visibilitychange', recoverEdit);
+        if (!window.IntersectionObserver) document.addEventListener?.('visibilitychange', recoverEdit);
         if (live?.revision > chart?.revision) await recoverEdit();
       }
       if (initialEdit) {
@@ -449,6 +482,7 @@ def _bridge() -> str:
         initialEdit = null;
         await confirmEdit(edit.payload, edit.candidate);
       }
+      if (!workBuddy) watchVisibleChart();
       if (workBuddy) {
         let observer;
         if (panelStatus) startChecks();
@@ -491,6 +525,7 @@ def _bridge() -> str:
     if (message.method === 'ui/notifications/host-context-changed') { hostContext = { ...hostContext, ...message.params }; hostElement.lang = hostContext.locale || navigator.language || 'en'; hostElement.dataset.theme = hostContext.theme || ''; if (workBuddy && message.params?.displayMode) setFocus(enlarged || hostContext.displayMode === 'fullscreen'); updateExpand(); }
     if (message.method === 'ui/resource-teardown' && message.id != null) {
       if (workBuddy) stopChecks();
+      else stopObserving?.();
       const ref = window.__DSH_CHART_SESSION__?.context_ref; if (ref) void action('close', { context_ref: ref }).catch(() => {});
       for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('App closed')); } pending.clear();
       window.__DSH_KLINE_DISPOSED__ = true; post({ id: message.id, result: {} });

@@ -452,3 +452,53 @@ test('a late horizontal candidate cannot replace a price entered during lookup',
   assert.equal(selected,false)
   assert.equal(state.busy,false)
 })
+
+test('Codex visible original chart receives a commit without a new tool card and stops on teardown', async () => {
+  const { runInNewContext } = await import('node:vm')
+  const initial = {context_ref:'chart', chart_session:'s1', symbol:'TEST.X', interval:'day', revision:1, chartCommands:[]}
+  const edited = {...initial, chart_session:'s2', revision:2}
+  const listeners = new Map(), timers = new Map(), renders = [], receipts = []
+  let intersect, disconnected = false, serial = 0, checks = 0
+  const parent = {postMessage(message) {
+    if (!message.id || !message.method) return
+    const args = message.params.arguments
+    let result = {structuredContent:{...initial, ok:true}}
+    if (message.method === 'ui/initialize') result = {toolResult:{structuredContent:initial}}
+    if (args?.arguments?.check_edit) {
+      checks++
+      result = {structuredContent:{...edited, ok:true, chart_payload:edited, candidate_chart_session:'candidate',apply_status:'applied'}}
+    }
+    if (args?.action === 'ack_render') {
+      receipts.push(args.arguments.rendered_revision)
+      result = {structuredContent:{ok:true,ui_receipt:'rendered'}}
+    }
+    queueMicrotask(()=>listeners.get('message')({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
+  }}
+  const document = {readyState:'complete',hidden:false,documentElement:{},createElement:()=>({dataset:{}}),
+    addEventListener:(k,v)=>listeners.set(k,v),removeEventListener:k=>listeners.delete(k)}
+  const window = {parent,fetch(){},addEventListener:(k,v)=>listeners.set(k,v),
+    IntersectionObserver:class {constructor(fn){intersect=fn} observe(){} disconnect(){disconnected=true}},
+    requestAnimationFrame:fn=>fn(),__DSH_KLINE_RENDERED__:p=>p===edited,
+    handleToolResult:async result=>renders.push(result.structuredContent.revision)}
+  runInNewContext(bridgeSource(),{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,Response,
+    setTimeout(fn){timers.set(++serial,fn);return serial},clearTimeout:id=>timers.delete(id)})
+  await window.__FT_KLINE_APP__.ready
+  await window.__FT_KLINE_APP__.mounted()
+  intersect([{isIntersecting:false}])
+  assert.equal(checks,0)
+  intersect([{isIntersecting:true}])
+  await new Promise(setImmediate)
+  assert.deepEqual(renders,[2])
+  assert.deepEqual(receipts,[2])
+  document.hidden=true
+  listeners.get('visibilitychange')()
+  assert.equal(timers.size,0)
+  document.hidden=false
+  listeners.get('visibilitychange')()
+  await new Promise(setImmediate)
+  assert.equal(checks,2)
+  assert.deepEqual(receipts,[2])
+  listeners.get('message')({source:parent,data:{jsonrpc:'2.0',id:99,method:'ui/resource-teardown'}})
+  assert.ok(disconnected)
+  assert.equal(timers.size,0)
+})

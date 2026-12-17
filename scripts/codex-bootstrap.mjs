@@ -61,7 +61,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
       // Only explicit chart opens may opt into the task panel. Edits follow
       // their existing chart and data-only calls never claim a surface.
       if (mode === 'desktop' && env.FT_KLINE_WORKBUDDY_SURFACE === 'panel' &&
-          ['analyze_kline', 'analyze_kline_rows'].includes(tool.name)) {
+          ['analyze_kline', 'analyze_kline_rows', 'reopen_chart'].includes(tool.name)) {
         copy._meta = { ...tool._meta, workbuddy: { ui: { launchSurface: 'panel' } } }
       }
       // WorkBuddy mounts a separate view for a tool with a declared resource.

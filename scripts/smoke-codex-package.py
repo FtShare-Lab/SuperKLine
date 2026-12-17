@@ -136,9 +136,15 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
             operation = {"context_ref": context_ref, "candidate_chart_session": batch["candidate_chart_session"]}
             committed = request("tools/call", {"name": "apply_chart_edit", "arguments": operation})
             assert committed["structuredContent"]["state_commit"]
-            status = request("tools/call", {"name": "get_chart_edit_status", "arguments": operation})["structuredContent"]
+            assert bool(committed.get("_meta")) is workbuddy
+            readback = request("tools/call", {"name": "get_chart_edit_status", "arguments": operation})
+            status = readback["structuredContent"]
+            assert not readback.get("_meta") and "chart_payload" not in status
             assert status["ui_receipt"] == "not_reported" and status["history_state"] == "awaiting_confirmation"
             assert not status["history_session"]
+            reopened = request("tools/call", {"name": "reopen_chart", "arguments": {"context_ref": context_ref}})["structuredContent"]
+            assert reopened["chart_payload"]["context_ref"] == context_ref and reopened["current_edit"]
+            assert reopened["ui_receipt"] == "not_reported" and not reopened["history_session"]
             print("PASS packed TA batch without UI receipt:", "WorkBuddy" if workbuddy else "Codex")
     finally:
         process.stdin.close()

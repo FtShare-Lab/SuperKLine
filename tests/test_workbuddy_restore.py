@@ -261,3 +261,38 @@ assert info['configured'] == info['persistent'] == (sys.argv[1] != 'none')
     assert not path.exists()
     assert server._credential_choice(first.context_ref)[1] == "none"
     fresh(host, "none")
+
+
+def test_reopen_original_after_restart(monkeypatch, tmp_path):
+    import asyncio
+    import codex_server as server
+
+    original = WorkBuddyStore(tmp_path)
+    state = original.create(payload())
+    old = add_line(original, state)
+    confirm(original, state, old)
+    restarted = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "STORE", restarted)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", "panel")
+
+    def reopen(ref):
+        return asyncio.run(server.reopen_chart(ref))
+
+    assert reopen("unknown").isError
+    response = reopen(state.context_ref)
+    data = response.structuredContent
+    assert response.meta and data["restored_snapshot_at"]
+    assert data["chart_payload"]["context_ref"] == state.context_ref
+    assert data["revision"] > state.revision and "candidate_chart_session" not in data
+    assert restarted.context(state.context_ref)["drawings"] == original.context(state.context_ref)["drawings"]
+    current = restarted._state(state.context_ref)
+    assert current.panel_launch_until > 0
+    args = {"context_ref": state.context_ref, "mount_session": current.chart_session}
+    mount = asyncio.run(server.ft_kline_app_action("observe", args, "wb-reopen-panel"))
+    assert mount.structuredContent["launch_panel"]
+    token = add_line(restarted, current, 111)
+    revision = current.revision
+    pending = reopen(state.context_ref).structuredContent
+    assert pending["candidate_chart_session"] == token and pending["ui_receipt"] == "not_reported"
+    assert pending["revision"] == current.revision == revision

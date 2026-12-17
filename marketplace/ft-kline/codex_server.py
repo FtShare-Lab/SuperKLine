@@ -178,12 +178,18 @@ def _host_settings(state, action, arguments):
             "key_echoed": False}
 
 
+def _current_commit(state):
+    return next((candidate for candidate in reversed(state.candidates.values())
+                 if candidate.status == "applied" and candidate.revision + 1 == state.revision), None)
+
+
 def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None = None) -> dict[str, Any]:
     payload = analysis.pop("chart_payload", None)
     if not analysis.get("ok") or not isinstance(payload, dict): return analysis
     state = STORE.create(payload, inherit_context_ref=inherit_context_ref)
     if WORKBUDDY and os.environ.get("FT_KLINE_WORKBUDDY_SURFACE") == "panel":
         state.panel_launch_until = time.monotonic() + 60
+        state.panel_launch_revision = state.revision
     analysis.update(STORE.chart_payload(state.context_ref))
     analysis["chart_ready"] = True
     analysis["chart_host"] = {"ok": True, "mode": "mcp_apps_memory"}
@@ -396,8 +402,32 @@ if not IS_CLI:
         try:
             item = next((item for item in template_state.get("templates", []) if item["name"] == name), None)
             if item is None: raise LineError("template_not_found", "请先读取或保存模板。")
-            return result(draw_many_codex(STORE, context_ref, symbol, request_id, template_drawings(item)), "template task", chart=True)
+            return result(draw_many_codex(STORE, context_ref, symbol, request_id, template_drawings(item)), "template task", chart=WORKBUDDY)
         except Exception as exc: return failure(exc)
+
+    @mcp.tool(name="reopen_chart", meta={"ui": {"resourceUri": APP_RESOURCE_URI}}, structured_output=True)
+    async def reopen_chart(context_ref: str) -> Annotated[types.CallToolResult, ToolOutput]:
+        """Reopen this conversation's original interactive chart by context_ref, including after WorkBuddy restarts.
+        Use for a blank or missing panel. No new analysis, price fetch or edit. Never guess a ref or substitute a symbol.
+        """
+        try:
+            state = STORE._state(context_ref)
+            chart = STORE.chart_payload(context_ref)
+            data = {"ok": True, "context_ref": context_ref, "symbol": chart["symbol"],
+                    "revision": state.revision, "chart_ready": True, "chart_payload": chart}
+            if WORKBUDDY:
+                if state.restored_at:
+                    data["restored_snapshot_at"] = state.restored_at
+                if os.environ.get("FT_KLINE_WORKBUDDY_SURFACE") == "panel":
+                    state.panel_launch_until = time.monotonic() + 60
+                    state.panel_launch_revision = state.revision
+            # Only the current commit may be confirmed by the remounted view.
+            current = _current_commit(state)
+            if current:
+                data.update(STORE.status(context_ref, current.token))
+            return result(data, "reopen_chart ok", chart=True)
+        except Exception as exc:
+            return failure(exc)
 
     @mcp.tool(name="get_chart_context", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
     async def get_chart_context(context_ref: str, wait_for_stable: bool = True, detail: Literal["summary", "full", "ohlcv"] = "summary",
@@ -451,8 +481,8 @@ if not IS_CLI:
     @mcp.tool(name="draw_chart", structured_output=True)
     async def draw_chart(context_ref: str, symbol: str, request_id: str,
                          drawings: Annotated[list[DrawingRequest], Field(min_length=1, max_length=8)]) -> Annotated[types.CallToolResult, ToolOutput]:
-        """Analyze and draw 1–8 explicitly requested tools in one guarded task. Stable request_id prevents duplicates. Each tool uses shared analysis and reports applied/no_candidate. State commit and optional App receipt do not prove visible pixels. No fetching or guessed anchors. ABC interpretation records price geometry, not Elliott subwave or wave-completion validation; failed review sequences are not drawable candidates."""
-        try: return result(draw_many_codex(STORE, context_ref, symbol, request_id, drawings), "drawing task completed; check item outcomes", chart=True)
+        """Automatic candidates only. For an exact price use prepare_chart_edit with horizontal_line and price, never a numeric label. Analyze and draw 1–8 requested tools in one guarded task. Stable request_id prevents duplicates. Each tool uses shared analysis and reports applied/no_candidate. State commit and optional App receipt do not prove visible pixels. No fetching or guessed anchors. ABC interpretation records price geometry, not Elliott subwave or wave-completion validation; failed review sequences are not drawable candidates."""
+        try: return result(draw_many_codex(STORE, context_ref, symbol, request_id, drawings), "drawing task completed; check item outcomes", chart=WORKBUDDY)
         except (LineError, ValueError, TypeError) as exc: return failure(exc)
 
     @mcp.tool(name="prepare_chart_edit", structured_output=True,
@@ -470,7 +500,7 @@ if not IS_CLI:
 
     @mcp.tool(name="apply_chart_edit", structured_output=True)
     async def apply_chart_edit(context_ref: str, candidate_chart_session: str) -> Annotated[types.CallToolResult, ToolOutput]:
-        try: return result(STORE.apply(context_ref, candidate_chart_session), "apply_chart_edit committed; UI receipt pending", chart=True)
+        try: return result(STORE.apply(context_ref, candidate_chart_session), "apply_chart_edit committed; UI receipt pending", chart=WORKBUDDY)
         except LineError as exc:
             if exc.code == "chart_context_unavailable":
                 return result({"ok": False, "error": exc.code, "apply_status": "outcome_unknown", "retry_mutation": False,
@@ -485,16 +515,8 @@ if not IS_CLI:
         if wait_ms: await asyncio.sleep(wait_ms / 1000)
         try:
             status = STORE.status(context_ref, candidate_chart_session)
-            # A status result can become the App's initial delivery. Include the
-            # current committed chart so that a fresh view can restore it; never
-            # render an uncommitted candidate or imply a UI acknowledgment.
-            if WORKBUDDY or not status["current_edit"]:
-                # A prior candidate must never be paired with a newer snapshot.
-                # WorkBuddy creates a new iframe per UI tool. Only the apply
-                # result should mount a chart, not each subsequent status read.
-                return result(status, "get_chart_edit_status ok")
-            status["chart_payload"] = STORE.chart_payload(context_ref)
-            return result(status, "get_chart_edit_status ok", chart=True)
+            # A UI resource here mounts another chart on every status check.
+            return result(status, "get_chart_edit_status ok")
         except Exception as exc: return failure(exc)
 
     APP_ACTIONS = frozenset({"activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
@@ -532,14 +554,13 @@ if not IS_CLI:
                     # Some hosts ignore launchSurface on model-originated calls.
                     # Consume the preference once, even if already in the panel.
                     if arguments.get("mount_session") == state.chart_session and state.panel_launch_until:
-                        if state.revision == 1 and time.monotonic() < state.panel_launch_until:
+                        if state.revision == state.panel_launch_revision and time.monotonic() < state.panel_launch_until:
                             data["launch_panel"] = True
                         state.panel_launch_until = 0.0
                     if arguments.get("panel") is True and arguments.get("include_tabs") is True:
                         data["inactive_charts"] = list(state.inactive_charts.values())
                 if not WORKBUDDY and arguments.get("check_edit") is True:
-                    current = next((c for c in reversed(state.candidates.values())
-                                    if c.status == "applied" and c.revision + 1 == state.revision), None)
+                    current = _current_commit(state)
                     if (current and arguments.get("symbol") == state.payload.get("symbol")
                             and arguments.get("interval") == state.payload.get("interval")):
                         data.update(candidate_chart_session=current.token, apply_status="applied")
@@ -556,8 +577,7 @@ if not IS_CLI:
                         owner, session, seen = state.panel_seen
                         data["panel_visible"] = (owner != app_instance and owner in state.app_instances and
                                                  session == state.chart_session and time.monotonic() - seen < 8)
-                    current = next((c for c in reversed(state.candidates.values())
-                                    if c.status == "applied" and c.revision + 1 == state.revision), None)
+                    current = _current_commit(state)
                     changed = arguments.get("session") != state.chart_session
                     if changed and (arguments.get("panel") is True or state.restored_at):
                         # WorkBuddy remounts the original tool result on task return.
