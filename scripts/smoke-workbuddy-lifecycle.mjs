@@ -30,6 +30,7 @@ try {
     window.checks = []
     window.writes = []
     window.requests = []
+    window.grants = []
     window.addEventListener('message', ({source, data}) => {
       if (source !== frame.contentWindow || !data.id || !data.method) return
       const {action, arguments: args} = data.params?.arguments || {}
@@ -37,6 +38,12 @@ try {
         {hostCapabilities:{message:{text:{}}},hostContext:{displayMode:'fullscreen', locale:'zh-CN'},toolResult:window.deferResult ? null : {structuredContent:{chart_payload:chart}}} :
         {structuredContent:{ok:true,context_ref:chart.context_ref,chart_session:chart.chart_session,revision:1}}
       if (data.method === 'ui/message') window.requests.push(data.params)
+      if (action === 'share_ftshare') window.grants.push(args)
+      if (action === 'data_source_status') {
+        const shared = window.grants.length > 0
+        result.structuredContent = {ok:true,sharing:{from_host:shared?'codex':'',available_hosts:['codex']},
+          providers:{ftshare:{configured:shared,credential_source:shared?'shared':'none'}}}
+      }
       if (action === 'check_release') {
         result.structuredContent = {ok:true,enabled:true,tag_name:'v99.1.0',checked:Math.floor(Date.now()/1000)}
       }
@@ -107,6 +114,19 @@ try {
   const events = await frame.evaluate(() => window.__FT_KLINE_APP__.lifecycle().map(item=>item.event))
   assert.ok(events.includes('rehydrated') && events.indexOf('rehydrated') < events.indexOf('mount'))
   assert.deepEqual(await page.evaluate(() => writes), [])
+  // Discover another plugin's saved settings without reading or sending a Key.
+  await frame.locator('#reviewKey').click()
+  await frame.locator('#ftshareSharing button').filter({hasText:'Codex'}).click()
+  assert.deepEqual(await page.evaluate(() => grants), [])
+  await frame.locator('#ftshareSharing button').filter({hasText:'确认'}).click()
+  await frame.locator('#ftshareSharing button').filter({hasText:'撤销授权'}).waitFor()
+  const [grant] = await page.evaluate(() => grants)
+  assert.equal(grant.from_host,'codex')
+  assert.equal(grant.confirmed,true)
+  assert.ok(!('api_key' in grant))
+  assert.equal(await frame.locator('#reuseKeyNotice').isVisible(),false)
+  await frame.locator('#settingsCloseBtn').click()
+  console.log('Simulated saved Key discovery, explicit consent and source status passed')
   // Simulated release and chat transport. Never send to a real assistant.
   await frame.waitForFunction(() => document.querySelector('#settingsBtn[data-upgrade]'))
   await frame.locator('#settingsBtn').click()

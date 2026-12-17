@@ -221,3 +221,25 @@ test('upgrade chat request requires preview, explicit send and an advertised bri
     assert.match(el('updateCopyStatus').textContent,/已提交请求/)
   } finally {f.window.close()}
 })
+
+test('saved Key discovery asks before reuse and respects existing settings', () => {
+  const f=fixture(true)
+  try {
+    const calls=[]
+    const offer=runInNewContext(html.slice(html.indexOf('function offerSavedKey('),html.indexOf('async function refreshIndexCompareCapability('))+';offerSavedKey',
+      {document:f.doc,window:f.window,setSettingsOpen:v=>calls.push(v),showSettingsSection:v=>calls.push(v)})
+    const notice=f.doc.getElementById('reuseKeyNotice')
+    const data={providers:{ftshare:{credential_source:'none',configured:false}},sharing:{available_hosts:['dsh']}}
+    offer(data)
+    assert.equal(notice.hidden,false)
+    assert.deepEqual(calls,[])
+    f.doc.getElementById('reviewKey').click()
+    assert.deepEqual(calls,[true,'source'])
+    offer({...data,providers:{ftshare:{credential_source:'environment',configured:true}}})
+    assert.equal(notice.hidden,true)
+    offer(data)
+    f.doc.getElementById('dismissKey').click()
+    offer(data)
+    assert.equal(notice.hidden,true)
+  } finally {f.window.close()}
+})

@@ -24,7 +24,10 @@ export function chartResource(workBuddy = false) {
   // Python read_text() uses universal newlines, including Windows checkouts.
   // Apply the same conversion so preloaded and backend resources stay identical.
   const readText = path => readFileSync(new URL(path, root), 'utf8').replace(/\r\n?/g, '\n')
+  const campaign = workBuddy ? 'workbuddy' : 'codex'
   let html = readText('view/kline.html')
+    .replaceAll('utm_campaign=dsh', 'utm_campaign=' + campaign)
+    .replaceAll('utm_campaign%253Ddsh', 'utm_campaign%253D' + campaign)
   if (workBuddy) {
     html = html
       .replaceAll('Codex 桌面版', 'WorkBuddy 桌面版').replaceAll('Codex Desktop displays', 'WorkBuddy Desktop displays')

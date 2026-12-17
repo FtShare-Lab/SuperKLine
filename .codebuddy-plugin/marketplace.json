@@ -8,8 +8,8 @@
     {
       "name": "superkline",
       "version": "0.8.2",
-      "description": "免费行情数据 · Super K-Line 交互式 K 线、技术指标与自然语言画线。免费覆盖依公开源和账号权限而定。",
-      "description_en": "Free market data · Super K-Line interactive charts, indicators and natural-language drawing. Free coverage depends on public sources and account access.",
+      "description": "免费行情数据 · Super K-Line 在 WorkBuddy 右栏对比多股、画线和撤销，支持批量巡检。可导入已授权的 FtShare MCP 行情。免费覆盖依公开源和账号权限而定。",
+      "description_en": "Free market data · Compare stocks, draw and undo in the WorkBuddy panel, scan symbols or import authorized FtShare MCP candles. Free coverage depends on public sources and account access.",
       "source": "./marketplace/workbuddy"
     }
   ]

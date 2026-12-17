@@ -1,7 +1,7 @@
 {
   "name": "superkline",
   "version": "0.8.2",
-  "description": "免费行情数据 / Free market data for supported daily charts, interactive K-line analysis and natural-language drawing for Codex Desktop and CLI.",
+  "description": "免费行情数据 / Free market data for daily charts. Compare stocks and scan symbols in Codex. Draw and undo on Desktop. Free coverage depends on public sources and account access.",
   "interface": {
     "displayName": "Super K-Line",
     "shortDescription": "免费行情数据 · Free market data",

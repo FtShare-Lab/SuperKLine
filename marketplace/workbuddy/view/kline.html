@@ -445,6 +445,9 @@
   .settings-menu-item[aria-expanded="true"]::after { transform: rotate(45deg); color: var(--accent); opacity: 1; }
   .settings-section[hidden], .settings-menu-list[hidden] { display: none; }
   .settings-menu-group > .settings-section { margin: 0 0 8px; padding: 4px 10px 10px 18px; border-bottom: 0; background: var(--bg); }
+  #reuseKeyNotice { position:absolute; top:calc(100% + 6px); right:0; z-index:32; width:max-content; max-width:min(360px,90vw); padding:8px 10px; background:var(--bg); border:1px solid var(--border); border-radius:8px; box-shadow:0 4px 14px #0002; font-size:12px; color:var(--text); white-space:normal; }
+  #reuseKeyNotice:not([hidden]) { display:flex; align-items:center; gap:8px; }
+  #reuseKeyNotice button { flex:none; }
   .settings-about { padding-bottom: 12px; }
   .settings-about-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--text); }
   .settings-about-brand img { width: 36px; height: 36px; }
@@ -1285,6 +1288,11 @@
     <button class="btn icon-btn market-data-refresh" id="refreshMarketDataBtn" type="button" title="刷新" aria-label="刷新" aria-busy="false"></button>
     <div class="settings-menu-wrap">
       <button class="btn settings-toggle" id="settingsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="设置" aria-label="设置"><span class="icon-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.8 3.9h4.4l.55 2.02c.4.16.78.38 1.13.65l1.98-.68 2.2 3.8-1.43 1.5c.05.43.05.86 0 1.29l1.43 1.5-2.2 3.8-1.98-.68c-.35.27-.73.49-1.13.65l-.55 2.02H9.8l-.55-2.02a6.8 6.8 0 0 1-1.13-.65l-1.98.68-2.2-3.8 1.43-1.5a6.2 6.2 0 0 1 0-1.29l-1.43-1.5 2.2-3.8 1.98.68c.35-.27.73-.49 1.13-.65L9.8 3.9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="11.83" r="2.65" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span></button>
+      <div id="reuseKeyNotice" role="status" hidden>
+        <span data-i18n="reuseFound">发现可复用的 FtShare Key</span>
+        <button class="btn primary" type="button" id="reviewKey" data-i18n="reuseReview">查看来源</button>
+        <button class="btn" type="button" id="dismissKey" data-i18n="reuseLater">稍后</button>
+      </div>
       <div class="settings-popover" id="settingsPopover" inert role="dialog" aria-label="设置 / Settings" aria-hidden="true">
         <div class="settings-heading">
           <div class="settings-heading-title" data-i18n="settingsTitle">设置</div>
@@ -1315,7 +1323,7 @@
         <section class="settings-section" id="settingsSectionOverview" hidden>
           <div class="settings-about">
             <div class="settings-about-brand"><img src="__KLINE_ICON_DATA__" alt="" /><div><strong data-i18n="productName">超级K线助手</strong><span data-i18n="welcomeFreeData">免费行情数据</span></div></div>
-            <p data-i18n="overviewIntro">查看行情，用自然语言绘图。</p>
+            <p data-i18n="overviewIntro" data-settings-copy="overviewIntro">查看行情，用自然语言绘图。</p>
             <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span><span id="settingsWorkBuddyHost">WorkBuddy</span></div>
             <p class="settings-info-hint" data-i18n="overviewCoverage">免费覆盖依公开源、接口与账号权限而定。</p>
           </div>
@@ -1353,7 +1361,7 @@
         <section class="settings-section" id="settingsSectionSource" hidden>
           <div class="source-intro"><strong data-i18n="sourceIntroTitle">数据源简介</strong><span data-i18n="sourceIntro">未配置 FtShare Key 时，A 股可尝试 BaoStock，港美股可尝试腾讯免费日 K；分钟 K、新闻等按接口和权限提供。</span></div>
           <div class="settings-info"><div class="settings-info-title" id="settingsCurrentChartTitle">当前图数据</div><div id="settingsSourceStatus"></div></div>
-          <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。</span></div>
+          <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。其他应用的 SuperKLine Key 需在这里授权后使用。</span></div>
           <div class="settings-provider">
             <div class="settings-provider-title" data-i18n="directConnection">插件直连</div>
             <div class="settings-provider-status-line" id="ftshareAdapterStatus"></div>
@@ -2478,19 +2486,23 @@ Object.assign(UI_COPY.zh, {
   "settingsSupportedHosts": "支持的应用",
   "settingsCurrentApp": "当前应用：{host}",
   "settingsChangelog": "更新日志",
-  "overviewIntro": "查看行情，用自然语言绘图。",
+  "reuseFound": "发现可复用的 FtShare Key",
+  "reuseReview": "查看来源",
+  "reuseLater": "稍后",
+  "overviewIntro": "在对话中看行情、对比多股、批量巡检和画线。",
+  "overviewIntroWorkBuddy": "开图时自动请求展开右栏。左边继续对话，右边看图。未展开时点图表箭头。可直接导入已授权的 FtShare MCP 行情。",
   "overviewCoverage": "免费覆盖依公开源、接口与账号权限而定。",
   "overviewCapabilitiesTitle": "主要功能",
   "overviewCapabilityOne": "A 股、港股、美股与指数行情。",
-  "overviewCapabilityTwo": "技术指标、支撑压力与多标的对比。",
-  "overviewCapabilityThree": "绘制、编辑和撤销 ABC 与通道等图形。",
+  "overviewCapabilityTwo": "用共同交易日对比最多五只股票，查看区间涨跌幅排名。",
+  "overviewCapabilityThree": "绘制趋势线、通道等图形，收到渲染确认后可撤销。",
   "overviewStart": "在对话中说“打开招商银行日 K”，或用顶部搜索栏选择标的。",
   "localDataTitle": "数据与备份",
   "localDataDescription": "自选与分组跨对话保留。绘图保存在桌面应用内。导出不含工作台或 AI 绘图。",
   "localDataDescriptionWeb": "自选与分组由 DeepSeek Harness 保存。绘图保存在此浏览器。导出不含工作台或 AI 绘图。",
   "localDataDescriptionCodex": "自选仅限当前图表会话。可导出自选和图表偏好，不含工作台或 AI 绘图。",
-  "sourceAutoloadTitle": "已有 Key",
-  "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。",
+  "sourceAutoloadTitle": "一次保存，跨对话使用",
+  "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。其他应用的 SuperKLine Key 需在这里授权后使用。",
   "sourceAutoloadWorkBuddy": "优先使用环境变量和指定文件，其次是当前图表临时 Key，再使用本机 WorkBuddy 设置和已授权的跨应用共享。",
   "sourceAutoloadCodex": "优先使用环境变量和指定文件，其次是当前图表临时 Key，再使用本机 Codex 设置和已授权的跨应用共享。",
   "ftshareConnectSteps": "粘贴已有 Key，或免费注册获取 API Key。",
@@ -2524,7 +2536,7 @@ Object.assign(UI_COPY.zh, {
   "releaseNew": "可更新至",
   "releaseCurrent": "暂无新版本",
   "updateDescriptionWorkBuddy": "打开 WorkBuddy「插件」→ 已安装 → SuperKLine → 管理，检查 FtShare 市场更新。手动接入请更新原安装目录并重连。重启后在此核对版本。",
-  "helpStepFourWorkBuddy": "右栏空白时，点右栏「＋」重新选择原图，或在原任务中要求恢复原图。",
+  "helpStepFourWorkBuddy": "右栏空白时点「恢复图表」，或点右栏「＋」重选原图。重启后也可在原任务中要求恢复原图。",
   "localDataDescriptionWorkBuddy": "本地快照可恢复原图与已确认的画线。导出自选和偏好不包含画线。",
   "updateDescription": "在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。",
   "updateDescriptionCodex": "打开 Codex「插件」，刷新 FtShare 插件源，更新 SuperKLine。重启后在此核对版本。",
@@ -2556,19 +2568,23 @@ Object.assign(UI_COPY.en, {
   "settingsSupportedHosts": "Supported apps",
   "settingsCurrentApp": "Current app: {host}",
   "settingsChangelog": "Changelog",
-  "overviewIntro": "Explore markets and draw on charts in natural language.",
+  "reuseFound": "Saved FtShare Key found",
+  "reuseReview": "Review source",
+  "reuseLater": "Later",
+  "overviewIntro": "Explore markets, compare stocks, scan symbols and draw from chat.",
+  "overviewIntroWorkBuddy": "Charts request the right panel automatically. Keep chatting on the left. If needed, click the chart arrow. Import candles from an authorized FtShare MCP connection.",
   "overviewCoverage": "Free coverage depends on public sources, endpoints and account access.",
   "overviewCapabilitiesTitle": "What you can do",
   "overviewCapabilityOne": "A-share, Hong Kong and US stocks and indices.",
-  "overviewCapabilityTwo": "Indicators, support/resistance and symbol comparisons.",
-  "overviewCapabilityThree": "Draw, edit and undo ABC waves and channels.",
+  "overviewCapabilityTwo": "Compare up to five stocks and rank returns over shared trading dates.",
+  "overviewCapabilityThree": "Draw trend lines and channels. Undo after the chart confirms rendering.",
   "overviewStart": "Ask “Open a daily chart for AAPL”, or choose a symbol in the search bar.",
   "localDataTitle": "Data & backup",
   "localDataDescription": "Watchlists and groups carry across chats. Drawings are saved in the desktop app. Exports exclude workbench and AI drawings.",
   "localDataDescriptionWeb": "DeepSeek Harness saves watchlists and groups. Drawings are saved in this browser. Exports exclude workbench and AI drawings.",
   "localDataDescriptionCodex": "Watchlists are session-only. You can export watchlists and chart preferences. Exports exclude workbench and AI drawings.",
-  "sourceAutoloadTitle": "Existing keys",
-  "sourceAutoload": "Uses the DeepSeek Harness key first, then the key saved by the plugin.",
+  "sourceAutoloadTitle": "Save once for future chats",
+  "sourceAutoload": "Uses the DeepSeek Harness key first, then local settings. Authorize reuse here to use a Key saved by SuperKLine in another app.",
   "sourceAutoloadWorkBuddy": "Uses the environment, an explicit file, the current chart key, local WorkBuddy settings, then authorized cross-app sharing.",
   "sourceAutoloadCodex": "Uses the environment, an explicit file, the current chart key, local Codex settings, then authorized cross-app sharing.",
   "ftshareConnectSteps": "Paste your API key or register for free to get one.",
@@ -2602,7 +2618,7 @@ Object.assign(UI_COPY.en, {
   "releaseNew": "Update available",
   "releaseCurrent": "No newer stable release",
   "updateDescriptionWorkBuddy": "In WorkBuddy, open Plugins → Installed → SuperKLine → Manage and check the FtShare marketplace. For manual setups, update the original directory and reconnect. Restart and verify the version here.",
-  "helpStepFourWorkBuddy": "For a blank panel, click + in the right panel and select the original chart, or ask to reopen it in its original task.",
+  "helpStepFourWorkBuddy": "Click Recover chart or use + to select the original chart. After restarting, ask to reopen it in its original task.",
   "localDataDescriptionWorkBuddy": "Local snapshots can restore the chart and confirmed drawings. Watchlist and preference exports exclude drawings.",
   "updateDescription": "Update on the Plugins page, then restart DeepSeek Harness.",
   "updateDescriptionCodex": "Refresh the FtShare plugin source, update the plugin, then reopen Codex.",
@@ -11721,7 +11737,7 @@ function setSettingsOpen(open) {
   popover.inert = !nextOpen;
   popover.setAttribute("aria-hidden", String(!nextOpen));
   button.setAttribute("aria-expanded", String(nextOpen));
-  if (nextOpen) showSettingsSection();
+  if (nextOpen) { document.getElementById("reuseKeyNotice").hidden = true; showSettingsSection(); }
 }
 function closeWelcome() {
   document.getElementById("welcomeHint").hidden = true;
@@ -12313,11 +12329,33 @@ function applyIndexCompareCapability(data) {
     button.setAttribute("aria-disabled", String(!supported));
   });
 }
+function offerSavedKey(data) {
+  const notice = document.getElementById("reuseKeyNotice");
+  if (!notice) return;
+  notice.hidden = true;
+  const provider = data?.providers?.ftshare;
+  const sharing = data?.sharing;
+  if (!provider || provider.configured || provider.credential_source !== "none" ||
+      sharing?.from_host || !sharing?.available_hosts?.length ||
+      document.getElementById("settingsBtn")?.getAttribute("aria-expanded") === "true") return;
+  const dismissed = "superkline:reuse-later:" + sharing.available_hosts.join(",");
+  try { if (window.sessionStorage.getItem(dismissed)) return; } catch {}
+  document.getElementById("reviewKey").onclick = () => {
+    notice.hidden = true;
+    setSettingsOpen(true);
+    showSettingsSection("source");
+  };
+  document.getElementById("dismissKey").onclick = () => {
+    notice.hidden = true;
+    try { window.sessionStorage.setItem(dismissed, "1"); } catch {}
+  };
+  notice.hidden = false;
+}
 async function refreshIndexCompareCapability() {
   try {
     const result = await callTool("data_source_status", {});
     const data = result?.structuredContent || result || {};
-    if (data.ok) applyIndexCompareCapability(data);
+    if (data.ok) { applyIndexCompareCapability(data); offerSavedKey(data); }
   } catch {
     applyIndexCompareCapability({});
   }

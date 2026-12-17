@@ -75,15 +75,18 @@ INSTRUCTIONS = (
 mcp = FastMCP("ft-kline", instructions=INSTRUCTIONS, json_response=True)
 
 
-def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bool = False) -> types.CallToolResult:
+def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bool = False, open_panel: bool = False) -> types.CallToolResult:
     if not text.lstrip().startswith("{"):
         model_payload = {key: value for key, value in payload.items() if key not in {"chart", "chart_payload"}}
         text = text + " · " + json_text(paged_result(model_payload))
     # Only a complete, bound chart can initialize a new App surface.
     surface = payload.get("chart_payload") or payload
     chart = chart and bool(surface.get("context_ref")) and isinstance(surface.get("chartCommands"), list)
+    meta = APP_META if chart and not IS_CLI else None
+    if meta and open_panel and WORKBUDDY and _auto_panel():
+        meta = {**meta, "workbuddy": {"ui": {"launchSurface": "panel"}}}
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], structuredContent=payload,
-                                _meta=APP_META if chart and not IS_CLI else None, isError=error)
+                                _meta=meta, isError=error)
 
 
 # FastMCP reads raw docstrings. Register multiline descriptions explicitly so
@@ -473,11 +476,11 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
         if not IS_CLI:
             summary["chart_payload"] = data["chart_payload"]
             _attach_chart(summary, compact=True)
-        return result(summary, "analyze_kline_rows ok", chart=not IS_CLI)
+        return result(summary, "analyze_kline_rows ok", open_panel=True, chart=not IS_CLI)
     if IS_CLI:
         data.pop("chart_payload", None); data.update({"chart_ready": False, "chart_host": {"ok": False, "error": "cli_interactive_chart_unsupported"}, "cli_notice": "CLI 不支持交互图表。"})
         return result(data, "analyze_kline_rows ok · CLI 不支持交互图表")
-    return result(_attach_chart(data), "analyze_kline_rows ok", chart=True)
+    return result(_attach_chart(data), "analyze_kline_rows ok", open_panel=True, chart=True)
 
 
 @mcp.tool(name="analyze_kline_rows", meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
@@ -526,7 +529,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
     if IS_CLI:
         data.pop("chart_payload", None); data.update({"chart_ready": False, "chart_host": {"ok": False, "error": "cli_interactive_chart_unsupported"}, "cli_notice": "CLI 不支持交互图表。"})
         return result(data, "analyze_kline ok · CLI 不支持交互图表")
-    return result(_attach_chart(data, inherit_context_ref=context_ref), "analyze_kline ok", chart=True)
+    return result(_attach_chart(data, inherit_context_ref=context_ref), "analyze_kline ok", open_panel=True, chart=True)
 
 
 @mcp.tool(name="scan_kline", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True,
@@ -545,7 +548,7 @@ async def scan_kline_tool(request: ScanRequest, context_ref: str | None = None) 
 
 
 if not IS_CLI:
-    register_resource(mcp)
+    register_resource(mcp, workbuddy=WORKBUDDY)
     template_state = {}
 
     @mcp.tool(name="drawing_templates", structured_output=True)
@@ -588,7 +591,7 @@ if not IS_CLI:
             current = _current_commit(state)
             if current:
                 data.update(STORE.status(context_ref, current.token))
-            return result(data, "reopen_chart ok", chart=True)
+            return result(data, "reopen_chart ok", open_panel=True, chart=True)
         except Exception as exc:
             return failure(exc)
 

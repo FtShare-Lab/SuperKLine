@@ -2,7 +2,16 @@
 
 [Back to overview](../README.en.md)
 
-[Codex](#use-with-codex) · [DSH](#get-started-with-dsh) · [Charts](#using-the-chart) · [Sources](#quotes-and-data-sources) · [FAQ](#frequently-asked-questions) · [Development](#for-ai-and-developers)
+[WorkBuddy](#workbuddy) · [Codex](#use-with-codex) · [DSH](#get-started-with-dsh) · [Charts](#using-the-chart) · [Sources](#quotes-and-data-sources) · [FAQ](#frequently-asked-questions) · [Development](#for-ai-and-developers)
+
+## WorkBuddy
+
+[Installation options](../README.en.md#workbuddy-desktop-plugin-marketplace) apply to builds with WorkBuddy support. Choose one installation method to avoid duplicate connections.
+
+- **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
+- **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.
+- **Keep chatting while you draw.** The chart requests the right panel on open. Click the arrow if necessary. Click the collapsed summary to expand the inline chart. If a restored tab is blank, use Recover chart, select the original chart under +, or ask the assistant to reopen it in the original task.
+- **Check for updates.** Open Settings → Version and updates to check manually or enable automatic checks. Preview the upgrade request when a new release is available. Copy it into chat if the host cannot send it directly. Verify the installed version after updating.
 
 ## Use with Codex
 

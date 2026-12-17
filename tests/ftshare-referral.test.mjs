@@ -112,3 +112,17 @@ test('build-time guard rejects missing, duplicate or foreign source labels acros
   const result = await checkFtshareLinks()
   assert.ok(result.links >= 10)
 })
+
+test('packaged MCP links carry the host campaign even before scripts run', async () => {
+  const {chartResource} = await import('../scripts/codex-bootstrap.mjs')
+  for (const host of ['workbuddy', 'codex']) {
+    const page = chartResource(host === 'workbuddy')
+    const links = [...page.matchAll(/<a\b[^>]*data-ftshare-entry="[^"]+"[^>]*href="([^"]+)"/g)]
+    assert.ok(links.length >= 5)
+    for (const [, href] of links) {
+      const url = verify(href.replaceAll('&amp;', '&'), host)
+      const redirect = url.searchParams.get('redirect_uri')
+      if (redirect) verify(decodeURIComponent(redirect), host)
+    }
+  }
+})

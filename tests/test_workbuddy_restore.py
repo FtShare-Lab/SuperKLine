@@ -527,3 +527,15 @@ def test_workbuddy_prepared_is_not_waiting_for_render(tmp_path, monkeypatch):
     store.sync_view(ref, {**payload(), "symbol": "OTHER.X", "local_render": True}, app_instance="wb-preview-switch")
     stale = asyncio.run(server.get_chart_edit_status(ref, token)).structuredContent
     assert stale["next_action"] == "get_chart_context"
+
+
+def test_panel_hint_only_for_requested_workbuddy_opens(monkeypatch):
+    import codex_server as server
+    monkeypatch.setattr(server, "IS_CLI", False)
+    chart = {**payload(), "context_ref": "synthetic"}
+    for wb, surface, request, expected in [(True, "panel", True, True), (True, "inline", True, False),
+                                           (True, "panel", False, False), (False, "panel", True, False)]:
+        monkeypatch.setattr(server, "WORKBUDDY", wb)
+        monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", surface)
+        result = server.result(chart, "open", chart=True, open_panel=request)
+        assert ("workbuddy" in result.meta) == expected

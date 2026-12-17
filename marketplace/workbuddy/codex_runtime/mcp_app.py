@@ -790,9 +790,16 @@ def _bridge() -> str:
 </script>'''
 
 
-@lru_cache(maxsize=1)
-def mcp_app_html() -> str:
+@lru_cache(maxsize=2)
+def mcp_app_html(workbuddy=False) -> str:
     html = (ROOT / "view" / "kline.html").read_text(encoding="utf-8")
+    campaign = "workbuddy" if workbuddy else "codex"
+    html = html.replace("utm_campaign=dsh", "utm_campaign=" + campaign).replace("utm_campaign%253Ddsh", "utm_campaign%253D" + campaign)
+    if workbuddy:
+        for left, right in (("Codex 桌面版", "WorkBuddy 桌面版"), ("Codex Desktop displays", "WorkBuddy Desktop displays"),
+                            ("在 Codex 中", "在 WorkBuddy 中"), ("in Codex;", "in WorkBuddy;"),
+                            ("Codex 模板", "WorkBuddy 模板"), ("Codex templates", "WorkBuddy templates")):
+            html = html.replace(left, right)
     vendor = (ROOT / "view" / "vendor" / "klinecharts.min.js").read_text(encoding="utf-8").replace("</script>", "<\\/script>")
     html = html.replace('<script id="klinecharts-vendor" src="./vendor/klinecharts.min.js"></script>', f'<script id="klinecharts-vendor">{vendor}</script>')
     logo = ROOT / "assets" / "dsh-kline-icon.svg"
@@ -800,14 +807,16 @@ def mcp_app_html() -> str:
     version = str(json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "0.6.0")
     html = html.replace("__DSH_KLINE_VERSION__", version)
     bridge = _bridge().replace("__FT_KLINE_VERSION__", version)
+    if workbuddy:
+        bridge = bridge.replace("const workBuddy = false;", "const workBuddy = true;")
     marker = "init().catch((error) => {"
     if marker not in html: raise RuntimeError("chart view no longer exposes an MCP Apps initialization point")
     html = html.replace(marker, "window.__FT_KLINE_APP__.ready.then(() => init()).then(() => window.__FT_KLINE_APP__.mounted()).catch((error) => {", 1)
     return html.replace("</head>", bridge + "</head>", 1)
 
 
-def register_resource(mcp) -> None:
+def register_resource(mcp, *, workbuddy=False) -> None:
     @mcp.resource(APP_RESOURCE_URI, name="ft_kline_chart_v7", title="Super K-Line", mime_type=MCP_APP_MIME, meta=APP_META)
     def chart_resource() -> str:
-        return mcp_app_html()
+        return mcp_app_html(workbuddy)
 

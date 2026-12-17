@@ -1,6 +1,6 @@
 # 超级K线助手
 
-用**免费行情数据**看日 K，无需先申请 Key。在 DeepSeek Harness 或 Codex 中与 **AI Agent 交互**，用一句话打开行情、画通道，或只改折线上的一个点。**自选管理**支持自定义分组和排序，**批量管理**可以一次导入多个代码或打开多张图表。
+用**免费行情数据**看日 K，无需先申请 Key。在 DeepSeek Harness、Codex 或 WorkBuddy 中与 **AI Agent 交互**，用一句话打开行情、画通道，或只改折线上的一个点。**自选管理**支持自定义分组和排序，**批量管理**可以一次导入多个代码或打开多张图表。
 
 免 Key 行情覆盖部分 A 股、港美股历史日 K 和指数行情，具体取决于公开源。可在 [FtShare 官网免费申请 Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) 并接入插件，数据范围、周期和额度以所用接口及账号权限为准。
 
@@ -201,6 +201,8 @@ codex plugin add superkline@ftshare
 3. 选择 `ftshare`，安装 `superkline`，详情中应有技能和 `ft-kline` MCP 服务。新建任务说「用 Super K-Line 打开紫金矿业日线 60 根」。首次使用需联网准备依赖。若只发现技能而没有 ft-kline 工具，完全退出 WorkBuddy 后重新打开并新建任务。插件与手动入口共用 WorkBuddy 的本机保存设置。
 
 导入已有行情时，`analyze_kline_rows` 的 `time` 支持 Unix 秒，非分钟线也支持 `YYYY-MM-DD`（按东八区零点解析）。使用 `compact=true` 保留图表并返回根数、末收和来源，跳过未指定的指标与计算。
+
+开图时若发现其他宿主保存的 SuperKLine Key，可点「查看来源」选择并授权复用。只需保存一次，接收方分别授权。也可在「设置 → 数据源」撤销。
 
 普通开图时，WorkBuddy 技能优先使用同任务内匹配且足够新的行情，或通过宿主可用的已授权 FtShare MCP 查询。也可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
 

@@ -1,6 +1,6 @@
 # Super K-Line
 
-**Free market data** for candlestick charts in DeepSeek Harness and Codex. Ask your **AI agent** to open a chart, draw a channel, or move a named point. **Watchlist management** includes custom groups and **batch operations** to import symbols or open several charts at once.
+**Free market data** for candlestick charts in DeepSeek Harness, Codex and WorkBuddy. Ask your **AI agent** to open a chart, draw a channel, or move a named point. **Watchlist management** includes custom groups and **batch operations** to import symbols or open several charts at once.
 
 Without a key, public sources cover selected A-share, Hong Kong and US historical daily charts and index quotes, depending on the public source. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) to connect the plugin; coverage, periods and quotas depend on the API and account permissions.
 
@@ -55,9 +55,9 @@ See [workflow and upgrade boundaries](docs/watchlist-workflows.md). See also the
 
 On first use, DeepSeek Harness shows a Quick guide link in the sidebar. Open it when ready, or revisit the welcome page in Settings.
 
-**Reuse an FtShare Key** under Settings → Data source. Confirm a local SuperKLine source to follow its saved key and future changes. Local overrides take precedence. Revoke in the receiving host without deleting the original. Third-party and Harness settings services are excluded.
+**Save once and reuse your FtShare Key.** Choose Review source when a chart finds a saved SuperKLine key, or open Settings → Data source. Confirm a local SuperKLine source to follow its saved key and future changes. Local overrides take precedence. Revoke in the receiving host without deleting the original. Third-party and Harness settings services are excluded.
 
-**Configure an FtShare key once per host** (development build). In chart settings under Data source, keep local saving checked and select Configure and test. DeepSeek Harness, Codex and WorkBuddy save keys separately. New chats, restarts and plugin upgrades reuse the saved key under the same OS user and configuration directory. Switching accounts within a host does not isolate usage. Uncheck for temporary use. Existing temporary keys are never migrated automatically. Clear a saved key in its original host.
+**Save an independent FtShare key** (development build). In chart settings under Data source, keep local saving checked and select Configure and test. DeepSeek Harness, Codex and WorkBuddy save keys separately. New chats, restarts and plugin upgrades reuse the saved key under the same OS user and configuration directory. Switching accounts within a host does not isolate usage. Uncheck for temporary use. Existing temporary keys are never migrated automatically. Clear a saved key in its original host.
 
 Codex stores a local plaintext file at `~/.config/superkline-codex/ftshare.json` (directory mode 700, file mode 600 on macOS/Linux). Environment, explicit file and temporary chart credentials take precedence. Keep keys out of chat.
 
