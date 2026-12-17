@@ -182,7 +182,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
   const source = chartResource(true).match(/<script>\s*(\(\(\) => \{\s*const workBuddy = true;[\s\S]*?)<\/script>/)[1]
   for (const [applied, rendered, fullscreen] of [[true,true,true],[true,false,false],[false,true,false]]) {
     const calls = [], history = []
-    let live = {context_ref:"test",chart_session:"new",revision:2}
+    let live = {context_ref:"test",chart_session:"new",revision:2,launch_panel:applied}
     const payload = {context_ref:'test', chart_session:'new', revision:2, chartCommands:[]}
     const buttons = []
     let summary, folded
@@ -197,7 +197,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
         : {structuredContent:{ok:true, ui_receipt:'rendered', ...(message.params.arguments?.action==='observe'?live:{})}}
       queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
     }}
-    const document = {readyState:'complete', createElement:tag=>tag==='button'?{style:{},dataset:{},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]}}:{dataset:{}},
+    const document = {readyState:'complete', createElement:tag=>tag==='button'?{click(){this.clicks=(this.clicks||0)+1},style:{},dataset:{},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]}}:{dataset:{}},
       querySelector:selector=>selector==='#productBrand'?{append(el){buttons.push(el)}}:{before(){}}, getElementById:()=>({scrollHeight:900})}
     document.body = {prepend(el){summary=el}}
     document.documentElement = {classList:{toggle(name,value){if(name==='wb-folded') folded=value}}}
@@ -224,6 +224,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.equal(calls.at(-1).params.arguments.action,'clear_session_key')
     assert.equal(calls.at(-1).params.arguments.arguments.clear_source,'workbuddy_store')
     const [panel,button] = buttons
+    assert.equal(panel.clicks || 0,Number(applied && rendered))
     assert.equal(panel['aria-label'],'展开到右侧栏')
     assert.equal(panel.dataset.label,'右侧展开')
     assert.match(panel.innerHTML, /<svg.*currentColor/)
@@ -273,7 +274,7 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
     if (args?.action === 'ack_render') receipts.push(args.arguments.rendered_revision)
     const result = message.method === 'ui/initialize'
       ? {hostContext:{displayMode:'fullscreen'},toolResult:{structuredContent:{chart_payload:initial}}}
-      : {structuredContent:{ok:true,...(args?.arguments.check_edit ? next : {})}}
+      : {structuredContent:{ok:true,context_ref:initial.context_ref,chart_session:initial.chart_session,revision:1,...(args?.arguments.check_edit ? next : {})}}
     queueMicrotask(()=>listeners.message({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
   }}
   const window = {parent,fetch(){},addEventListener(name,fn){listeners[name]=fn},

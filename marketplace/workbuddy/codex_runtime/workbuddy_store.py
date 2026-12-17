@@ -21,6 +21,7 @@ from tools.lines import LineError
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CHARTS = 64
 _FRAME_EVENTS = frozenset({"top", "iframe", "child-frame", "result", "waiting-for-result",
+                           "checking", "rehydrated", "current", "unconfirmed",
                            "mount", "pagehide", "pageshow", "hidden", "visible", "manual"})
 RETENTION = 7 * 86400
 _FIELDS = {"symbol", "name", "interval", "interval_value", "adjust", "range_key",
@@ -273,7 +274,16 @@ class WorkBuddyStore(CodexChartStore):
         candidate = state.candidates.get(candidate_chart_session)
         if candidate and candidate.status != "applied":
             self._check_version(state)
-        return super().apply(context_ref, candidate_chart_session)
+        # A busy WorkBuddy task may list the analysis in New Tab without
+        # creating any App. Carry that unconsumed launch to its first fresh
+        # edit card only. Never relaunch after a renderer has claimed the chart.
+        first_card = (state.revision == 1 and state.panel_launch_until > 0 and state.panel_launch_revision == state.revision
+                      and not state.app_instances and not state.restored_at and not self.frame_events(context_ref))
+        result = super().apply(context_ref, candidate_chart_session)
+        if first_card and "chart_payload" in result:
+            state.panel_launch_revision = state.revision
+            state.panel_launch_until = time.monotonic() + 60
+        return result
 
     def sync_view(self, context_ref, payload, *, app_instance):
         state = self._state(context_ref, app_instance=app_instance)

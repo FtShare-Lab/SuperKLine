@@ -239,16 +239,28 @@ function KlineSidebar({ conversationId, sessions, parked }: { conversationId?: s
 
 async function checkForUpdate(): Promise<ReleaseUpdate | undefined> {
   try {
-    const response = await fetch(LATEST_RELEASE_URL, {
-      cache: 'no-store',
-      headers: { Accept: 'application/vnd.github+json' },
-    })
-    if (!response.ok) return undefined
-    const release = await response.json() as { tag_name?: unknown; html_url?: unknown; prerelease?: unknown }
-    const version = typeof release.tag_name === 'string' ? release.tag_name.replace(/^v/i, '') : ''
-    const url = typeof release.html_url === 'string' ? release.html_url : ''
-    if (release.prerelease === true || !/^https:\/\/github\.com\/ftshare-lab\/(?:dsh_kline|superkline)\/releases\//i.test(url) || !isNewerStableVersion(version, CURRENT_VERSION)) return undefined
-    return { version, url }
+    const storage = window.localStorage
+    if (storage.getItem('superkline:release:auto:v1') === 'false') return undefined
+    const key = 'superkline:release:v1'
+    let cached: { checked?: number, tag_name?: string } | null = null
+    try { cached = JSON.parse(storage.getItem(key) || 'null') } catch {}
+    const age = Date.now() - Number(cached?.checked) * 1000
+    let tag = cached?.tag_name
+    const stable = /^v?[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}$/
+    if (!(age >= 0 && age < 86400000 && typeof tag === 'string' && stable.test(tag))) {
+      const response = await fetch(LATEST_RELEASE_URL, {
+        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(6000),
+        headers: { Accept: 'application/vnd.github+json' },
+      })
+      if (!response.ok) return undefined
+      const release = await response.json()
+      if (release.draft !== false || release.prerelease !== false || typeof release.tag_name !== 'string' || !stable.test(release.tag_name)) return undefined
+      tag = release.tag_name as string
+      storage.setItem(key, JSON.stringify({ checked: Math.floor(Date.now()/1000), tag_name: tag }))
+    }
+    const version = tag.replace(/^v/, '')
+    if (!isNewerStableVersion(version, CURRENT_VERSION)) return undefined
+    return { version, url: 'https://github.com/FtShare-Lab/SuperKLine/releases/tag/' + tag }
   } catch {
     return undefined
   }

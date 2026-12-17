@@ -27,13 +27,23 @@ try {
     }, '*')
     window.checks = []
     window.writes = []
+    window.requests = []
     window.addEventListener('message', ({source, data}) => {
       if (source !== frame.contentWindow || !data.id || !data.method) return
       const {action, arguments: args} = data.params?.arguments || {}
       const result = data.method === 'ui/initialize' ?
-        {hostContext:{displayMode:'fullscreen', locale:'zh-CN'},toolResult:window.deferResult ? null : {structuredContent:{chart_payload:chart}}} :
+        {hostCapabilities:{message:{text:{}}},hostContext:{displayMode:'fullscreen', locale:'zh-CN'},toolResult:window.deferResult ? null : {structuredContent:{chart_payload:chart}}} :
         {structuredContent:{ok:true,context_ref:chart.context_ref,chart_session:chart.chart_session,revision:1}}
-      if (args?.check_edit) {
+      if (data.method === 'ui/message') window.requests.push(data.params)
+      if (action === 'check_release') {
+        result.structuredContent = {ok:true,enabled:true,tag_name:'v99.1.0',checked:Math.floor(Date.now()/1000)}
+      }
+      if (window.deferResult && args?.check_edit) {
+        const restored = {...chart,revision:2,chart_session:'saved'}
+        Object.assign(result.structuredContent, {chart_session:'saved',revision:2})
+        if (args.session !== 'saved') Object.assign(result.structuredContent, {panel_snapshot:true,chart_payload:restored})
+      }
+      if (args?.check_edit && args?.panel_rendered !== undefined) {
         window.checks.push(args)
         // Lose the first reply as a task switch can do. Resume must not
         // wait for the original RPC timeout or silently stop polling.
@@ -89,7 +99,25 @@ try {
   await page.waitForFunction(n => checks.length > n, last)
   await frame.waitForFunction(pixels)
   assert.equal(await page.evaluate(() => checks.at(-1).context_ref), 'only-this-task')
+  assert.equal(await frame.evaluate(() => window.__DSH_CHART_SESSION__.revision), 2)
+  const events = await frame.evaluate(() => window.__FT_KLINE_APP__.lifecycle().map(item=>item.event))
+  assert.ok(events.includes('rehydrated') && events.indexOf('rehydrated') < events.indexOf('mount'))
   assert.deepEqual(await page.evaluate(() => writes), [])
+  // Simulated release and chat transport. Never send to a real assistant.
+  await frame.waitForFunction(() => document.querySelector('#settingsBtn[data-upgrade]'))
+  await frame.locator('#settingsBtn').click()
+  await frame.locator('[data-settings-section="updates"]').click()
+  assert.match(await frame.locator('#releaseStatus').innerText(), /99\.1\.0/)
+  await frame.locator('#requestUpgrade').click()
+  assert.equal(await page.evaluate(() => requests.length), 0)
+  await frame.locator('#sendUpgrade').click()
+  await page.waitForFunction(() => requests.length === 1)
+  const request = await page.evaluate(() => requests[0])
+  assert.equal(request.role, 'user')
+  assert.equal(request.content[0].type, 'text')
+  assert.match(request.content[0].text, /WorkBuddy/)
+  assert.doesNotMatch(request.content[0].text, /only-this-task|TEST.X/)
+  console.log('Automatic check, upgrade prompt preview and one confirmed simulated chat request passed')
   console.log('WorkBuddy simulated host: chart pixels restored after hide/show, pageshow, manual repair and delayed remount')
 } finally {
   await browser.close()

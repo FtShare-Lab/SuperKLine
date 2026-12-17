@@ -124,7 +124,7 @@ def _bridge() -> str:
     };
     if (!workBuddy) window.addEventListener('pagehide', unwatchDisplay, {once:true});
   };
-  const action = (actionName, arguments_ = {}) => hostReady.then(() => request('tools/call', {
+  const action = (actionName, arguments_ = {}, timeout) => hostReady.then(() => request('tools/call', {
     ...(workBuddy && actionName === 'open_panel' ? {_meta: {workbuddy: {ui: {launchSurface: 'panel'}}}} : {}),
     name: 'ft_kline_app_action', arguments: { action: actionName, arguments: (() => {
       if (actionName === 'observe' && arguments_.context_ref === window.__DSH_CHART_SESSION__?.context_ref) {
@@ -137,7 +137,7 @@ def _bridge() -> str:
       const contextRef = arguments_.context_ref || window.__DSH_CHART_SESSION__?.context_ref || activeContextRef;
       return contextRef && actionName !== 'activate' ? { ...arguments_, context_ref: contextRef } : arguments_;
     })(), app_instance: appInstance },
-  })).then(async result => {
+  }, timeout)).then(async result => {
     const value = result?.structuredContent || result?.result?.structuredContent || result;
     if (!arguments_.check_edit && actionName !== 'open_panel') await consumeDelivery(result);
     return value;
@@ -242,6 +242,15 @@ def _bridge() -> str:
     checkActive = true;
     void checkEdit();
   };
+  const panelSnapshot = (current, result) => {
+    const next = result?.chart_payload;
+    if (!result?.ok || !result.panel_snapshot || !current?.context_ref ||
+        result.context_ref !== current.context_ref || next?.context_ref !== current.context_ref ||
+        !Array.isArray(next.chartCommands) || !next.chart_session ||
+        next.revision !== result.revision || next.chart_session !== result.chart_session) return;
+    if (next.revision > current.revision || (result.restored_snapshot_at &&
+        next.revision === current.revision && next.chart_session !== current.chart_session)) return next;
+  };
   const checkEdit = async () => {
     const current = window.__DSH_CHART_SESSION__;
     if (checking || !checkActive || window.__DSH_KLINE_DISPOSED__) return;
@@ -265,9 +274,7 @@ def _bridge() -> str:
         }
       }
       const recovering = result.restored_snapshot_at && next?.symbol === current.symbol;
-      if (next?.context_ref === current.context_ref && (next.revision > current.revision || (result.restored_snapshot_at && next.revision === current.revision && next.chart_session !== current.chart_session)) &&
-          next.revision === result.revision && next.chart_session === result.chart_session &&
-          result.panel_snapshot === true && (panelStatus || recovering)) {
+      if ((panelStatus || recovering) && panelSnapshot(current, result)) {
         next.drawing_only = true;
         await deliver(next, result.apply_status === 'applied' ? result.candidate_chart_session : null);
         if (window.__DSH_CHART_SESSION__ === next) {
@@ -550,7 +557,53 @@ def _bridge() -> str:
     // Re-apply the host-specific credential controls after mounting.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
   };
-  window.__FT_KLINE_APP__ = { workBuddy, ...(workBuddy ? {lifecycle: () => lifecycle.slice()} : {}), appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
+  // WorkBuddy constructs a new iframe with the ORIGINAL tool payload on
+  // task return. Resolve the bound revision before init paints that payload.
+  // Never substitute the most recent chart from another task or symbol.
+  const rehydratePanel = async ready => {
+    if (hostContext.displayMode !== 'fullscreen') return ready;
+    const en = hostElement.lang.startsWith('en');
+    const notice = document.createElement('div');
+    notice.setAttribute?.('role', 'status');
+    notice.style && (notice.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:var(--bg);color:var(--text);font:14px/1.6 system-ui');
+    document.body?.append(notice);
+    while (!window.__DSH_KLINE_DISPOSED__) {
+      const current = window.__DSH_CHART_SESSION__;
+      notice.textContent = en ? 'Checking saved chart and drawings…' : '正在核对原图与画线…';
+      mark('checking');
+      const result = await action('observe', {context_ref:current.context_ref, session:current.chart_session,
+        check_edit:true, panel:true, include_history:true, include_tabs:true}, 6500).catch(() => null);
+      if (window.__DSH_KLINE_DISPOSED__) break;
+      if (current !== window.__DSH_CHART_SESSION__) continue;
+      const next = panelSnapshot(current, result);
+      const same = result?.ok && result.context_ref === current.context_ref &&
+        result.chart_session === current.chart_session && result.revision === current.revision;
+      if (next || same) {
+        if (next) {
+          next._live_chart_session = next.chart_session;
+          window.__DSH_CHART_SESSION__ = next;
+          initialEdit = result.apply_status === 'applied' && result.candidate_chart_session
+            ? {payload:next, candidate:result.candidate_chart_session} : null;
+          buffered = null;
+        }
+        mark(next ? 'rehydrated' : 'current');
+        notice.remove?.();
+        return [ready[0], next || current];
+      }
+      mark('unconfirmed');
+      notice.textContent = en ? 'Could not verify this chart. Retry or reopen the original chart in this task.'
+        : '暂时无法核对原图。请重试，或在本任务中要求恢复原图。';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'btn';
+      retry.textContent = en ? 'Retry' : '重新核对';
+      notice.append(retry);
+      await new Promise(resolve => { retry.onclick = resolve; });
+    }
+    throw new Error('App closed');
+  };
+  const ready = Promise.all([hostReady, payloadReady]);
+  window.__FT_KLINE_APP__ = { workBuddy, ...(workBuddy ? {lifecycle: () => lifecycle.slice()} : {}), appInstance, hostElement, ready: workBuddy ? ready.then(rehydratePanel) : ready, action, refreshObservation,
     async mounted() {
       mounted = true;
       syncCredentialPresentation();
@@ -579,6 +632,14 @@ def _bridge() -> str:
         const edit = initialEdit;
         initialEdit = null;
         await confirmEdit(edit.payload, edit.candidate);
+        // Only a fresh, single-use launch for the same confirmed revision.
+        // A read, a hidden card or a failed render cannot claim the panel.
+        if (workBuddy && live?.launch_panel && !document.hidden && !window.__DSH_KLINE_DISPOSED__ &&
+            hostContext.displayMode === 'inline' && confirmedPayload === chart &&
+            window.__DSH_CHART_SESSION__ === chart && live.context_ref === chart.context_ref &&
+            live.revision === chart.revision && live.chart_session === chart.chart_session) {
+          panelButton?.click();
+        }
       }
       if (!workBuddy) watchVisibleChart();
       if (workBuddy) {
@@ -689,6 +750,10 @@ def _bridge() -> str:
     appInfo: { name: 'ft-kline', version: '__FT_KLINE_VERSION__' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
   }, 15000).then(async result => {
     hostContext = { ...hostContext, ...(result?.hostContext || {}) };
+    if (result?.hostCapabilities?.message?.text) {
+      window.__FT_KLINE_APP__.sendUpgradeRequest = text =>
+        request('ui/message', {role:'user', content:[{type:'text', text}]}, 12000);
+    }
     hostElement.lang = hostContext.locale || navigator.language || 'en';
     hostElement.dataset.theme = hostContext.theme || '';
     await consumeDelivery(result);

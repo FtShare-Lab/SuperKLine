@@ -24,6 +24,11 @@ test('normal chart source and its distinct update time live in settings, not a p
   assert.equal(status.textContent, '')
   assert.match(settings.innerHTML, /FtShare<\/a> · 已连接 · 更新 北京时间 17:49/)
   assert.equal(title.textContent, '当前图数据')
+  context.chartDataSource = 'ftshare-mcp'
+  api.renderMarketDataStatus()
+  assert.match(settings.innerHTML, /已导入 · 无需另填 Key/)
+  assert.doesNotMatch(settings.innerHTML, /已连接/)
+  context.chartDataSource = 'ftshare'
   context.chartDataStale = true
   api.renderMarketDataStatus()
   assert.equal(status.hidden, false)

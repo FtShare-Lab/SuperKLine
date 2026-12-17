@@ -348,3 +348,33 @@ def test_frame_diagnostics_survive_remount_without_leaking_authority(tmp_path, m
     assert "frame_events" not in read("summary")
     assert not store.frame_events(other.context_ref)
     assert not WorkBuddyStore(tmp_path).frame_events(ref)
+
+
+def test_workbuddy_only_unmounted_analysis_can_pass_launch_to_first_edit(tmp_path, monkeypatch):
+    import asyncio
+    import time
+    import codex_server as server
+
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", "panel")
+
+    def mount(state):
+        args = {"context_ref": state.context_ref, "mount_session": state.chart_session}
+        return asyncio.run(server.ft_kline_app_action("observe", args, "wb-edit-card")).structuredContent
+
+    for claimed in (True, False):
+        chart = server._attach_chart({"ok": True, "chart_payload": payload()})
+        state = store._state(chart["context_ref"])
+        if claimed:
+            assert mount(state)["launch_panel"]
+        else:
+            state.panel_launch_until = time.monotonic() - 1
+        token = add_line(store, state)
+        assert bool(mount(state).get("launch_panel")) is not claimed
+        store.apply(state.context_ref, token)
+        assert not mount(state).get("launch_panel")
+        confirm(store, state, token)
+        add_line(store, state, 111)
+        assert not mount(state).get("launch_panel")

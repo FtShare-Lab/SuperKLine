@@ -771,7 +771,8 @@ if not IS_CLI:
                 with _session_credential(context_ref): data = fetch_candles(**arguments)
             elif action == "check_release":
                 _app_context(arguments, app_instance)
-                data = await _latest_release()
+                from codex_runtime import release_checks
+                data = await release_checks.check(WORKBUDDY, arguments, _latest_release)
             elif action == "data_source_status":
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)

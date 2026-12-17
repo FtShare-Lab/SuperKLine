@@ -179,14 +179,44 @@ test('WorkBuddy settings distinguish direct access, imports and stable release a
     await Promise.all([check.onclick(),check.onclick()])
     assert.deepEqual(calls, ['check_release'])
     assert.match(status.textContent, /0\.10\.0/)
+    assert.match(status.textContent, /0\.9\.9.*检查于/)
+    assert.ok(f.doc.getElementById('copyUpdateRequest').classList.contains('primary'))
     f.translate('en')
     assert.match(status.textContent, /Update available/)
     app.action = async () => ({ok:true, tag_name:'v0.9.9'})
     await check.onclick()
-    assert.match(status.textContent, /No newer/)
+    assert.match(status.textContent, /No newer.*Checked/)
+    assert.ok(!f.doc.getElementById('copyUpdateRequest').classList.contains('primary'))
     app.action = async () => ({ok:true, tag_name:'v1.0.0-rc.1'})
     await check.onclick()
     assert.match(status.textContent, /failed/)
     assert.equal(check.disabled,false)
   } finally { f.window.close() }
+})
+
+test('upgrade chat request requires preview, explicit send and an advertised bridge', async () => {
+  const f = fixture(true)
+  try {
+    const app = f.window.__FT_KLINE_APP__
+    const sent = []
+    const el = id => f.doc.getElementById(id)
+    app.workBuddy = true
+    app.action = async () => ({ok:true, tag_name:'v1.0.0'})
+    el('settingsVersionValue').textContent = '0.8.2'
+    f.translate('zh')
+    await el('checkReleaseBtn').onclick()
+    assert.equal(el('requestUpgrade').hidden,true)
+    app.sendUpgradeRequest = async text => {sent.push(text);return {}}
+    f.translate('zh')
+    assert.equal(el('requestUpgrade').hidden,false)
+    el('requestUpgrade').onclick()
+    assert.match(el('updateRequestText').value,/WorkBuddy/)
+    el('cancelUpgrade').onclick()
+    await el('sendUpgrade').onclick()
+    assert.equal(sent.length,0)
+    el('requestUpgrade').onclick()
+    await Promise.all([el('sendUpgrade').onclick(),el('sendUpgrade').onclick()])
+    assert.equal(sent.length,1)
+    assert.match(el('updateCopyStatus').textContent,/已提交请求/)
+  } finally {f.window.close()}
 })

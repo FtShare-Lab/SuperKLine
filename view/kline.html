@@ -133,6 +133,12 @@
   .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn.data-unavailable:not(.active) { opacity: .58; border-style: dashed; }
   .icon-btn { width: 28px; min-width: 28px; padding: 0; display: inline-grid; place-items: center; font-size: 16px; line-height: 1; }
+  #settingsBtn[data-upgrade] { position:relative; }
+  #settingsBtn[data-upgrade]::after { content:""; position:absolute; top:2px; right:2px; width:6px; height:6px; background:var(--accent); border-radius:50%; }
+  [data-settings-section="updates"][data-upgrade] { color:var(--accent); font-weight:600; }
+  #settingsSectionUpdates [hidden] { display:none!important; }
+  #settingsSectionUpdates .settings-provider-persist { margin-top:10px; }
+  #updateRequestText { padding:8px; border:1px solid var(--border); border-radius:6px; }
   .settings-toggle { width: 30px; min-width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif; font-size: 26px; line-height: 1; }
   .workspace-bar {
     display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 6px 12px;
@@ -1373,7 +1379,11 @@
           </div>
         </section>
         <section class="settings-section" id="settingsSectionUpdates" hidden>
-          <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div><div class="settings-provider-actions">
+          <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div>
+          <label class="settings-provider-persist"><input type="checkbox" id="autoReleaseCheck"><span data-i18n="autoReleaseCheck">自动检查稳定版</span></label>
+          <div class="settings-info-hint" data-i18n="autoReleaseHint"></div>
+          <div class="settings-provider-actions">
+            <button type="button" class="btn primary" id="requestUpgrade" hidden data-i18n="requestUpgrade">请助手升级</button>
             <button id="checkReleaseBtn" type="button" class="btn primary" data-i18n="checkRelease">检查更新</button>
             <button id="copyUpdateRequest" class="btn" type="button" data-i18n="copyUpdate">复制升级请求</button>
             <a id="latestReleaseLink" class="btn" href="https://github.com/FtShare-Lab/SuperKLine/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="latestRelease">最新稳定版</a>
@@ -1381,6 +1391,10 @@
           <div class="settings-info-hint" role="status" id="releaseStatus"></div>
           <div class="settings-info-hint" role="status" id="updateCopyStatus"></div>
           <textarea id="updateRequestText" aria-label="SuperKLine" readonly hidden rows="5" style="width:100%;font:inherit;color:inherit;background:var(--bg)"></textarea>
+          <div id="upgradeApproval" class="settings-provider-actions" hidden>
+            <button type="button" class="btn primary" id="sendUpgrade" data-i18n="sendUpgrade">发送到当前对话</button>
+            <button type="button" class="btn" id="cancelUpgrade" data-i18n="cancelUpgrade">取消</button>
+          </div>
           <div class="settings-info-hint" data-i18n="updateDescription" data-settings-copy="updateDescription">在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。</div><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="settingsChangelog">更新日志</a></div></div>
         </section>
         <section class="settings-section" id="settingsSectionHelp" hidden>
@@ -2490,6 +2504,15 @@ Object.assign(UI_COPY.zh, {
   "ftshareConnectStepsCodex": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 Codex 各对话共用。取消勾选仅用于当前图表。",
   "directConnection": "FtShare 插件直连",
   "directScope": "未检测表示尚未验证直连接口。通过已授权的 FtShare MCP 导入行情无需再填 Key。导入不会配置直连，图内刷新使用插件自己的数据源。",
+  "autoReleaseCheck": "自动检查稳定版",
+  "autoReleaseHint": "开图时每天最多向 GitHub 检查一次。发现新版时提醒，安装需确认。",
+  "requestUpgrade": "请助手升级",
+  "sendUpgrade": "发送到当前对话",
+  "cancelUpgrade": "取消",
+  "reviewUpgrade": "确认后将把下方升级请求发到当前对话。",
+  "upgradeSent": "已提交请求。请等待助手反馈，重启后核对版本。",
+  "upgradeUnknown": "未确认发送结果。请先查看对话，避免重复升级。",
+  "autoSaveFailed": "无法保存自动检查设置，仍可手动检查。",
   "copyUpdate": "复制升级请求",
   "updateCopied": "已复制，粘贴到当前应用的新对话即可。",
   "updateManual": "剪贴板不可用，请复制下方文字到新对话。",
@@ -2498,7 +2521,7 @@ Object.assign(UI_COPY.zh, {
   "releaseChecking": "正在查询 GitHub…",
   "releaseFailed": "暂时无法检查，请重试或打开稳定版页面。",
   "releaseNew": "可更新至",
-  "releaseCurrent": "当前版本无需更新。",
+  "releaseCurrent": "暂无新版本",
   "updateDescriptionWorkBuddy": "打开 WorkBuddy「插件」→ 已安装 → SuperKLine → 管理，检查 FtShare 市场更新。手动接入请更新原安装目录并重连。重启后在此核对版本。",
   "helpStepFourWorkBuddy": "右栏空白时，点右栏「＋」重新选择原图，或在原任务中要求恢复原图。",
   "localDataDescriptionWorkBuddy": "本地快照可恢复原图与已确认的画线。导出自选和偏好不包含画线。",
@@ -2559,6 +2582,15 @@ Object.assign(UI_COPY.en, {
   "ftshareConnectStepsCodex": "Save in a local plaintext file for all Codex chats under this OS user. Uncheck for this chart only.",
   "directConnection": "Direct FtShare connection",
   "directScope": "Untested means the direct connection has not been checked. Importing candles from an authorized FtShare MCP requires no additional key. Refresh uses the chart’s own provider.",
+  "autoReleaseCheck": "Check for stable releases automatically",
+  "autoReleaseHint": "Check GitHub when a chart opens, at most once a day. Installation requires confirmation.",
+  "requestUpgrade": "Ask to upgrade",
+  "sendUpgrade": "Send to this chat",
+  "cancelUpgrade": "Cancel",
+  "reviewUpgrade": "Review the upgrade request before sending it to this chat.",
+  "upgradeSent": "Request sent. Check the assistant’s reply and verify the version after restart.",
+  "upgradeUnknown": "Delivery unconfirmed. Check the chat before retrying.",
+  "autoSaveFailed": "Could not save your preference. Manual checks are still available.",
   "copyUpdate": "Copy upgrade prompt",
   "updateCopied": "Copied. Paste into a new chat in this app.",
   "updateManual": "Clipboard unavailable. Copy the text below into a new chat.",
@@ -2567,7 +2599,7 @@ Object.assign(UI_COPY.en, {
   "releaseChecking": "Checking GitHub…",
   "releaseFailed": "Check failed. Retry or open the stable release page.",
   "releaseNew": "Update available",
-  "releaseCurrent": "No newer stable release.",
+  "releaseCurrent": "No newer stable release",
   "updateDescriptionWorkBuddy": "In WorkBuddy, open Plugins → Installed → SuperKLine → Manage and check the FtShare marketplace. For manual setups, update the original directory and reconnect. Restart and verify the version here.",
   "helpStepFourWorkBuddy": "For a blank panel, click + in the right panel and select the original chart, or ask to reopen it in its original task.",
   "localDataDescriptionWorkBuddy": "Local snapshots can restore the chart and confirmed drawings. Watchlist and preference exports exclude drawings.",
@@ -11795,24 +11827,55 @@ function settingsText(key) {
   if (key === "localDataDescription" && window.location?.protocol !== "dsh-app:" && !/\bElectron\//i.test(window.navigator?.userAgent || "")) return t("localDataDescriptionWeb");
   return t(key);
 }
-let releaseState = "", releaseTag = "";
+let releaseState = "", releaseTag = "", releaseCheckedAt = null;
 function renderReleaseStatus() {
   const label = document.getElementById("releaseStatus");
   if (!label) return;
-  label.textContent = releaseState ? t(releaseState) + (releaseState === "releaseNew" ? " v" + releaseTag : "") : "";
+  const upgrade = releaseState === "releaseNew";
+  const checked = upgrade || releaseState === "releaseCurrent";
+  const copy = document.getElementById("copyUpdateRequest");
+  const ask = document.getElementById("requestUpgrade");
+  ask.hidden = !upgrade || !window.__FT_KLINE_APP__?.sendUpgradeRequest;
+  copy.classList.toggle("primary", upgrade && ask.hidden);
+  for (const el of document.querySelectorAll('#settingsBtn,[data-settings-section="updates"]')) {
+    el.toggleAttribute("data-upgrade", upgrade);
+  }
+  const menu = document.querySelector('[data-settings-section="updates"]');
+  if (menu) menu.textContent = t("versionUpdates") + (upgrade ? " · v" + releaseTag : "");
+  document.getElementById("checkReleaseBtn").classList.toggle("primary", !upgrade);
+  const version = document.getElementById("settingsVersionValue").textContent.trim();
+  const when = checked && releaseCheckedAt ? releaseCheckedAt.toLocaleString(viewLanguage === "zh" ? "zh-CN" : "en-US") : "";
+  label.textContent = checked
+    ? "v" + version + " · " + t(releaseState) + (upgrade ? " v" + releaseTag : "") +
+      (viewLanguage === "zh" ? " · 检查于 " : " · Checked ") + when
+    : releaseState ? t(releaseState) : "";
   document.getElementById("checkReleaseBtn").disabled = releaseState === "releaseChecking";
 }
-async function checkRelease() {
+const RELEASE_CACHE = "superkline:release:v1";
+const RELEASE_AUTO = "superkline:release:auto:v1";
+function cachedRelease() {
+  try {
+    const data = JSON.parse(window.localStorage.getItem(RELEASE_CACHE) || "null");
+    const age = Date.now() - data?.checked * 1000;
+    if (age >= 0 && age < 86400000 && /^v?\d+\.\d+\.\d+$/.test(data.tag_name)) return data;
+  } catch {}
+}
+async function checkRelease(automatic = false) {
   if (releaseState === "releaseChecking") return;
+  const toggle = document.getElementById("autoReleaseCheck");
+  const app = window.__FT_KLINE_APP__;
+  if (automatic && !app && !toggle.checked) return;
+  toggle.disabled = true;
   releaseState = "releaseChecking";
   renderReleaseStatus();
   try {
-    const app = window.__FT_KLINE_APP__;
-    let release;
+    let release = automatic && !app ? cachedRelease() : null;
     if (app) {
-      release = await app.action("check_release");
+      release = await app.action("check_release", {mode:automatic ? "automatic" : "manual"});
+      if (typeof release?.enabled === "boolean") toggle.checked = release.enabled;
       if (!release?.ok) throw Error();
-    } else {
+      if (automatic && !toggle.checked) { releaseState = ""; return; }
+    } else if (!release) {
       const response = await window.fetch("https://api.github.com/repos/FtShare-Lab/SuperKLine/releases/latest", {
         credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000),
       });
@@ -11827,19 +11890,73 @@ async function checkRelease() {
     if (!installed || !releaseTag) throw Error();
     const parts = installed.split(".");
     const delta = releaseTag.split(".").map((value, i) => Number(value) - Number(parts[i])).find(Boolean);
+    releaseCheckedAt = release.checked ? new Date(release.checked * 1000) : new Date();
+    if (!app && toggle.checked) {
+      try { window.localStorage.setItem(RELEASE_CACHE, JSON.stringify({checked:Math.floor(releaseCheckedAt.getTime()/1000),tag_name:releaseTag})); } catch {}
+    }
     releaseState = (delta ?? Number(current.includes("-"))) > 0 ? "releaseNew" : "releaseCurrent";
   } catch {
     releaseState = "releaseFailed";
   } finally {
+    toggle.disabled = false;
     renderReleaseStatus();
   }
 }
-async function copyUpdateRequest() {
+async function setAutomaticReleaseCheck() {
+  const toggle = document.getElementById("autoReleaseCheck");
+  const app = window.__FT_KLINE_APP__;
+  toggle.disabled = true;
+  try {
+    if (app) {
+      const saved = await app.action("check_release", {mode:"preference",enabled:toggle.checked});
+      if (!saved?.ok || saved.enabled !== toggle.checked) throw Error();
+    } else window.localStorage.setItem(RELEASE_AUTO, String(toggle.checked));
+    if (toggle.checked) await checkRelease(true);
+  } catch {
+    toggle.checked = !toggle.checked;
+    document.getElementById("updateCopyStatus").textContent = t("autoSaveFailed");
+  } finally { toggle.disabled = false; }
+}
+function startReleaseChecks() {
+  const toggle = document.getElementById("autoReleaseCheck");
+  if (!toggle || window.__DSH_KLINE_DISPOSED__) return;
+  if (!window.__FT_KLINE_APP__) {
+    try { toggle.checked = window.localStorage.getItem(RELEASE_AUTO) !== "false"; } catch { return; }
+  }
+  if (!releaseState) void checkRelease(true);
+}
+function upgradePrompt() {
   const app = window.__FT_KLINE_APP__;
   const host = app ? (app.workBuddy ? "WorkBuddy" : "Codex") : "DeepSeek Harness";
-  const prompt = viewLanguage === "en"
+  return viewLanguage === "en"
     ? `Check the installed SuperKLine plugin in ${host}. Use its original installation source to update to the latest stable version, keeping watchlists, settings and drawings. Do not uninstall, install a duplicate or access keys. If the source is unclear, stop and explain. Ask before restarting and verify the installed version afterward.`
     : `请检查 ${host} 已安装的 SuperKLine，通过原安装来源更新到最新稳定版，保留自选、设置和绘图。不卸载、不重复安装、不读取密钥。来源不明确时停下说明。重启前先询问，更新后核对实际版本。`;
+}
+function previewUpgrade(show) {
+  const field = document.getElementById("updateRequestText");
+  field.value = show ? upgradePrompt() : "";
+  field.hidden = !show;
+  document.getElementById("upgradeApproval").hidden = !show;
+  document.getElementById("updateCopyStatus").textContent = show ? t("reviewUpgrade") : "";
+}
+async function sendUpgrade() {
+  const app = window.__FT_KLINE_APP__;
+  const button = document.getElementById("requestUpgrade");
+  const prompt = upgradePrompt();
+  if (!app?.sendUpgradeRequest || button.disabled || releaseState !== "releaseNew" ||
+      document.getElementById("upgradeApproval").hidden || document.getElementById("updateRequestText").value !== prompt) return;
+  button.disabled = true;
+  previewUpgrade(false);
+  const status = document.getElementById("updateCopyStatus");
+  try {
+    const reply = await app.sendUpgradeRequest(prompt);
+    if (reply?.isError) throw Error();
+    status.textContent = t("upgradeSent");
+  } catch { status.textContent = t("upgradeUnknown"); }
+}
+async function copyUpdateRequest() {
+  previewUpgrade(false);
+  const prompt = upgradePrompt();
   const field = document.getElementById("updateRequestText");
   const status = document.getElementById("updateCopyStatus");
   field.hidden = true;
@@ -11863,7 +11980,11 @@ function renderSettingsPresentation() {
   document.getElementById("settingsCodexHost")?.setAttribute("aria-current", String(app && !buddy));
   document.getElementById("settingsWorkBuddyHost")?.setAttribute("aria-current", String(buddy));
   const check = document.getElementById("checkReleaseBtn");
-  if (check) check.onclick = checkRelease;
+  if (check) check.onclick = () => checkRelease();
+  document.getElementById("autoReleaseCheck").onchange = setAutomaticReleaseCheck;
+  document.getElementById("requestUpgrade").onclick = () => previewUpgrade(true);
+  document.getElementById("cancelUpgrade").onclick = () => previewUpgrade(false);
+  document.getElementById("sendUpgrade").onclick = sendUpgrade;
   document.getElementById("copyUpdateRequest").onclick = copyUpdateRequest;
   renderReleaseStatus();
   const guide = document.getElementById("settingsGuideLink");
@@ -11936,7 +12057,9 @@ function renderSettingsSource() {
   if (!el) return;
   const title = document.getElementById("settingsCurrentChartTitle");
   if (title) title.textContent = viewLanguage === "zh" ? "当前图数据" : "Current chart data";
-  const status = chartDataStatus === "unavailable" ? t("sourceUnavailable") : t("sourceConnected");
+  const imported = ["ftshare-mcp", "ftsharemcp"].includes(String(chartDataSource).toLowerCase());
+  const status = chartDataStatus === "unavailable" ? t("sourceUnavailable")
+    : imported ? (viewLanguage === "zh" ? "已导入 · 无需另填 Key" : "Imported · No additional key needed") : t("sourceConnected");
   const updated = chartDataUpdatedAt > 0
     ? ` · ${escapeHtml(t("marketUpdated"))} ${escapeHtml(t("beijingTime"))} ${escapeHtml(formatTickerUpdatedAt(chartDataUpdatedAt))}` : "";
   el.innerHTML = `${marketDataSourceMarkup(chartDataSource, chartDataSourceUrl)} · ${escapeHtml(status)}${updated}`;
@@ -12116,10 +12239,15 @@ function renderDataSourceStatus(data) {
     session: "ftshareHintSession",
     none: "ftshareHintAnonymous",
   };
-  const label = provider.available ? t(labelBySource[credentialSource] || labelBySource.none) : t("ftshareStatusMissing");
+  const anonymous = credentialSource === "none" && provider.available;
+  const label = !provider.available ? t("ftshareStatusMissing") : anonymous
+    ? (viewLanguage === "zh" ? "基础免费模式" : "Basic free access")
+    : t(labelBySource[credentialSource] || labelBySource.none);
   status.innerHTML = `${marketDataSourceMarkup("ftshare")} · ${escapeHtml(label)}`;
   const hint = document.getElementById("ftshareAdapterHint");
-  if (hint) hint.textContent = t(hintBySource[credentialSource] || hintBySource.none);
+  if (hint) hint.textContent = anonymous
+    ? (viewLanguage === "zh" ? "需要更多直连行情时可配置 Key，覆盖范围取决于权限。" : "Add a key for broader direct access, subject to permissions.")
+    : t(hintBySource[credentialSource] || hintBySource.none);
   const clearButton = document.getElementById("ftshareClearBtn");
   if (clearButton) {
     // Older DSH Web hosts may omit the new field while still reporting the
@@ -14403,6 +14531,7 @@ async function init() {
   // The welcome tour belongs to the main entry, not to every panel a host
   // mounts: an embedded view must not pop dialogs over someone's canvas.
   runtimeOnboardingReady = true;
+  if (!embedded) window.setTimeout(startReleaseChecks, 2500);
   if (!embedded && !window.__FT_KLINE_APP__?.workBuddy) window.setTimeout(showWelcomeIfFirstRun, 300);
   reportSize();
   setChartStatus(isLauncher ? "搜索股票名称或代码开始查看 K 线" : "");
