@@ -28,22 +28,25 @@ function fixture(app = false, url = 'http://localhost/') {
   return {dom,window,doc:window.document,api,ctx,translate}
 }
 
-test('Codex settings stay session-scoped through Chinese/English switching without changing an entered key',()=>{
+test('Codex settings keep the save choice through Chinese/English switching without changing an entered key',()=>{
   const f=fixture(true)
   try {
     const input=f.doc.getElementById('ftshareApiKeyInput')
+    const option=f.doc.getElementById('ftsharePersistInput')
+    assert.equal(option.checked,true)
+    option.checked=false
     input.value='test-only-unsaved-input'
     for (const lang of ['zh','en','zh']) {
       f.translate(lang)
       assert.equal(input.value,'test-only-unsaved-input')
-      assert.equal(f.doc.getElementById('ftsharePersistInput').closest('label').hidden,true)
+      assert.equal(option.closest('label').hidden,false)
       assert.equal(f.doc.getElementById('ftsharePersistInput').checked,false)
       assert.equal(f.doc.getElementById('runtimeMenuBtn').hidden,true)
       assert.equal(f.window.getComputedStyle(f.doc.getElementById('runtimeMenuBtn')).display,'none')
-      assert.equal(f.window.getComputedStyle(f.doc.getElementById('ftsharePersistInput').closest('label')).display,'none')
+      assert.notEqual(f.window.getComputedStyle(option.closest('label')).display,'none')
       assert.equal(f.doc.getElementById('settingsCodexHost').getAttribute('aria-current'),'true')
       const setup=f.doc.querySelector('[data-settings-copy="ftshareConnectSteps"]').textContent
-      assert.match(setup,lang==='zh'?/不写入磁盘/:/not written to disk/)
+      assert.match(setup,lang==='zh'?/本机 Codex 各对话/:/all Codex chats/)
       assert.match(f.doc.getElementById('settingsSectionUpdates').textContent,/Codex/)
       assert.match(f.doc.getElementById('helpPopover').textContent,/CLI/)
       assert.doesNotMatch(f.doc.getElementById('settingsPopover').textContent,/\b(?:DSH|dsh)\b/)
@@ -136,16 +139,16 @@ test('WorkBuddy defaults to shared settings and preserves session-only choice ac
   }finally{f.window.close()}
 })
 
-test('WorkBuddy clear leaves the button disabled when no shared key remains',async()=>{
+for (const source of ['codex_store','workbuddy_store']) test(source+' clear disables the button when no shared key remains',async()=>{
   const f=fixture(true)
   try {
-    f.window.__FT_KLINE_APP__.workBuddy=true
+    f.window.__FT_KLINE_APP__.workBuddy=source==="workbuddy_store"
     const clear=runInNewContext(html.slice(html.indexOf('async function clearFtshareFromSettings()'),html.indexOf('function marketDataStatusLabel()'))+'\nclearFtshareFromSettings',{
-      ...f.ctx,currentSymbol:'',lastFtshareSourceData:{providers:{ftshare:{credential_source:'workbuddy_store'}}},
+      ...f.ctx,currentSymbol:'',lastFtshareSourceData:{providers:{ftshare:{credential_source:source}}},
       setFtshareConfigStatus(){},setFtshareTestStatus(){},
       callTool:async(name,args)=>{
         assert.equal(name,'configure_ftshare')
-        assert.equal(args.clear_source,'workbuddy_store')
+        assert.equal(args.clear_source,source)
         return {ok:true,configured:false}
       }
     })

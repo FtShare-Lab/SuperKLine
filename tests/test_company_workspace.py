@@ -91,7 +91,8 @@ def test_partial_data_retained_and_refresh_bypasses_cache():
     (429, 'too many requests', 'rate_limited'),
     (503, 'service unavailable', 'upstream_error'),
 ])
-def test_news_sdk_business_errors_keep_their_diagnostic_code(code, message, expected):
+def test_news_sdk_business_errors_keep_their_diagnostic_code(code, message, expected, monkeypatch):
+    monkeypatch.delenv("FTSHARE_API_KEY", raising=False)
     from ftshare.exceptions import FtshareAPIError
     market, _ = fake_market()
     def fail(**_):
@@ -100,6 +101,8 @@ def test_news_sdk_business_errors_keep_their_diagnostic_code(code, message, expe
     workspace = load(market)
     assert workspace['sections']['news']['state'] == 'error'
     assert workspace['sections']['news']['errors'][0]['code'] == expected
+    if code in (401, 403):
+        assert workspace['sections']['news']['errors'][0]['ftshare_key_configured'] is False
     assert not f._security_workspace_cache
 
 

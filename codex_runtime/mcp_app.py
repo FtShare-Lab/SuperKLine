@@ -215,7 +215,12 @@ def _bridge() -> str:
       const displayed = window.__DSH_CHART_SESSION__;
       if (result.context_ref === displayed?.context_ref && result.chart_session === displayed?.chart_session &&
           result.revision === displayed?.revision && window.__DSH_KLINE_RENDERED__?.(displayed)) {
-        if (result.drawing_history) window.restoreWorkBuddyHistory?.(result.drawing_history);
+        // A restored snapshot rotates edit authority, even at the same
+        // revision. Drop the previous process's undo tokens only after the
+        // replacement session is visible and its geometry has been verified.
+        const reset = Boolean(result.restored_snapshot_at && result.panel_snapshot &&
+          !result.candidate_chart_session && current.chart_session !== displayed.chart_session);
+        if (result.drawing_history || reset) window.restoreWorkBuddyHistory?.(result.drawing_history, reset);
         if (result.drawing_history || !result.candidate_chart_session) historySession = displayed.chart_session;
       }
       if (result.panel_visible && !keepInline && result.context_ref === current.context_ref &&
@@ -417,14 +422,14 @@ def _bridge() -> str:
       await deliver(result.chart_payload, result.candidate_chart_session);
     }
   };
-  const sessionOnlyPresentation = () => {
+  const syncCredentialPresentation = () => {
     // Re-apply the host-specific credential controls after mounting.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
   };
   window.__FT_KLINE_APP__ = { workBuddy, appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
     async mounted() {
       mounted = true;
-      sessionOnlyPresentation();
+      syncCredentialPresentation();
       if (workBuddy) installExpand();
       if (buffered) { const next = buffered; buffered = null; await deliver(next.payload, next.candidate); }
       const chart = window.__DSH_CHART_SESSION__;
@@ -468,10 +473,8 @@ def _bridge() -> str:
       const apiKey = String(args.api_key || '').trim();
       actionName = apiKey ? 'configure_session_key' : 'clear_session_key';
       args = apiKey ? { api_key: apiKey } : {};
-      if (workBuddy) {
-        if (apiKey) Object.assign(args, {persist: argumentsForSettings.persist === true, test_connection: true});
-        else args.clear_source = argumentsForSettings.clear_source;
-      }
+      if (apiKey) Object.assign(args, {persist: argumentsForSettings.persist === true, test_connection: true});
+      else args.clear_source = argumentsForSettings.clear_source;
     }
     return action(actionName, args).then(result => new Response(JSON.stringify(result || {}), {
       status: result?.ok === false ? 400 : 200, headers: { 'Content-Type': 'application/json' },

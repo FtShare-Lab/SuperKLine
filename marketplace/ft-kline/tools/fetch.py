@@ -4725,6 +4725,8 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
                 if code == "rate_limited":
                     rate_limited_until = time.monotonic() + 3.0
                 failure: dict[str, Any] = {"code": code, "message": message}
+                if code in {"capability_limited", "auth_required"}:
+                    failure["ftshare_key_configured"] = bool(_valid_ftshare_key(os.environ.get("FTSHARE_API_KEY")))
                 # Only label a transport status as HTTP. SDK business error
                 # codes can use 5xx numbers inside an HTTP-200 response.
                 http_status = getattr(exc, "status_code", None)

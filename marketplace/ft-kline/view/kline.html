@@ -1061,6 +1061,11 @@
   .welcome-actions .btn { min-height: 29px; }
 
   /* First-use card follows the approved standalone preview; upgrade dialogs keep their compact layout. */
+  #welcomeHint:not([hidden]) { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--surface); color:var(--text-soft); font-size:12px; border-bottom:1px solid var(--border); }
+  #welcomeHint span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #welcomeHint button { flex:none; background:transparent; border:0; color:var(--info); font:inherit; padding:4px; cursor:pointer; }
+  #welcomeHint button:hover { text-decoration:underline; }
+  #welcomeHint #welcomeHintDismiss { color:var(--text-soft); font-size:17px; line-height:1; }
   #welcomeDialog .welcome-dialog { width: min(640px, 100%); padding: 32px 36px 0; border-radius: 20px; color: var(--text); box-shadow: 0 28px 70px rgba(15,25,40,.16); }
   #welcomeDialog .welcome-close { top: 22px; right: 20px; width: 30px; height: 30px; border-radius: 7px; }
   .welcome-identity { display: flex; align-items: center; gap: 10px; margin-bottom: 31px; padding-right: 24px; }
@@ -1420,6 +1425,12 @@
     <span class="quote-meta" id="qMeta"></span>
   </div>
 </header>
+<div id="welcomeHint" hidden>
+  <span data-i18n="welcomeHintUpgrade" hidden>查看新版图表布局选项。</span>
+  <span data-i18n="welcomeHintText">搜索股票代码或名称，打开第一张图表。</span>
+  <button type="button" id="welcomeHintOpen" data-i18n="welcomeHintOpen">查看指南</button>
+  <button type="button" id="welcomeHintDismiss" aria-label="关闭 / Close">&times;</button>
+</div>
 <div id="interfaceFallbackBanner" class="settings-info muted" role="status" hidden data-i18n="interfaceFallback">当前宿主没有可用的标签接口，暂时使用经典侧栏。</div>
 <div class="market-data-status" id="marketDataStatus" aria-live="polite"></div>
 <nav class="security-nav" id="securityNav" role="tablist" aria-label="标的内容">
@@ -2130,7 +2141,7 @@ Object.assign(UI_COPY.zh, {
   workspaceReloadingHint: "正在向数据源请求最新资料，请稍候。",
   workspaceRefreshCompany: "刷新资料",
   workspaceKeyInvalid: "API Key 校验失败，请在 FtShare 配置中更新 Key。",
-  workspaceAccessDenied: "当前 Key 无权访问此项资料，请确认该接口的权限或配额。",
+  workspaceAccessDenied: "当前请求无权访问此项资料，请确认该接口的权限或配额。",
   workspaceTimeout: "资料请求超时，请重试；若持续超时，请检查数据服务运行状态。",
   workspaceLastAttempt: "最近请求",
   workspaceLastSuccess: "上次成功加载",
@@ -2178,7 +2189,7 @@ Object.assign(UI_COPY.en, {
   workspaceReloadingHint: "Requesting the latest information from the data provider. Please wait.",
   workspaceRefreshCompany: "Refresh information",
   workspaceKeyInvalid: "API key validation failed. Update the key in FtShare configuration.",
-  workspaceAccessDenied: "This key cannot access this data. Check the endpoint permissions or quota.",
+  workspaceAccessDenied: "Access to this data is restricted. Check the endpoint permissions or quota.",
   workspaceTimeout: "The information request timed out. Retry, or check the data service if this continues.",
   workspaceLastAttempt: "Last request",
   workspaceLastSuccess: "Last successful load",
@@ -2406,6 +2417,9 @@ Object.assign(UI_COPY.zh, {
   "welcomeRuntimeRequirement": "运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装",
   "welcomeRuntimeHelp": "安装指引",
   "welcomeIllustration": "绘图功能示意",
+  "welcomeHintUpgrade": "查看新版图表布局选项。",
+  "welcomeHintText": "搜索股票代码或名称，打开第一张图表。",
+  "welcomeHintOpen": "查看指南",
   "welcomeReopen": "重新查看欢迎页"
 });
 Object.assign(UI_COPY.en, {
@@ -2422,6 +2436,9 @@ Object.assign(UI_COPY.en, {
   "welcomeRuntimeRequirement": "Requires Python 3.11+. Existing 3.12 / 3.13 works.",
   "welcomeRuntimeHelp": "Install Python",
   "welcomeIllustration": "Drawing illustration",
+  "welcomeHintUpgrade": "Explore chart layout options.",
+  "welcomeHintText": "Search by symbol or name to open a chart.",
+  "welcomeHintOpen": "Quick guide",
   "welcomeReopen": "View welcome page",
   "welcomeConfigure": "Use my API key"
 });
@@ -2448,14 +2465,17 @@ Object.assign(UI_COPY.zh, {
   "sourceAutoloadTitle": "已有 Key",
   "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。",
   "sourceAutoloadWorkBuddy": "优先使用环境变量和指定文件，其次是当前图表临时 Key，最后是本机 WorkBuddy 共享设置。",
-  "sourceAutoloadCodex": "进程优先使用环境变量或指定的凭据文件。临时 Key 仅用于当前图表，新对话和服务状态查询不使用它。",
+  "sourceAutoloadCodex": "优先使用环境变量和指定文件，其次是当前图表临时 Key，最后是本机 Codex 共享设置。",
   "ftshareConnectSteps": "粘贴已有 Key，或免费注册获取 API Key。",
-  "ftshareConnectStepsWorkBuddy": "勾选后，Key 将保存在当前系统用户的本地文件中，供本机 WorkBuddy 各对话共用。取消勾选仅用于当前图表。",
+  "ftshareConnectStepsWorkBuddy": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 WorkBuddy 各对话共用。取消勾选仅用于当前图表。",
   "ftsharePersistWorkBuddy": "跨对话共享，重启后保留",
+  "ftsharePersistCodex": "跨对话共享，重启后保留",
   "ftshareHintWorkBuddy": "本机 WorkBuddy 各对话共用此 Key。清除后，其他对话下次请求也将停用它。",
+  "ftshareHintCodex": "本机 Codex 各对话共用此 Key。清除后，其他对话下次请求也将停用它。",
   "ftshareSavedWorkBuddy": "已保存到本机，WorkBuddy 各对话可用，重启后保留。",
+  "ftshareSavedCodex": "已保存到本机，Codex 各对话可用，重启后保留。",
   "ftshareTemporaryCleared": "已清除当前图表的临时 Key。",
-  "ftshareConnectStepsCodex": "免费注册后获取 API Key。此处输入仅用于当前图表会话，不写入磁盘。",
+  "ftshareConnectStepsCodex": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 Codex 各对话共用。取消勾选仅用于当前图表。",
   "updateDescription": "在应用内插件页更新，重启 DeepSeek Harness 后生效。",
   "updateDescriptionCodex": "刷新 FtShare 插件源并更新，重新打开 Codex 后生效。",
   "feedbackDescription": "遇到问题？",
@@ -2500,14 +2520,17 @@ Object.assign(UI_COPY.en, {
   "sourceAutoloadTitle": "Existing keys",
   "sourceAutoload": "Uses the DeepSeek Harness key first, then the key saved by the plugin.",
   "sourceAutoloadWorkBuddy": "Uses the environment, an explicit file, the current chart key, then local WorkBuddy settings, in that order.",
-  "sourceAutoloadCodex": "Process environment and explicit credential files take priority. Temporary keys apply only to this chart and are excluded from new chats and server status.",
+  "sourceAutoloadCodex": "Uses the environment, an explicit file, the current chart key, then local Codex settings, in that order.",
   "ftshareConnectSteps": "Paste your API key or register for free to get one.",
-  "ftshareConnectStepsWorkBuddy": "When checked, a local file for this OS user supplies the key to all WorkBuddy chats on this device. Uncheck for this chart only.",
+  "ftshareConnectStepsWorkBuddy": "When checked, a local plaintext file for this OS user supplies the key to all WorkBuddy chats on this device. Uncheck for this chart only.",
   "ftsharePersistWorkBuddy": "Share across chats and keep after restart",
+  "ftsharePersistCodex": "Share across chats and keep after restart",
   "ftshareHintWorkBuddy": "Shared by WorkBuddy chats on this device. Clearing it takes effect on their next request.",
+  "ftshareHintCodex": "Shared by Codex chats on this device. Clearing it takes effect on their next request.",
   "ftshareSavedWorkBuddy": "Saved locally for WorkBuddy chats and restarts.",
+  "ftshareSavedCodex": "Saved locally for Codex chats and restarts.",
   "ftshareTemporaryCleared": "Temporary key cleared for this chart.",
-  "ftshareConnectStepsCodex": "Register free to get an API key. A key entered here is used only in this chart session and is not written to disk.",
+  "ftshareConnectStepsCodex": "Save in a local plaintext file for all Codex chats under this OS user. Uncheck for this chart only.",
   "updateDescription": "Update on the Plugins page, then restart DeepSeek Harness.",
   "updateDescriptionCodex": "Refresh the FtShare plugin source, update the plugin, then reopen Codex.",
   "feedbackDescription": "Need help?",
@@ -3990,6 +4013,7 @@ function workspaceSectionNotice(data, section) {
     const codes = (status.errors || []).map(error => error.code);
     const reason = codes.includes("rate_limited") ? t("workspaceRateLimited")
       : codes.includes("invalid_key") ? t("workspaceKeyInvalid")
+      : status.errors?.some(error => error.code === "capability_limited" && error.ftshare_key_configured === false) ? t("ftshareAnonymousLimited")
       : codes.includes("capability_limited") ? t("workspaceAccessDenied")
       : codes.includes("auth_required") ? t("workspaceAuthRequired")
       : codes.includes("unsupported") ? t("workspaceUnsupported")
@@ -9630,7 +9654,16 @@ function bindDrawingInteraction() {
       renderDrawingInteraction();
     };
   }
-  if (window.__FT_KLINE_APP__?.workBuddy) window.restoreWorkBuddyHistory = window.restoreConfirmedHistory;
+  if (window.__FT_KLINE_APP__?.workBuddy) window.restoreWorkBuddyHistory = (hint, reset = false) => {
+    if (reset) {
+      const history = drawingHistory();
+      history.undo = [];
+      history.redo = [];
+      history.seen.clear();
+      renderDrawingInteraction();
+    }
+    window.restoreConfirmedHistory(hint);
+  };
   window.__DSH_KLINE_CHANGE_TARGETS__ = commands => drawingChangeTargets(lastChartPayload?.chartCommands, commands);
   window.__DSH_KLINE_RECORD_DRAWING__ = (token, event, focusIds, targets) => drawingRecordApplication({ token, event, focusIds, targets, key: drawingInteractionKey() });
   document.getElementById("workbenchMultiBtn")?.addEventListener("click", event => {
@@ -11553,7 +11586,10 @@ async function checkRuntimeEnvironment() {
       window.clearTimeout(timer); runtimeRequest = null;
       if (!window.__DSH_KLINE_DISPOSED__) {
         renderRuntimeEnvironment();
-        if (runtimeHealth?.ok !== true) document.getElementById("welcomeDialog").hidden = true;
+        if (runtimeHealth?.ok !== true) {
+          document.getElementById("welcomeHint").hidden = true;
+          document.getElementById("welcomeDialog").hidden = true;
+        }
         else if (runtimeOnboardingReady && !embedded && !document.getElementById("settingsPopover")?.classList.contains("open")
           && document.getElementById("welcomeDialog")?.hidden && document.getElementById("uiUpgradeDialog")?.hidden) showWelcomeIfFirstRun();
         if (button) { button.disabled = false; button.textContent = t("runtimeCheck"); }
@@ -11595,6 +11631,7 @@ function setSettingsOpen(open) {
   if (nextOpen) showSettingsSection();
 }
 function closeWelcome() {
+  document.getElementById("welcomeHint").hidden = true;
   const dialog = document.getElementById("welcomeDialog");
   if (dialog) dialog.hidden = true;
   try { window.localStorage?.setItem(WELCOME_STORAGE_KEY, "1"); } catch {}
@@ -11604,16 +11641,18 @@ function closeWelcome() {
 function showWelcomeIfFirstRun({ force = false } = {}) {
   if (!window.__FT_KLINE_APP__ && runtimeHealth?.ok !== true) return;
   const bridge = window.__DSH_KLINE_INTERFACE__;
+  const hint = document.getElementById("welcomeHint");
   if (bridge && !force) {
     const kind = bridge.onboardingKind();
-    if (kind === "none") return;
-    if (kind === "upgrade") {
-      document.getElementById("uiUpgradeCurrent").textContent = interfaceCurrentText();
-      document.getElementById("uiUpgradeDialog").hidden = false;
-      document.getElementById("uiUpgradeKeep").focus();
-      return;
-    }
+    // The host may still be showing its own login or onboarding window.
+    // Never open a modal or move focus until the user requests our guide.
+    hint.hidden = kind === "none";
+    hint.dataset.kind = kind;
+    hint.querySelector('[data-i18n="welcomeHintText"]').hidden = kind !== "first";
+    hint.querySelector('[data-i18n="welcomeHintUpgrade"]').hidden = kind !== "upgrade";
+    return;
   }
+  hint.hidden = true;
   let seen = false;
   try { seen = window.localStorage?.getItem(WELCOME_STORAGE_KEY) === "1"; } catch {}
   if (seen && !force) return;
@@ -11713,12 +11752,6 @@ function settingsText(key) {
 function renderSettingsPresentation() {
   const app = Boolean(window.__FT_KLINE_APP__);
   document.querySelectorAll("[data-settings-copy]").forEach(node => { node.textContent = settingsText(node.dataset.settingsCopy); });
-  const persist = document.getElementById("ftsharePersistInput");
-  if (persist) {
-    const sessionOnly = app && !window.__FT_KLINE_APP__.workBuddy;
-    persist.closest("label").hidden = sessionOnly;
-    if (sessionOnly) persist.checked = false;
-  }
   document.getElementById("runtimeMenuBtn").hidden = app;
   document.getElementById("settingsHosts")?.setAttribute("aria-label", t("settingsSupportedHosts"));
   document.getElementById("settingsHarnessHost")?.setAttribute("aria-current", String(!app));
@@ -11863,6 +11896,7 @@ function ftshareResultMessage(data, fallbackKey = "ftshareConfigFailed") {
   const daily = data?.capabilities?.daily;
   const minute = data?.capabilities?.minute;
   if (data?.ok) {
+    if (data.credential_source === "codex_store" && !data.capabilities) return t("ftshareSavedCodex");
     if (data.credential_source === "workbuddy_store" && !data.capabilities) return t("ftshareSavedWorkBuddy");
     if (!data.capabilities) return t(data.persistent ? "ftshareConfiguredSaved" : "ftshareConfigured");
     if (daily === "available" && minute === "available") return t("ftshareProbeBoth");
@@ -11906,6 +11940,7 @@ function renderDataSourceStatus(data) {
     external_file: "ftshareStatusExternalFile",
     settings_bridge: "ftshareStatusSettingsBridge",
     workbuddy_store: "ftshareStatusConfiguredSaved",
+    codex_store: "ftshareStatusConfiguredSaved",
     plugin_store: "ftshareStatusConfiguredSaved",
     session: "ftshareStatusSession",
     none: "ftshareStatusAnonymous",
@@ -11915,6 +11950,7 @@ function renderDataSourceStatus(data) {
     external_file: "ftshareHintExternalFile",
     settings_bridge: "ftshareHintSettingsBridge",
     workbuddy_store: "ftshareHintWorkBuddy",
+    codex_store: "ftshareHintCodex",
     plugin_store: "ftshareHintPluginStore",
     session: "ftshareHintSession",
     none: "ftshareHintAnonymous",
@@ -12018,11 +12054,11 @@ async function clearFtshareFromSettings() {
   if (button) button.disabled = true;
   let clearedShared = false;
   try {
-    const source = window.__FT_KLINE_APP__?.workBuddy ? lastFtshareSourceData?.providers?.ftshare?.credential_source : null;
+    const source = window.__FT_KLINE_APP__ ? lastFtshareSourceData?.providers?.ftshare?.credential_source : null;
     const result = await callTool("configure_ftshare", { api_key: "", test_connection: false, ...(source ? {clear_source:source} : {}) });
     const data = result?.structuredContent || result || {};
     if (!data.ok) throw new Error(data.error || data.message || t("ftshareConfigFailed"));
-    clearedShared = source === "workbuddy_store" && !data.configured;
+    clearedShared = ["workbuddy_store", "codex_store"].includes(source) && !data.configured;
     const input = document.getElementById("ftshareApiKeyInput");
     if (input) input.value = "";
     const cleared = t(source === "session" ? "ftshareTemporaryCleared" : "ftshareCleared");
@@ -13527,6 +13563,16 @@ document.getElementById("welcomeTourBtn").addEventListener("click", () => {
   setSettingsOpen(false);
   if (!window.__FT_KLINE_APP__ && runtimeHealth?.ok !== true) showRuntimeEnvironment();
   else showWelcomeIfFirstRun({ force: true });
+});
+document.getElementById("welcomeHintDismiss").addEventListener("click", closeWelcome);
+document.getElementById("welcomeHintOpen").addEventListener("click", () => {
+  const hint = document.getElementById("welcomeHint");
+  hint.hidden = true;
+  if (hint.dataset.kind === "upgrade") {
+    document.getElementById("uiUpgradeCurrent").textContent = interfaceCurrentText();
+    document.getElementById("uiUpgradeDialog").hidden = false;
+    document.getElementById("uiUpgradeKeep").focus();
+  } else showWelcomeIfFirstRun({ force: true });
 });
 document.getElementById("welcomeCloseBtn").addEventListener("click", closeWelcome);
 document.getElementById("welcomeLaterBtn").addEventListener("click", closeWelcome);

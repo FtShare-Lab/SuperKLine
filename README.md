@@ -53,9 +53,13 @@
 
 ## 设置与连接
 
-设置按使用与连接、界面偏好、帮助与更新分组，简介和帮助使用简短说明，明确区分 **DeepSeek Harness** 与 **Codex**。Codex 显示会话 Key 与数据保留方式，切换中英文后提示仍保持准确；DeepSeek Harness 保留运行环境检测及本机 Key 保存选项。
+DeepSeek Harness 首次使用时在侧栏显示「查看指南」，点击后才打开欢迎页。也可在设置中重新查看。
 
-修复首次安装准备依赖期间刷新会跳过欢迎页的问题。免费行情数据覆盖依公开源、接口与账号权限而定。详见 [v0.7.1 发布说明](docs/release-notes-v0.7.1.md)与[启动排障](docs/installation-troubleshooting.md)。
+**在每个宿主配置一次 FtShare Key**（开发版）。在图表「设置 → 数据源」保留默认勾选的本机保存选项，点击「配置并测试」。DeepSeek Harness、Codex 和 WorkBuddy 各自保存，使用同一个系统用户和配置目录时，新对话、重启和插件更新后可复用。切换同一宿主内的账号不会隔离用量。取消勾选可临时使用，旧版临时 Key 不会自动保存。可在原宿主清除已保存的 Key。
+
+Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS/Linux 目录权限 700，文件权限 600）。环境变量、指定文件和图表临时 Key 优先于本机保存的 Key。请勿把 Key 粘贴到对话中。
+
+免费行情数据覆盖依公开源、接口与账号权限而定。详见 [v0.7.1 发布说明](docs/release-notes-v0.7.1.md)与[启动排障](docs/installation-troubleshooting.md)。
 
 ## 绘图交互（v0.6.12 起）
 

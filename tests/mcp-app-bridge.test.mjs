@@ -74,6 +74,19 @@ test('MCP App uses the chart result included in ui/initialize before waiting for
   assert.equal(window.__FT_KLINE_APP__.hostElement.lang, 'en-US')
   assert.equal(window.__FT_KLINE_APP__.hostElement.dataset.theme, 'light')
   assert.ok(sent.some(message => message.method === 'ui/notifications/initialized'))
+  for (const args of [{api_key:'fixture',persist:true},{api_key:'fixture',persist:false},{api_key:'',clear_source:'codex_store'}]) {
+    const pending = window.fetch('/dsh-kline/api/tools/configure_ftshare',{body:JSON.stringify(args)})
+    await Promise.resolve()
+    const request = sent.at(-1)
+    const config = request.params.arguments
+    assert.equal(config.arguments.context_ref,firstPayload.context_ref)
+    if (args.api_key) {
+      assert.equal(config.arguments.persist,args.persist)
+      assert.equal(config.arguments.test_connection,true)
+    } else assert.equal(config.arguments.clear_source,'codex_store')
+    emit({jsonrpc:'2.0',id:request.id,result:{structuredContent:{ok:true}}})
+    await pending
+  }
 })
 
 test('MCP App consumes the ChatGPT compatibility result when ui/initialize has no attached chart', async () => {
@@ -297,7 +310,7 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
   // The native panel can be remounted with a much older, different stock.
   // Only an explicit current snapshot of this very same context may replace it.
   const restored = [], recovered = []
-  window.restoreWorkBuddyHistory = hint => recovered.push(hint.history_direction)
+  window.restoreWorkBuddyHistory = (hint, reset) => recovered.push([hint.history_direction, reset])
   window.restoreWorkBuddyTabs = tabs => restored.push(tabs)
   next = {context_ref:'ctx',drawing_history:{history_direction:'undo'},panel_snapshot:true,revision:6,chart_session:'s6',inactive_charts:[initial],
     chart_payload:{...initial,symbol:'OTHER',context_ref:'another-task',revision:6,chart_session:'s6'}}
@@ -310,7 +323,12 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
   await tick()
   assert.deepEqual(rendered,[2,3,6])
   assert.deepEqual(restored,[[initial]])
-  assert.deepEqual(recovered,["undo"])
+  assert.deepEqual(recovered,[["undo",false]])
+  next = {...next, restored_snapshot_at:1234, chart_session:'rotated',
+    drawing_history:{history_direction:'redo',history_session:'new-token'},
+    chart_payload:{...next.chart_payload,chart_session:'rotated'}}
+  await tick()
+  assert.deepEqual(recovered.at(-1),['redo',true])
   assert.deepEqual(receipts,[2,3])
   listeners.message({source:parent,data:{jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{chart_payload:initial}}})
   assert.equal(window.__DSH_CHART_SESSION__.symbol,'OTHER')
@@ -353,6 +371,12 @@ test('WorkBuddy requires matching SDK trend and channel geometry, style and hist
   window.restoreWorkBuddyHistory({history_direction:'undo',history_session:'stale'})
   assert.equal(history.redo[0].session,'fresh')
   assert.equal(history.undo.length,0)
+  window.restoreWorkBuddyHistory({history_direction:'redo',history_session:'rotated'},true)
+  assert.equal(history.redo.length,1)
+  assert.equal(history.redo[0].session,'rotated')
+  assert.equal(history.seen.has('fresh'),false)
+  window.restoreWorkBuddyHistory(null,true)
+  assert.equal(history.redo.length,0)
 })
 
 test('Codex initial commit confirms after visibility returns, never after the chart changes', async () => {

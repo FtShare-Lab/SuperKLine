@@ -61,15 +61,17 @@ Chart edits follow `get_chart_context → prepare_chart_edit → apply_chart_edi
 
 ### Reuse an FtShare key
 
-Use “FtShare” in the chart header to open the website. On first launch, choose “Register for free / Sign in”, then get a key from API Key management. Existing users can choose “Have a key? Configure”, paste their key, and test the connection. You can also try basic key-less daily charts first. Free market data coverage depends on the endpoint and account access. Signing in to the website does not automatically authenticate the plugin.
+Use “FtShare” in the chart header to open the website. Open Quick guide in the sidebar and choose “Register for free / Sign in”, then get a key from API Key management. Existing users can choose “Have a key? Configure”, paste their key, and test the connection. You can also try basic key-less daily charts first. Free market data coverage depends on the endpoint and account access. Signing in to the website does not automatically authenticate the plugin.
 
 Symbol discovery and quote access are separate. v0.6.7 adds a keyless Tencent HK/US daily fallback: HK supports unadjusted, forward and backward adjustment; US supports unadjusted and forward adjustment. Volumes remain historical session shares. Public-source coverage is bounded; see the [data contract](free-foreign-daily.md). See the [key-less capability and evaluation notes](anonymous-market-support.md); fixed release archives retain their release's behavior.
 
-Credential priority is: **plugin-process `FTSHARE_API_KEY` → explicitly configured `FTSHARE_API_KEY_FILE` → temporary App-session key**. An export in an unrelated terminal is not automatically visible to the desktop app.
+Credential priority is: **plugin-process `FTSHARE_API_KEY` → explicitly configured `FTSHARE_API_KEY_FILE` → temporary App-session key → saved Codex key**. An export in an unrelated terminal is not automatically visible to the desktop app.
 
-The selected file is reread before provider requests and is never modified or deleted by the plugin. Use JSON `{"version":1,"api_key":"your key"}`. macOS/Linux require owner-only permissions (`chmod 600`); symbolic links are rejected. Status reports only `environment`, `external_file`, `session` or `none`, never the key or path. Codex does not discover DSH credentials or scan `.env`, shell profiles, keychains or other apps; sharing a file requires explicitly configuring its path.
+Local saving is checked by default. Codex stores the verified key in `~/.config/superkline-codex/ftshare.json` as plaintext under the current OS user. Chats, restarts and upgrades reuse it until cleared in settings.
 
-Without a key, supported A-share, HK and US daily-history and index fallbacks remain available. Chart state, results, watchlists and App-entered keys stay in connection memory until the last view closes, disconnect, or 30 idle minutes. User-managed environment/file credentials are not deleted when a chart closes. DSH persistent watchlists are not inherited.
+The explicitly selected file is reread before provider requests and is never modified or deleted by the plugin. Use JSON `{"version":1,"api_key":"your key"}`. macOS/Linux require owner-only permissions (`chmod 600`); symbolic links are rejected. Status reports only `environment`, `external_file`, `session`, `codex_store` or `none`, never the key or path. Codex does not discover DSH credentials or scan `.env`, shell profiles, keychains or other apps; sharing a file requires explicitly configuring its path.
+
+Without a key, supported A-share, HK and US daily-history and index fallbacks remain available. Chart state, results, watchlists and temporary App keys stay in connection memory until the last view closes, disconnect, or 30 idle minutes. User-managed environment/file credentials are not deleted when a chart closes. DSH persistent watchlists are not inherited.
 
 For v0.6.12, see [release notes](release-notes-v0.6.12.md), [acceptance](release-acceptance-v0.6.12.md), and [npm preparation](npm-release.md).
 

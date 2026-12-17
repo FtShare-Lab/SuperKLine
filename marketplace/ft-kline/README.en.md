@@ -51,11 +51,15 @@ Inspect a watchlist group as a dated MA/RSI table without changing the chart. Sa
 
 See [workflow and upgrade boundaries](docs/watchlist-workflows.md). See also the [0.8.0 release notes](docs/release-notes-v0.8.0.md#english).
 
-## Stable v0.7.1 settings
+## Settings and connections
 
-Settings are grouped into getting started, appearance, and help & updates. Shorter guidance distinguishes **DeepSeek Harness** from **Codex**. Codex shows session-only key and data-retention guidance that stays correct after language changes; DeepSeek Harness keeps runtime checks and optional local key storage.
+On first use, DeepSeek Harness shows a Quick guide link in the sidebar. Open it when ready, or revisit the welcome page in Settings.
 
-Refreshing while first-run dependencies are preparing no longer skips the welcome page. Free market data coverage depends on public sources, endpoints and account access. See [v0.7.1 release notes](docs/release-notes-v0.7.1.md) and [Startup help](docs/installation-troubleshooting.en.md).
+**Configure an FtShare key once per host** (development build). In chart settings under Data source, keep local saving checked and select Configure and test. DeepSeek Harness, Codex and WorkBuddy save keys separately. New chats, restarts and plugin upgrades reuse the saved key under the same OS user and configuration directory. Switching accounts within a host does not isolate usage. Uncheck for temporary use. Existing temporary keys are never migrated automatically. Clear a saved key in its original host.
+
+Codex stores a local plaintext file at `~/.config/superkline-codex/ftshare.json` (directory mode 700, file mode 600 on macOS/Linux). Environment, explicit file and temporary chart credentials take precedence. Keep keys out of chat.
+
+Free market data coverage depends on public sources, endpoints and account access. See [v0.7.1 release notes](docs/release-notes-v0.7.1.md) and [Startup help](docs/installation-troubleshooting.en.md).
 
 ## Drawing interactions (since v0.6.12)
 

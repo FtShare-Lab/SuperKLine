@@ -29,6 +29,8 @@ test('news errors distinguish service, network, permission and SDK failures and 
     assert.match(markup, /data-workspace-retry/)
     if (code !== 'upstream_unavailable') assert.ok(!markup.includes('workspaceConnectionFailed'))
   }
+  const anonymous = {code:'capability_limited',ftshare_key_configured:false}
+  assert.match(render({sections:{news:{state:'error',errors:[anonymous]}}},'news'),/ftshareAnonymousLimited/)
   context.securityWorkspaceLoading = true
   assert.match(render({ sections: { news: { state: 'error' } } }, 'news'), /disabled/)
 })

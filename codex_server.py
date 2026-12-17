@@ -15,8 +15,8 @@ import os
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-# Must precede the provider import: Codex may use an environment key or an
-# explicit file or in-memory App key, but never searches DSH/profile files.
+# Disable DSH credential discovery before importing the shared provider.
+# This server manages its own host-specific settings separately.
 os.environ.setdefault("FT_KLINE_CODEX_MEMORY_ONLY", "1")
 
 from mcp import types
@@ -24,7 +24,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 from pydantic import BaseModel, ConfigDict
 
-from codex_runtime import workbuddy_credentials
+from codex_runtime import host_credentials
 from codex_runtime.analysis import (AVAILABLE_METRICS, analyze_rows, analyze_symbol, fetch_candles,
                                     resolve_symbol, search_symbols, validate_interval)
 from codex_runtime.drawing_tasks import draw_many as draw_many_codex
@@ -51,6 +51,7 @@ from core.result_pages import json_text, paged_result, read_data_page
 CLIENT = (os.environ.get("FT_KLINE_CLIENT") or "desktop").strip().lower()
 IS_CLI = CLIENT == "cli"
 WORKBUDDY = os.environ.get("FT_KLINE_HOST") == "workbuddy"
+LOCAL_SOURCES = {"workbuddy_store", "codex_store"}
 if WORKBUDDY and not IS_CLI and os.environ.get("FT_KLINE_WORKBUDDY_CHARTS"):
     from codex_runtime.workbuddy_store import WorkBuddyStore
     STORE = WorkBuddyStore(Path(os.environ["FT_KLINE_WORKBUDDY_CHARTS"]))
@@ -117,7 +118,7 @@ def _session_credential(context_ref: str | None, *, probe_key: str = ""):
     finally:
         if original is None: os.environ.pop("FTSHARE_API_KEY", None)
         else: os.environ["FTSHARE_API_KEY"] = original
-        if source in {"external_file", "session", "workbuddy_store"} or probe_key: clear_provider_caches()
+        if source in {"external_file", "session"} | LOCAL_SOURCES or probe_key: clear_provider_caches()
 
 
 def _credential_choice(context_ref: str | None = None) -> tuple[str, str]:
@@ -131,23 +132,22 @@ def _credential_choice(context_ref: str | None = None) -> tuple[str, str]:
     if context_ref:
         key = STORE._state(context_ref).session_key
         if key: return key, "session"
-    if WORKBUDDY:
-        key = workbuddy_credentials.read()
-        if key: return key, "workbuddy_store"
+    key = host_credentials.read(WORKBUDDY)
+    if key: return key, "workbuddy_store" if WORKBUDDY else "codex_store"
     return "", "none"
 
 
-def _workbuddy_settings(state, action, arguments):
+def _host_settings(state, action, arguments):
     source = _credential_choice(state.context_ref)[1]
     if source in {"environment", "external_file"}:
-        raise LineError("external_credential_managed", "请在 WorkBuddy 连接器外管理已指定的 FtShare Key。")
+        raise LineError("external_credential_managed", "请在环境变量或指定文件中管理 FtShare Key。")
     try:
         if action == "clear_session_key":
             # A legacy or stale card cannot silently remove a shared credential.
-            if source == "workbuddy_store":
+            if source in LOCAL_SOURCES:
                 if arguments.get("clear_source") != source:
                     raise LineError("credential_source_changed", "配置已变化，请刷新设置后再清除。")
-                workbuddy_credentials.clear()
+                host_credentials.clear(WORKBUDDY)
             else:
                 state.session_key = None
         else:
@@ -165,16 +165,16 @@ def _workbuddy_settings(state, action, arguments):
                     return {"ok": False, "error": probe.get("error", "upstream_unavailable"),
                             "message": "FtShare 测试未通过，原配置未更改。请检查 Key、权限和网络。"}
             if persist:
-                workbuddy_credentials.save(key)
+                host_credentials.save(WORKBUDDY, key)
                 state.session_key = None
             else:
                 state.session_key = key
     except OSError:
-        raise LineError("credential_persist_failed", "无法更新 WorkBuddy 本机配置，请检查目录权限。") from None
+        raise LineError("credential_persist_failed", "无法更新本机配置，请检查目录权限。") from None
     clear_provider_caches()
     source = _credential_choice(state.context_ref)[1]
     return {"ok": True, "configured": source != "none", "credential_source": source,
-            "persistent": source == "workbuddy_store", "can_clear": source in {"session", "workbuddy_store"},
+            "persistent": source in LOCAL_SOURCES, "can_clear": source in {"session"} | LOCAL_SOURCES,
             "key_echoed": False}
 
 
@@ -195,14 +195,14 @@ def _data_source_payload(credential_source: str = "none", *, chart_scope: bool =
     ftshare = ftshare_status()
     return {"ok": True, "providers": {"ftshare": {"available": bool(ftshare.get("available")),
             "configured": bool(ftshare.get("configured")), "credential_source": credential_source,
-            "persistent": credential_source == "workbuddy_store", "can_clear": credential_source in {"session", "workbuddy_store"}, "capabilities": ftshare_capabilities(),
+            "persistent": credential_source in LOCAL_SOURCES, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
             "index_kline": ftshare_index_kline_available(), "contracts": ftshare.get("contracts", {})}},
             "capability_contract": data_source_capability_contract(),
             "anonymous_mode": not bool(ftshare.get("configured")),
             "credential_scope": "current_chart" if chart_scope else "server",
             "scope_notice": ("仅反映当前图表请求。临时 Key 不供新对话使用。" if chart_scope else
                              "只查询当前服务可用配置，不检查各图表临时 Key。"),
-            "credential_notice": "WorkBuddy uses environment, explicit file, chart session, then local WorkBuddy settings." if WORKBUDDY else "Credential priority: environment, explicitly selected FTSHARE_API_KEY_FILE, current App session. No DSH/profile search or file writes."}
+            "credential_notice": "WorkBuddy uses environment, explicit file, chart session, then local WorkBuddy settings." if WORKBUDDY else "Codex uses environment, explicit file, chart session, then local Codex settings."}
 
 
 def _app_context(arguments: dict[str, Any], app_instance: str, *, consume: bool = False) -> str:
@@ -249,7 +249,7 @@ def _key_levels_from_rows(symbol: Any, supplied_rows: Any) -> dict[str, Any]:
 @mcp.tool(name="health", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
 async def health() -> Annotated[types.CallToolResult, ToolOutput]:
     return result({"ok": True, "server": "ft-kline", "client": "cli" if IS_CLI else "desktop",
-                   "interactive_chart": not IS_CLI, "credential_storage": "workbuddy_local_or_session" if WORKBUDDY else "environment_or_memory_session"}, "health ok")
+                   "interactive_chart": not IS_CLI, "credential_storage": "workbuddy_local_or_session" if WORKBUDDY else "codex_local_or_session"}, "health ok")
 
 
 @mcp.tool(name="data_source_status", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
@@ -548,7 +548,7 @@ if not IS_CLI:
                 if WORKBUDDY and arguments.get("check_edit") is True:
                     # Only a committed edit on this exact context can refresh a
                     # card. Never return a prepared candidate or a local view.
-                    if arguments.get("include_history") and hasattr(STORE, "history_hint"):
+                    if (arguments.get("include_history") or arguments.get("session") != state.chart_session) and hasattr(STORE, "history_hint"):
                         data["drawing_history"] = STORE.history_hint(state)
                     if arguments.get("panel") is True and arguments.get("panel_rendered") is True and arguments.get("session") == state.chart_session:
                         state.panel_seen = (app_instance, state.chart_session, time.monotonic())
@@ -585,21 +585,9 @@ if not IS_CLI:
                         del tabs[next(iter(tabs))]
                 if WORKBUDDY and hasattr(STORE, "save_view"):
                     STORE.save_view(state)
-            elif WORKBUDDY and action in {"configure_session_key", "clear_session_key"}:
+            elif action in {"configure_session_key", "clear_session_key"}:
                 state = STORE._state(_app_context(arguments, app_instance))
-                data = _workbuddy_settings(state, action, arguments)
-            elif action == "configure_session_key":
-                state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
-                key = str(arguments.get("api_key") or "").strip()
-                if len(key) > 512 or any(ord(char) < 32 or ord(char) == 127 for char in key): raise LineError("invalid_api_key", "FtShare API Key 格式无效。")
-                _, source = _credential_choice()
-                if source != "none": state.session_key = None
-                else: state.session_key = key or None; source = "session" if key else "none"
-                clear_provider_caches(); data = {"ok": True, "configured": source != "none", "credential_source": source, "persistent": False, "key_echoed": False}
-            elif action == "clear_session_key":
-                state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True); state.session_key = None; clear_provider_caches()
-                _, source = _credential_choice()
-                data = {"ok": True, "configured": source != "none", "credential_source": source, "persistent": False}
+                data = _host_settings(state, action, arguments)
             elif action == "workbench_run_ta":
                 _app_context(arguments, app_instance); data = run_ta(STORE, **arguments)
             elif action == "workbench_run_chart_function":
@@ -670,7 +658,7 @@ if not IS_CLI:
             elif action == "test_ftshare_connection":
                 context_ref = _app_context(arguments, app_instance, consume=True)
                 with _session_credential(context_ref) as source: data = test_ftshare_connection()
-                data["persistent"] = source == "workbuddy_store"
+                data["persistent"] = source in LOCAL_SOURCES
                 data["credential_source"] = source
             else:
                 context_ref = _app_context(arguments, app_instance, consume=True)

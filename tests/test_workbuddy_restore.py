@@ -195,21 +195,24 @@ def test_workbuddy_key_scope(monkeypatch, tmp_path):
     assert server._credential_choice(b.context_ref)[1] == "none"
 
 
-def test_workbuddy_shared_settings_across_processes_and_clear(monkeypatch, tmp_path):
+@pytest.mark.parametrize("host,other", [("workbuddy", "codex"), ("codex", "workbuddy")])
+def test_host_shared_settings_across_processes_and_clear(monkeypatch, tmp_path, host, other):
+    workbuddy = host == "workbuddy"
+    source = host + "_store"
     import asyncio
     import os
     import secrets
     import subprocess
     import sys
     import codex_server as server
-    from codex_runtime import workbuddy_credentials as credentials
+    from codex_runtime import host_credentials as credentials
     for name in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path))
     monkeypatch.setenv("FT_KLINE_CODEX_MEMORY_ONLY", "1")
     monkeypatch.delenv("FTSHARE_API_KEY", raising=False)
     monkeypatch.delenv("FTSHARE_API_KEY_FILE", raising=False)
-    monkeypatch.setattr(server, "WORKBUDDY", True)
-    store = WorkBuddyStore(tmp_path / "charts")
+    monkeypatch.setattr(server, "WORKBUDDY", workbuddy)
+    store = WorkBuddyStore(tmp_path / "charts") if workbuddy else server.CodexChartStore()
     monkeypatch.setattr(server, "STORE", store)
     first, second = store.create(payload()), store.create(payload())
     shared, temporary = secrets.token_hex(24), secrets.token_hex(24)
@@ -227,7 +230,7 @@ def test_workbuddy_shared_settings_across_processes_and_clear(monkeypatch, tmp_p
         code = """import codex_server as s, asyncio, sys
 info = asyncio.run(s.data_source_status()).structuredContent['providers']['ftshare']
 assert info['credential_source'] == sys.argv[1]
-assert info['configured'] == info['persistent'] == (sys.argv[1] == 'workbuddy_store')
+assert info['configured'] == info['persistent'] == (sys.argv[1] != 'none')
 """
         subprocess.run([sys.executable, "-c", code, expected], check=True,
                        env={**os.environ, "FT_KLINE_HOST": host, "FT_KLINE_CLIENT": "desktop"})
@@ -235,26 +238,26 @@ assert info['configured'] == info['persistent'] == (sys.argv[1] == 'workbuddy_st
     save = action(first, "configure_session_key", api_key=shared, persist=True)
     assert save["persistent"] and save["can_clear"]
     assert "FTSHARE_API_KEY" not in os.environ
-    path = credentials._path()
+    path = credentials._path(workbuddy)
     if os.name == "posix":
         assert path.stat().st_mode & 0o777 == 0o600
         assert path.parent.stat().st_mode & 0o777 == 0o700
-    assert action(second, "data_source_status")["providers"]["ftshare"]["credential_source"] == "workbuddy_store"
+    assert action(second, "data_source_status")["providers"]["ftshare"]["credential_source"] == source
     assert server._credential_choice(second.context_ref)[0] == shared
-    fresh("workbuddy", "workbuddy_store")
-    fresh("codex", "none")
+    fresh(host, source)
+    fresh(other, "none")
     assert not action(first, "configure_session_key", api_key="bad-test", persist=True)["ok"]
-    assert credentials.read() == shared
+    assert credentials.read(workbuddy) == shared
     assert not action(first, "clear_session_key")["ok"]
     assert action(first, "configure_session_key", api_key=temporary, persist=False, test_connection=True)["credential_source"] == "session"
     assert server._credential_choice(second.context_ref)[0] == shared
     assert action(first, "clear_session_key", clear_source="session")["persistent"]
     monkeypatch.setenv("FTSHARE_API_KEY", temporary)
-    assert not action(first, "clear_session_key", clear_source="workbuddy_store")["ok"]
+    assert not action(first, "clear_session_key", clear_source=source)["ok"]
     assert not action(first, "configure_session_key", api_key=temporary, persist=True)["ok"]
-    assert credentials.read() == shared
+    assert credentials.read(workbuddy) == shared
     monkeypatch.delenv("FTSHARE_API_KEY")
-    assert action(second, "clear_session_key", clear_source="workbuddy_store")["ok"]
+    assert action(second, "clear_session_key", clear_source=source)["ok"]
     assert not path.exists()
     assert server._credential_choice(first.context_ref)[1] == "none"
-    fresh("workbuddy", "none")
+    fresh(host, "none")
