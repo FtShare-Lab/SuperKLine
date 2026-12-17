@@ -259,6 +259,10 @@ def _bridge() -> str:
         font:inherit; cursor:pointer; text-align:left }
       .wb-summary::before { content:'›'; font-size:19px; line-height:1 }
       .wb-summary:hover { color:var(--text) }
+      @media (max-height:500px) {
+        html:not(.wb-chart-focus):has(.wb-panel):has(#chartWorkspacePanel:not([hidden])) :is(#timebar,#securityNav,#marketTicker,#workspaceTabbar,#chartMeta,.toolbar) { display:none!important }
+        html:not(.wb-chart-focus):has(.wb-panel) #klineChart { --wb-preview:1 }
+      }
       .wb-chart-focus:has(#chartWorkspacePanel:not([hidden])) :is(#timebar,#securityNav,#marketTicker,#workspaceTabbar,#chartMeta) { display:none!important }
       .wb-chart-focus .workspace-bar { position:sticky; top:0; z-index:30 }
       .workspace-bar .symbol-search { position:relative; inset:auto; transform:none; flex:1 1 0; min-width:0; max-width:none; width:auto }
@@ -273,6 +277,9 @@ def _bridge() -> str:
         background:color-mix(in srgb,var(--text) 7%,transparent); color:var(--text) }
       .wb-action:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
       .wb-action[aria-busy=true], .wb-action:disabled { opacity:.55; cursor:progress }
+      .wb-panel { display:inline-flex; width:auto; gap:3px; padding:0 6px; color:var(--accent); font:600 12px system-ui; white-space:nowrap }
+      .wb-panel::after { content:attr(data-label) }
+      .wb-panel[data-hint]::after { white-space:normal }
       .wb-focus { margin-left:-6px; width:22px }
       .wb-focus[aria-pressed=true] svg { transform:rotate(180deg) }
       .wb-action[data-hint]::after { content:attr(data-hint); position:absolute; top:42px; left:8px;
@@ -299,6 +306,7 @@ def _bridge() -> str:
       panel.className = 'wb-action wb-panel';
       panel.innerHTML = icon('M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9', 16);
       const en = hostElement.lang.startsWith('en');
+      panel.dataset.label = en ? 'Expand' : '右侧展开';
       const title = en ? 'Open in right panel' : '展开到右侧栏';
       let confirmedSession;
       const hint = message => {

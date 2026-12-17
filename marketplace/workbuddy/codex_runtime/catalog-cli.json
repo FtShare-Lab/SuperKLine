@@ -365,7 +365,7 @@
       }
     },
     {
-      "description": "",
+      "description": "Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics.",
       "inputSchema": {
         "properties": {
           "adjust": {
@@ -393,6 +393,11 @@
             "minimum": 0.5,
             "title": "Boll Std",
             "type": "number"
+          },
+          "compact": {
+            "default": false,
+            "title": "Compact",
+            "type": "boolean"
           },
           "data_source": {
             "anyOf": [

@@ -165,3 +165,21 @@ def test_permission_required_is_not_missing_key(monkeypatch, message, configured
     code, detail = _classify_ftshare_error(RuntimeError(f"HTTP 403 {message}"))
     assert code == "capability_limited"
     assert ("当前凭据" if configured else "匿名访问") in detail
+
+
+def test_caller_calendar_dates_preserve_input_and_reject_ambiguous_time():
+    from codex_runtime.analysis import import_candle_dates
+    from core.rows import validate_rows
+
+    sample = [dict(row, time=f"2026-12-{14+i}") for i, row in enumerate(bars()[:3])]
+    prepared = import_candle_dates(sample, "day")
+    assert sample[0]["time"] == "2026-12-14"
+    assert [r["time"] for r in validate_rows(prepared)] == [1797177600 + i * 86400 for i in range(3)]
+    assert import_candle_dates(bars(), "minute") == bars()
+    with pytest.raises(ValueError, match="Unix seconds"):
+        import_candle_dates(sample, "minute")
+    for invalid in ["2026-02-29", "2026-12-14T09:30", "2026-1-1"]:
+        with pytest.raises(ValueError):
+            import_candle_dates([*sample, dict(sample[0], time=invalid)], "day")
+    with pytest.raises(ValueError, match="conflicting"):
+        import_candle_dates([dict(sample[0], date="2026-12-13")], "day")

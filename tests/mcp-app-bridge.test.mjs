@@ -225,6 +225,7 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.equal(calls.at(-1).params.arguments.arguments.clear_source,'workbuddy_store')
     const [panel,button] = buttons
     assert.equal(panel['aria-label'],'展开到右侧栏')
+    assert.equal(panel.dataset.label,'右侧展开')
     assert.match(panel.innerHTML, /<svg.*currentColor/)
     assert.equal(button.title,'聚焦内嵌图表')
     await panel.onclick()

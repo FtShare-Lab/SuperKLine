@@ -148,6 +148,8 @@ test('WorkBuddy optionally shares only an explicit key file path', async t => {
   const file = join(dir, 'test key.json')
   const config = (...args)=>spawnSync(process.execPath, ['scripts/run-workbuddy.mjs','--config', ...args], {encoding:'utf8'})
   assert.equal(JSON.parse(config().stdout).mcpServers.superkline.env,undefined)
+  assert.deepEqual(JSON.parse(config().stdout).mcpServers.superkline.args.slice(1), [])
+  assert.deepEqual(JSON.parse(config('--panel').stdout).mcpServers.superkline.args.slice(1), ['--panel'])
   assert.notEqual(config('--key-file',file).status,0)
   writeFileSync(file, JSON.stringify({version:1,api_key:'fake-only'}), {mode:0o600})
   const out = config('--inline','--no-restore','--key-file',file)

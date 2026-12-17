@@ -76,6 +76,10 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert "analyze_kline" in names, "the first catalog must contain the real tools"
         analyze = next(tool for tool in tools if tool["name"] == "analyze_kline")
         assert bool(analyze.get("_meta", {}).get("ui", {}).get("resourceUri")) is desktop
+        if workbuddy:
+            for tool in tools:
+                if tool["name"] in {"analyze_kline", "analyze_kline_rows", "reopen_chart"}:
+                    assert tool.get("_meta", {}).get("workbuddy", {}).get("ui", {}).get("launchSurface") != "panel"
         resources = request("resources/list")["resources"]
         assert bool(resources) is desktop
         if desktop:
@@ -100,6 +104,18 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert health["client"] == ("desktop" if desktop else "cli")
         rows = [{"time": 1700000000 + i * 86400, "open": 100 + i, "high": 102 + i,
                  "low": 99 + i, "close": 101 + i, "volume": 1000 + i} for i in range(40)]
+        sample = [dict(row, time=f"2026-12-{14+i}") for i, row in enumerate(rows[:3])]
+        compact = request("tools/call", {"name": "analyze_kline_rows", "arguments": {
+            "symbol": "TEST.X", "rows": sample, "data_source": "synthetic", "compact": True}})
+        summary = compact["structuredContent"]
+        assert summary["count"] == 3 and summary["last_close"] == 103 and summary["chart_ready"] is desktop
+        assert summary["freshness"] == "provided_by_caller" and summary["source"] == "synthetic"
+        assert not {"chart", "metrics", "indicator_last", "warnings"} & summary.keys()
+        assert "chartCommands" not in compact["content"][0]["text"]
+        if desktop:
+            assert summary["chart_payload"]["context_ref"] == summary["context_ref"]
+            assert summary["chart_payload"]["indicators"] == []
+            assert summary["chart_payload"]["start_time"] == 1797177600
         chart = request("tools/call", {"name": "analyze_kline_rows", "arguments": {"symbol": "TEST.X", "rows": rows, "limit": 30, "data_source": "ftshare-mcp"}})
         assert chart["structuredContent"]["source"] == "ftshare-mcp" and chart["structuredContent"]["count"] == 30
         assert not chart.get("isError") and chart["structuredContent"]["chart_ready"] is desktop

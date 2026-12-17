@@ -25,7 +25,7 @@ from pydantic import Field
 from pydantic import BaseModel, ConfigDict
 
 from codex_runtime import host_credentials
-from codex_runtime.analysis import (AVAILABLE_METRICS, analyze_rows, analyze_symbol, fetch_candles,
+from codex_runtime.analysis import (AVAILABLE_METRICS, analyze_rows, analyze_symbol, fetch_candles, import_candle_dates,
                                     resolve_symbol, search_symbols, validate_interval)
 from codex_runtime.drawing_tasks import draw_many as draw_many_codex
 from tools.drawing_requests import DrawingRequest
@@ -183,13 +183,16 @@ def _current_commit(state):
                  if candidate.status == "applied" and candidate.revision + 1 == state.revision), None)
 
 
-def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None = None) -> dict[str, Any]:
+def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None = None, compact: bool = False) -> dict[str, Any]:
     payload = analysis.pop("chart_payload", None)
     if not analysis.get("ok") or not isinstance(payload, dict): return analysis
     state = STORE.create(payload, inherit_context_ref=inherit_context_ref)
     if WORKBUDDY and os.environ.get("FT_KLINE_WORKBUDDY_SURFACE") == "panel":
         state.panel_launch_until = time.monotonic() + 60
         state.panel_launch_revision = state.revision
+    if compact:
+        analysis.update(context_ref=state.context_ref, chart_payload=STORE.chart_payload(state.context_ref))
+        return analysis
     analysis.update(STORE.chart_payload(state.context_ref))
     analysis["chart_ready"] = True
     analysis["chart_host"] = {"ok": True, "mode": "mcp_apps_memory"}
@@ -308,16 +311,32 @@ async def calc_metrics(rows: list[dict[str, Any]], metrics: list[str] | None = N
 async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | None, interval: str, limit: int, adjust: str,
                         indicators: list[str] | None, metrics: list[str] | None, mark_support_resistance: bool,
                         ma_periods: list[int] | None, rsi_period: int, boll_period: int, boll_std: float,
-                        volume_ma: int, atr_period: int, data_source: str | None, data_source_url: str | None) -> types.CallToolResult:
+                        volume_ma: int, atr_period: int, data_source: str | None, data_source_url: str | None,
+                        compact: bool = False) -> types.CallToolResult:
     canonical, error = normalize_adjustment(adjust), None
     valid_interval, interval_error = validate_interval(interval)
     if canonical is None: return result(adjustment_error(), "invalid adjustment", error=True)
     if interval_error: return result({"ok": False, **interval_error}, interval_error["message"], error=True)
-    try: data = analyze_rows(rows, symbol=symbol, name=name, interval=valid_interval or "day", limit=limit, adjust=canonical,
+    try:
+        rows = import_candle_dates(rows, valid_interval or "day")
+        data = analyze_rows(rows, symbol=symbol, name=name, interval=valid_interval or "day", limit=limit, adjust=canonical,
                              indicators=indicators, metrics=metrics, mark_support_resistance=mark_support_resistance,
                              ma_periods=ma_periods, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std,
-                             volume_ma=volume_ma, atr_period=atr_period, data_source=data_source, data_source_url=data_source_url)
+                             volume_ma=volume_ma, atr_period=atr_period, data_source=data_source, data_source_url=data_source_url, compact=compact)
     except Exception as exc: return result({"ok": False, "error": "analysis_failed", "message": str(exc)}, str(exc), error=True)
+    if compact:
+        summary = {key: data[key] for key in ("ok", "symbol", "interval", "adjust", "source", "freshness", "count")}
+        summary.update(last_close=data["latest"]["close"], chart_ready=not IS_CLI)
+        if data["warnings"]:
+            summary["warnings"] = data["warnings"]
+        if metrics or mark_support_resistance:
+            summary["metrics"] = data["metrics"]
+        if indicators:
+            summary["indicator_last"] = data["indicator_last"]
+        if not IS_CLI:
+            summary["chart_payload"] = data["chart_payload"]
+            _attach_chart(summary, compact=True)
+        return result(summary, "analyze_kline_rows ok", chart=not IS_CLI)
     if IS_CLI:
         data.pop("chart_payload", None); data.update({"chart_ready": False, "chart_host": {"ok": False, "error": "cli_interactive_chart_unsupported"}, "cli_notice": "CLI 不支持交互图表。"})
         return result(data, "analyze_kline_rows ok · CLI 不支持交互图表")
@@ -334,9 +353,11 @@ async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name:
                                   boll_std: Annotated[float, Field(ge=0.5, le=5)] = DEFAULT_BOLL_STD,
                                   volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
                                   atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
-                                  data_source: str | None = None, data_source_url: str | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
+                                  data_source: str | None = None, data_source_url: str | None = None,
+                                  compact: bool = False) -> Annotated[types.CallToolResult, ToolOutput]:
+    """Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics."""
     return await _analyze_rows(rows, symbol, name, interval, limit, adjust, indicators, metrics, mark_support_resistance,
-                               ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url)
+                               ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url, compact)
 
 
 @mcp.tool(name="analyze_kline", meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)

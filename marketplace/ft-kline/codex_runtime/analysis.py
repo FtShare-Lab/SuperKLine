@@ -1,6 +1,7 @@
 """Provider-neutral analysis and Codex chart payload construction."""
 from __future__ import annotations
 
+from datetime import date
 import math
 import re
 from typing import Any
@@ -62,23 +63,41 @@ def support_resistance_marks(metrics: dict[str, Any]) -> list[dict[str, Any]]:
     return marks
 
 
+def import_candle_dates(rows: list[dict[str, Any]], interval: str) -> list[dict[str, Any]]:
+    """Route ISO dates through the same +08:00 calendar gate as date/trade_date."""
+    result = []
+    for index, row in enumerate(rows):
+        value = row.get("time")
+        if isinstance(value, str) and "-" in value:
+            if interval == "minute":
+                raise ValueError("Minute candles require Unix seconds, not calendar dates")
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                raise ValueError(f"rows[{index}].time requires Unix seconds or YYYY-MM-DD")
+            date.fromisoformat(value)
+            if any(row.get(k) not in (None, "", value) for k in ("date", "trade_date", "timestamp", "ts", "ts_millis", "ts_millis_open")):
+                raise ValueError(f"rows[{index}] contains conflicting time fields")
+            row = {**row, "time": None, "date": value}
+        result.append(row)
+    return result
+
+
 def analyze_rows(rows: list[dict[str, Any]], *, symbol: str, name: str | None, interval: str, limit: int,
                  adjust: str, indicators: list[str] | None, metrics: list[str] | None,
                  mark_support_resistance: bool, ma_periods: list[int] | None, rsi_period: int,
                  boll_period: int, boll_std: float, volume_ma: int, atr_period: int,
                  data_source: str | None, data_source_url: str | None = None,
-                 security_workspace: dict[str, Any] | None = None) -> dict[str, Any]:
+                 security_workspace: dict[str, Any] | None = None, compact: bool = False) -> dict[str, Any]:
     normalized = validate_rows(rows, min_len=2)
     selected = normalized[-max(2, min(int(limit), 4000)):]
-    active, unknown = normalized_indicators(indicators)
+    active, unknown = ([], []) if compact and not indicators else normalized_indicators(indicators)
     periods = normalized_ma_periods(ma_periods)
-    requested_metrics = [str(value).lower() for value in metrics] if metrics is not None else ["rsi"]
+    requested_metrics = [str(value).lower() for value in metrics] if metrics is not None else ([] if compact else ["rsi"])
     if mark_support_resistance and "support_resistance" not in requested_metrics: requested_metrics.append("support_resistance")
-    metric_data = run_calc_metrics(selected, metrics=requested_metrics, rsi_period=rsi_period, boll_period=boll_period,
+    metric_data = {} if compact and not requested_metrics else run_calc_metrics(selected, metrics=requested_metrics, rsi_period=rsi_period, boll_period=boll_period,
                                    boll_std=boll_std, atr_period=atr_period, volume_ma=volume_ma, ma_periods=periods)
     marks = support_resistance_marks(metric_data) if (mark_support_resistance or "support_resistance" in requested_metrics) else []
     source = str(data_source or "external").strip()[:120] or "external"
-    payload = draw_kline(selected, indicators=active, indicators_explicit=indicators is not None, ma_periods=periods,
+    payload = draw_kline(selected, indicators=active, indicators_explicit=compact or indicators is not None, ma_periods=periods,
                          marks=marks, security_workspace=security_workspace, symbol=symbol, name=name or symbol,
                          data_source=source, data_source_url=data_source_url, interval=interval, boll_period=boll_period,
                          boll_std=boll_std, volume_ma=volume_ma, rsi_period=rsi_period, atr_period=atr_period)
