@@ -249,6 +249,24 @@ def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None =
     return analysis
 
 
+async def _latest_release() -> dict[str, Any]:
+    # The sandbox cannot contact GitHub directly. Only return a stable tag,
+    # never accept a URL from the frame or forward a provider credential.
+    import httpx
+    import re
+    try:
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            response = await client.get("https://api.github.com/repos/FtShare-Lab/SuperKLine/releases/latest")
+            response.raise_for_status()
+            release = response.json()
+        if (isinstance(release, dict) and release.get("draft") is False and release.get("prerelease") is False
+                and re.fullmatch(r"v?[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}", str(release.get("tag_name")))):
+            return {"ok": True, "tag_name": release["tag_name"]}
+    except (httpx.HTTPError, ValueError):
+        pass
+    return {"ok": False, "error": "release_check_unavailable"}
+
+
 def _data_source_payload(credential_source: str = "none", *, chart_scope: bool = False) -> dict[str, Any]:
     """Describe the active process credential state without ever returning it."""
     ftshare = ftshare_status()
@@ -258,6 +276,8 @@ def _data_source_payload(credential_source: str = "none", *, chart_scope: bool =
             "index_kline": ftshare_index_kline_available(), "contracts": ftshare.get("contracts", {})}},
             "capability_contract": data_source_capability_contract(),
             "anonymous_mode": not bool(ftshare.get("configured")),
+            "probe_scope": "native_provider_only",
+            "probe_notice": "not_tested means unverified. Imported FtShare MCP candles do not configure or test the native connection.",
             "credential_scope": "current_chart" if chart_scope else "server",
             "scope_notice": ("仅反映当前图表请求。临时 Key 不供新对话使用。" if chart_scope else
                              "只查询当前服务可用配置，不检查各图表临时 Key。"),
@@ -593,7 +613,7 @@ if not IS_CLI:
             return result(status, "get_chart_edit_status ok")
         except Exception as exc: return failure(exc)
 
-    APP_ACTIONS = frozenset({"activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
+    APP_ACTIONS = frozenset({"check_release", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
                              "symbol_directory", "watchlist_get", "watchlist_save", "fetch_market_ticker", "scan_kline", "drawing_templates", "price_alerts", "workbench_apply_template",
                              "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
@@ -738,6 +758,9 @@ if not IS_CLI:
             elif action == "fetch_candles":
                 context_ref = _app_context(arguments, app_instance, consume=True)
                 with _session_credential(context_ref): data = fetch_candles(**arguments)
+            elif action == "check_release":
+                _app_context(arguments, app_instance)
+                data = await _latest_release()
             elif action == "data_source_status":
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)

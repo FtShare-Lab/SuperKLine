@@ -156,3 +156,37 @@ for (const source of ['codex_store','workbuddy_store']) test(source+' clear disa
     assert.equal(f.doc.getElementById('ftshareClearBtn').disabled,true)
   }finally{f.window.close()}
 })
+
+test('WorkBuddy settings distinguish direct access, imports and stable release availability', async () => {
+  const f = fixture(true)
+  try {
+    const app = f.window.__FT_KLINE_APP__
+    app.workBuddy = true
+    const calls = []
+    app.action = async name => { calls.push(name); return {ok:true, tag_name:'v0.10.0'} }
+    f.doc.getElementById('settingsVersionValue').textContent = '0.9.9'
+    f.translate('zh')
+    assert.equal(f.doc.querySelector('#settingsHosts [aria-current="true"]').id, 'settingsWorkBuddyHost')
+    assert.match(f.doc.getElementById('settingsSectionSource').textContent, /FtShare MCP/)
+    assert.doesNotMatch(f.doc.getElementById('settingsSectionUpdates').textContent, /Codex|DeepSeek/)
+    const status = f.doc.getElementById('releaseStatus')
+    const check = f.doc.getElementById('checkReleaseBtn')
+    await f.doc.getElementById('copyUpdateRequest').onclick()
+    const fallback = f.doc.getElementById('updateRequestText')
+    assert.equal(fallback.hidden, false)
+    assert.match(fallback.value, /WorkBuddy.*原安装来源/)
+    assert.deepEqual(calls, [])
+    await Promise.all([check.onclick(),check.onclick()])
+    assert.deepEqual(calls, ['check_release'])
+    assert.match(status.textContent, /0\.10\.0/)
+    f.translate('en')
+    assert.match(status.textContent, /Update available/)
+    app.action = async () => ({ok:true, tag_name:'v0.9.9'})
+    await check.onclick()
+    assert.match(status.textContent, /No newer/)
+    app.action = async () => ({ok:true, tag_name:'v1.0.0-rc.1'})
+    await check.onclick()
+    assert.match(status.textContent, /failed/)
+    assert.equal(check.disabled,false)
+  } finally { f.window.close() }
+})

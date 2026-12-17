@@ -26,9 +26,7 @@ export function chartResource(workBuddy = false) {
   const readText = path => readFileSync(new URL(path, root), 'utf8').replace(/\r\n?/g, '\n')
   let html = readText('view/kline.html')
   if (workBuddy) {
-    html = html.replace('id="settingsCodexHost">Codex Desktop', 'id="settingsCodexHost">WorkBuddy')
-      .replace('刷新 FtShare 插件源并更新，重新打开 Codex 后生效。', '在 WorkBuddy 插件市场更新插件，或更新手动安装目录并重连。')
-      .replace('Refresh the FtShare plugin source, update the plugin, then reopen Codex.', 'Update in WorkBuddy Plugins, or update the manual installation and reconnect.')
+    html = html
       .replaceAll('Codex 桌面版', 'WorkBuddy 桌面版').replaceAll('Codex Desktop displays', 'WorkBuddy Desktop displays')
       .replaceAll('在 Codex 中', '在 WorkBuddy 中').replaceAll('in Codex;', 'in WorkBuddy;')
       .replaceAll('Codex 模板', 'WorkBuddy 模板').replaceAll('Codex templates', 'WorkBuddy templates')

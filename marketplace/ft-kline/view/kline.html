@@ -1309,7 +1309,7 @@
           <div class="settings-about">
             <div class="settings-about-brand"><img src="__KLINE_ICON_DATA__" alt="" /><div><strong data-i18n="productName">超级K线助手</strong><span data-i18n="welcomeFreeData">免费行情数据</span></div></div>
             <p data-i18n="overviewIntro">查看行情，用自然语言绘图。</p>
-            <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span></div>
+            <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span><span id="settingsWorkBuddyHost">WorkBuddy</span></div>
             <p class="settings-info-hint" data-i18n="overviewCoverage">免费覆盖依公开源、接口与账号权限而定。</p>
           </div>
           <div class="settings-info">
@@ -1348,9 +1348,10 @@
           <div class="settings-info"><div class="settings-info-title" id="settingsCurrentChartTitle">当前图数据</div><div id="settingsSourceStatus"></div></div>
           <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。</span></div>
           <div class="settings-provider">
-            <div class="settings-provider-title" data-i18n="ftshareConfigTitle">当前连接</div>
+            <div class="settings-provider-title" data-i18n="directConnection">插件直连</div>
             <div class="settings-provider-status-line" id="ftshareAdapterStatus"></div>
             <div class="settings-provider-note" id="ftshareAdapterHint"></div>
+            <div class="settings-provider-note" data-i18n="directScope"></div>
             <div id="ftshareSharing"></div>
             <div class="settings-provider-actions"><button class="btn" id="ftshareTestBtn" type="button" data-i18n="checkAvailability">检测接口可用性</button><button class="btn" id="ftshareManageBtn" type="button" data-i18n="changeConfig">更改配置</button></div>
             <div class="settings-provider-status" id="ftshareTestStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareTestNextStep" hidden></div><div class="settings-provider-actions" id="ftshareTestRecoveryActions" hidden></div>
@@ -1372,7 +1373,15 @@
           </div>
         </section>
         <section class="settings-section" id="settingsSectionUpdates" hidden>
-          <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div><div class="settings-info-hint" data-i18n="updateDescription" data-settings-copy="updateDescription">在应用内插件页更新，重启 DeepSeek Harness 后生效。</div><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/releases" target="_blank" rel="noopener noreferrer" data-i18n="helpRelease">发布说明</a><a href="https://github.com/FtShare-Lab/SuperKLine/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="settingsChangelog">更新日志</a></div></div>
+          <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div><div class="settings-provider-actions">
+            <button id="checkReleaseBtn" type="button" class="btn primary" data-i18n="checkRelease">检查更新</button>
+            <button id="copyUpdateRequest" class="btn" type="button" data-i18n="copyUpdate">复制升级请求</button>
+            <a id="latestReleaseLink" class="btn" href="https://github.com/FtShare-Lab/SuperKLine/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="latestRelease">最新稳定版</a>
+          </div>
+          <div class="settings-info-hint" role="status" id="releaseStatus"></div>
+          <div class="settings-info-hint" role="status" id="updateCopyStatus"></div>
+          <textarea id="updateRequestText" aria-label="SuperKLine" readonly hidden rows="5" style="width:100%;font:inherit;color:inherit;background:var(--bg)"></textarea>
+          <div class="settings-info-hint" data-i18n="updateDescription" data-settings-copy="updateDescription">在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。</div><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="settingsChangelog">更新日志</a></div></div>
         </section>
         <section class="settings-section" id="settingsSectionHelp" hidden>
           <div class="settings-help"><div class="help-popover" id="helpPopover" role="document" aria-label="使用帮助"></div></div>
@@ -2467,8 +2476,8 @@ Object.assign(UI_COPY.zh, {
   "localDataDescriptionCodex": "自选仅限当前图表会话。可导出自选和图表偏好，不含工作台或 AI 绘图。",
   "sourceAutoloadTitle": "已有 Key",
   "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。",
-  "sourceAutoloadWorkBuddy": "优先使用环境变量和指定文件，其次是当前图表临时 Key，最后是本机 WorkBuddy 共享设置。",
-  "sourceAutoloadCodex": "优先使用环境变量和指定文件，其次是当前图表临时 Key，最后是本机 Codex 共享设置。",
+  "sourceAutoloadWorkBuddy": "优先使用环境变量和指定文件，其次是当前图表临时 Key，再使用本机 WorkBuddy 设置和已授权的跨应用共享。",
+  "sourceAutoloadCodex": "优先使用环境变量和指定文件，其次是当前图表临时 Key，再使用本机 Codex 设置和已授权的跨应用共享。",
   "ftshareConnectSteps": "粘贴已有 Key，或免费注册获取 API Key。",
   "ftshareConnectStepsWorkBuddy": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 WorkBuddy 各对话共用。取消勾选仅用于当前图表。",
   "ftsharePersistWorkBuddy": "跨对话共享，重启后保留",
@@ -2479,8 +2488,22 @@ Object.assign(UI_COPY.zh, {
   "ftshareSavedCodex": "已保存到本机，Codex 各对话可用，重启后保留。",
   "ftshareTemporaryCleared": "已清除当前图表的临时 Key。",
   "ftshareConnectStepsCodex": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 Codex 各对话共用。取消勾选仅用于当前图表。",
-  "updateDescription": "在应用内插件页更新，重启 DeepSeek Harness 后生效。",
-  "updateDescriptionCodex": "刷新 FtShare 插件源并更新，重新打开 Codex 后生效。",
+  "directConnection": "FtShare 插件直连",
+  "directScope": "未检测表示尚未验证直连接口。通过已授权的 FtShare MCP 导入行情无需再填 Key。导入不会配置直连，图内刷新使用插件自己的数据源。",
+  "copyUpdate": "复制升级请求",
+  "updateCopied": "已复制，粘贴到当前应用的新对话即可。",
+  "updateManual": "剪贴板不可用，请复制下方文字到新对话。",
+  "checkRelease": "检查更新",
+  "latestRelease": "查看稳定版",
+  "releaseChecking": "正在查询 GitHub…",
+  "releaseFailed": "暂时无法检查，请重试或打开稳定版页面。",
+  "releaseNew": "可更新至",
+  "releaseCurrent": "当前版本无需更新。",
+  "updateDescriptionWorkBuddy": "打开 WorkBuddy「插件」→ 已安装 → SuperKLine → 管理，检查 FtShare 市场更新。手动接入请更新原安装目录并重连。重启后在此核对版本。",
+  "helpStepFourWorkBuddy": "右栏空白时，点右栏「＋」重新选择原图，或在原任务中要求恢复原图。",
+  "localDataDescriptionWorkBuddy": "本地快照可恢复原图与已确认的画线。导出自选和偏好不包含画线。",
+  "updateDescription": "在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。",
+  "updateDescriptionCodex": "打开 Codex「插件」，刷新 FtShare 插件源，更新 SuperKLine。重启后在此核对版本。",
   "feedbackDescription": "遇到问题？",
   "feedbackOpen": "提交反馈",
   "feedbackChecklist": "附上版本、复现步骤和截图，请隐去 API Key。",
@@ -2522,8 +2545,8 @@ Object.assign(UI_COPY.en, {
   "localDataDescriptionCodex": "Watchlists are session-only. You can export watchlists and chart preferences. Exports exclude workbench and AI drawings.",
   "sourceAutoloadTitle": "Existing keys",
   "sourceAutoload": "Uses the DeepSeek Harness key first, then the key saved by the plugin.",
-  "sourceAutoloadWorkBuddy": "Uses the environment, an explicit file, the current chart key, then local WorkBuddy settings, in that order.",
-  "sourceAutoloadCodex": "Uses the environment, an explicit file, the current chart key, then local Codex settings, in that order.",
+  "sourceAutoloadWorkBuddy": "Uses the environment, an explicit file, the current chart key, local WorkBuddy settings, then authorized cross-app sharing.",
+  "sourceAutoloadCodex": "Uses the environment, an explicit file, the current chart key, local Codex settings, then authorized cross-app sharing.",
   "ftshareConnectSteps": "Paste your API key or register for free to get one.",
   "ftshareConnectStepsWorkBuddy": "When checked, a local plaintext file for this OS user supplies the key to all WorkBuddy chats on this device. Uncheck for this chart only.",
   "ftsharePersistWorkBuddy": "Share across chats and keep after restart",
@@ -2534,6 +2557,20 @@ Object.assign(UI_COPY.en, {
   "ftshareSavedCodex": "Saved locally for Codex chats and restarts.",
   "ftshareTemporaryCleared": "Temporary key cleared for this chart.",
   "ftshareConnectStepsCodex": "Save in a local plaintext file for all Codex chats under this OS user. Uncheck for this chart only.",
+  "directConnection": "Direct FtShare connection",
+  "directScope": "Untested means the direct connection has not been checked. Importing candles from an authorized FtShare MCP requires no additional key. Refresh uses the chart’s own provider.",
+  "copyUpdate": "Copy upgrade prompt",
+  "updateCopied": "Copied. Paste into a new chat in this app.",
+  "updateManual": "Clipboard unavailable. Copy the text below into a new chat.",
+  "checkRelease": "Check for updates",
+  "latestRelease": "View stable release",
+  "releaseChecking": "Checking GitHub…",
+  "releaseFailed": "Check failed. Retry or open the stable release page.",
+  "releaseNew": "Update available",
+  "releaseCurrent": "No newer stable release.",
+  "updateDescriptionWorkBuddy": "In WorkBuddy, open Plugins → Installed → SuperKLine → Manage and check the FtShare marketplace. For manual setups, update the original directory and reconnect. Restart and verify the version here.",
+  "helpStepFourWorkBuddy": "For a blank panel, click + in the right panel and select the original chart, or ask to reopen it in its original task.",
+  "localDataDescriptionWorkBuddy": "Local snapshots can restore the chart and confirmed drawings. Watchlist and preference exports exclude drawings.",
   "updateDescription": "Update on the Plugins page, then restart DeepSeek Harness.",
   "updateDescriptionCodex": "Refresh the FtShare plugin source, update the plugin, then reopen Codex.",
   "feedbackDescription": "Need help?",
@@ -11758,13 +11795,77 @@ function settingsText(key) {
   if (key === "localDataDescription" && window.location?.protocol !== "dsh-app:" && !/\bElectron\//i.test(window.navigator?.userAgent || "")) return t("localDataDescriptionWeb");
   return t(key);
 }
+let releaseState = "", releaseTag = "";
+function renderReleaseStatus() {
+  const label = document.getElementById("releaseStatus");
+  if (!label) return;
+  label.textContent = releaseState ? t(releaseState) + (releaseState === "releaseNew" ? " v" + releaseTag : "") : "";
+  document.getElementById("checkReleaseBtn").disabled = releaseState === "releaseChecking";
+}
+async function checkRelease() {
+  if (releaseState === "releaseChecking") return;
+  releaseState = "releaseChecking";
+  renderReleaseStatus();
+  try {
+    const app = window.__FT_KLINE_APP__;
+    let release;
+    if (app) {
+      release = await app.action("check_release");
+      if (!release?.ok) throw Error();
+    } else {
+      const response = await window.fetch("https://api.github.com/repos/FtShare-Lab/SuperKLine/releases/latest", {
+        credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000),
+      });
+      if (!response.ok) throw Error();
+      release = await response.json();
+      if (release.draft !== false || release.prerelease !== false) throw Error();
+    }
+    const stable = /^v?([0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8})$/;
+    const current = document.getElementById("settingsVersionValue").textContent.trim();
+    const installed = stable.exec(current.split("-")[0])?.[1];
+    releaseTag = stable.exec(release.tag_name)?.[1];
+    if (!installed || !releaseTag) throw Error();
+    const parts = installed.split(".");
+    const delta = releaseTag.split(".").map((value, i) => Number(value) - Number(parts[i])).find(Boolean);
+    releaseState = (delta ?? Number(current.includes("-"))) > 0 ? "releaseNew" : "releaseCurrent";
+  } catch {
+    releaseState = "releaseFailed";
+  } finally {
+    renderReleaseStatus();
+  }
+}
+async function copyUpdateRequest() {
+  const app = window.__FT_KLINE_APP__;
+  const host = app ? (app.workBuddy ? "WorkBuddy" : "Codex") : "DeepSeek Harness";
+  const prompt = viewLanguage === "en"
+    ? `Check the installed SuperKLine plugin in ${host}. Use its original installation source to update to the latest stable version, keeping watchlists, settings and drawings. Do not uninstall, install a duplicate or access keys. If the source is unclear, stop and explain. Ask before restarting and verify the installed version afterward.`
+    : `请检查 ${host} 已安装的 SuperKLine，通过原安装来源更新到最新稳定版，保留自选、设置和绘图。不卸载、不重复安装、不读取密钥。来源不明确时停下说明。重启前先询问，更新后核对实际版本。`;
+  const field = document.getElementById("updateRequestText");
+  const status = document.getElementById("updateCopyStatus");
+  field.hidden = true;
+  try {
+    await window.navigator.clipboard.writeText(prompt);
+    status.textContent = t("updateCopied");
+  } catch {
+    field.value = prompt;
+    field.hidden = false;
+    field.select();
+    status.textContent = t("updateManual");
+  }
+}
 function renderSettingsPresentation() {
   const app = Boolean(window.__FT_KLINE_APP__);
   document.querySelectorAll("[data-settings-copy]").forEach(node => { node.textContent = settingsText(node.dataset.settingsCopy); });
   document.getElementById("runtimeMenuBtn").hidden = app;
   document.getElementById("settingsHosts")?.setAttribute("aria-label", t("settingsSupportedHosts"));
   document.getElementById("settingsHarnessHost")?.setAttribute("aria-current", String(!app));
-  document.getElementById("settingsCodexHost")?.setAttribute("aria-current", String(app));
+  const buddy = Boolean(window.__FT_KLINE_APP__?.workBuddy);
+  document.getElementById("settingsCodexHost")?.setAttribute("aria-current", String(app && !buddy));
+  document.getElementById("settingsWorkBuddyHost")?.setAttribute("aria-current", String(buddy));
+  const check = document.getElementById("checkReleaseBtn");
+  if (check) check.onclick = checkRelease;
+  document.getElementById("copyUpdateRequest").onclick = copyUpdateRequest;
+  renderReleaseStatus();
   const guide = document.getElementById("settingsGuideLink");
   if (guide) guide.href = `https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md`;
 }
