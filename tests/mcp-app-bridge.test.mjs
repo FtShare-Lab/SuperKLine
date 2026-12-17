@@ -196,23 +196,29 @@ test('updates received during the initial render are replayed on mount before ac
   assert.deepEqual(rendered, [2])
 })
 
-test('WorkBuddy fresh edit cards require a mounted renderer and respect host display modes', async () => {
+test('WorkBuddy fresh charts launch after rendering and only fold after the panel checks in', async () => {
   const { chartResource } = await import('../scripts/codex-bootstrap.mjs')
   const { runInNewContext } = await import('node:vm')
   const source = chartResource(true).match(/<script>\s*(\(\(\) => \{\s*const workBuddy = true;[\s\S]*?)<\/script>/)[1]
-  for (const [applied, rendered, fullscreen] of [[true,true,true],[true,false,false],[false,true,false]]) {
+  for (const [applied, rendered, fullscreen, firstChart] of [
+    [true,true,true,false], [true,false,false,false], [false,true,false,false],
+    [true,true,true,true], [true,false,false,true],
+  ]) {
     const calls = [], history = []
     let live = {context_ref:"test",chart_session:"new",revision:2,launch_panel:applied}
     const payload = {context_ref:'test', chart_session:'new', revision:2, chartCommands:[]}
     const buttons = []
     let summary, folded
     let receive
+    const timers = []
     const parent = {postMessage(message) {
       calls.push(message)
       if (!message.id) return
       const result = message.method === 'ui/initialize'
         ? {hostContext:{availableDisplayModes:fullscreen ? ['inline','fullscreen'] : ['inline']},
-           toolResult:{structuredContent:{chart_payload:payload, candidate_chart_session:'edit', apply_status:applied?'applied':'prepared'}}}
+           toolResult:{structuredContent:firstChart ? payload : {
+             chart_payload:payload, candidate_chart_session:'edit', apply_status:applied?'applied':'prepared',
+           }}}
         : message.method === 'ui/request-display-mode' ? {mode:message.params.mode}
         : {structuredContent:{ok:true, ui_receipt:'rendered', ...(message.params.arguments?.action==='observe'?live:{})}}
       queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
@@ -223,13 +229,14 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     document.documentElement = {classList:{toggle(name,value){if(name==='wb-folded') folded=value}}}
     const window = {parent, fetch(){}, addEventListener(name,fn){if (name==='message') receive=fn}, requestAnimationFrame:fn=>fn(),
       recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
-    runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,Response,setTimeout:()=>1,clearTimeout(){}})
+    runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,Response,
+      setTimeout(fn, ms){if (ms === 3500) timers.push(fn); return 1},clearTimeout(){}})
     const app = window.__FT_KLINE_APP__
     await app.ready
     assert.equal(history.length,0)
     await app.mounted()
     const receipts = calls.filter(m=>m.params?.arguments?.action==='ack_render')
-    assert.equal(receipts.length,Number(applied && rendered))
+    assert.equal(receipts.length,Number(!firstChart && applied && rendered))
     assert.equal(history.length,receipts.length)
     if (receipts.length) assert.equal(receipts[0].params.arguments.arguments.rendered_session,'new')
     const settings = args => window.fetch('/dsh-kline/api/tools/configure_ftshare',{body:JSON.stringify(args)})
@@ -250,6 +257,11 @@ test('WorkBuddy fresh edit cards require a mounted renderer and respect host dis
     assert.match(panel.innerHTML, /<svg.*currentColor/)
     assert.equal(button.title,'聚焦内嵌图表')
     await panel.onclick()
+    assert.equal(summary.hidden,true)
+    assert.equal(folded === true,false)
+    live = {...live, panel_visible:true}
+    timers.at(-1)()
+    await new Promise(setImmediate)
     assert.equal(folded,true)
     assert.equal(summary.hidden,false)
     assert.equal(calls.filter(m=>m.method==='ui/notifications/size-changed').at(-1).params.height,38)

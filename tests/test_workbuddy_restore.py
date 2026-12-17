@@ -598,12 +598,12 @@ def test_panel_hint_only_for_requested_workbuddy_opens(monkeypatch):
     import codex_server as server
     monkeypatch.setattr(server, "IS_CLI", False)
     chart = {**payload(), "context_ref": "synthetic", "name": "Test stock"}
-    for wb, surface, request, expected in [(True, "panel", True, True), (True, "inline", True, False),
-                                           (True, "panel", False, False), (False, "panel", True, False)]:
+    for wb, surface in [(True, "inline"), (True, "panel"), (True, None), (False, "panel")]:
         monkeypatch.setattr(server, "WORKBUDDY", wb)
-        monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", surface)
-        result = server.result(chart, "open", chart=True, open_panel=request)
-        assert ("workbuddy" in result.meta) == expected
+        result = server.result(chart, "open", chart=True, workbuddy_surface=surface)
+        assert result.meta.get("workbuddy") == (
+            {"ui": {"launchSurface": surface}} if wb and surface else None
+        )
         assert result.meta.get("workbuddy.ai/artifact") == (
-            {"title": "Test stock · TEST.X"} if wb and request else None
+            {"title": "Test stock · TEST.X"} if wb and surface else None
         )

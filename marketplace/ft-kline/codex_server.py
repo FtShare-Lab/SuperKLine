@@ -75,7 +75,8 @@ INSTRUCTIONS = (
 mcp = FastMCP("ft-kline", instructions=INSTRUCTIONS, json_response=True)
 
 
-def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bool = False, open_panel: bool = False) -> types.CallToolResult:
+def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bool = False,
+           workbuddy_surface: str | None = None) -> types.CallToolResult:
     if not text.lstrip().startswith("{"):
         model_payload = {key: value for key, value in payload.items() if key not in {"chart", "chart_payload"}}
         text = text + " · " + json_text(paged_result(model_payload))
@@ -83,14 +84,16 @@ def result(payload: dict[str, Any], text: str, *, error: bool = False, chart: bo
     surface = payload.get("chart_payload") or payload
     chart = chart and bool(surface.get("context_ref")) and isinstance(surface.get("chartCommands"), list)
     meta = APP_META if chart and not IS_CLI else None
-    if meta and open_panel and WORKBUDDY:
+    if meta and workbuddy_surface and WORKBUDDY:
         # WorkBuddy 5.13.2 titles MCP artifacts from result metadata.
         # Keep protocol tool names and existing chart identities unchanged.
         parts = (" ".join(str(surface.get(field) or "").split())[:48] for field in ("name", "symbol"))
         title = " · ".join(dict.fromkeys(part for part in parts if part))
-        meta = {**meta, "workbuddy.ai/artifact": {"title": title or "Super K-Line"}}
-        if _auto_panel():
-            meta["workbuddy"] = {"ui": {"launchSurface": "panel"}}
+        meta = {
+            **meta,
+            "workbuddy.ai/artifact": {"title": title or "Super K-Line"},
+            "workbuddy": {"ui": {"launchSurface": workbuddy_surface}},
+        }
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], structuredContent=payload,
                                 _meta=meta, isError=error)
 
@@ -488,11 +491,11 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
         if not IS_CLI:
             summary["chart_payload"] = data["chart_payload"]
             _attach_chart(summary, compact=True)
-        return result(summary, "analyze_kline_rows ok", open_panel=True, chart=not IS_CLI)
+        return result(summary, "analyze_kline_rows ok", workbuddy_surface="inline", chart=not IS_CLI)
     if IS_CLI:
         data.pop("chart_payload", None); data.update({"chart_ready": False, "chart_host": {"ok": False, "error": "cli_interactive_chart_unsupported"}, "cli_notice": "CLI 不支持交互图表。"})
         return result(data, "analyze_kline_rows ok · CLI 不支持交互图表")
-    return result(_attach_chart(data), "analyze_kline_rows ok", open_panel=True, chart=True)
+    return result(_attach_chart(data), "analyze_kline_rows ok", workbuddy_surface="inline", chart=True)
 
 
 @mcp.tool(name="analyze_kline_rows", meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
@@ -541,7 +544,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
     if IS_CLI:
         data.pop("chart_payload", None); data.update({"chart_ready": False, "chart_host": {"ok": False, "error": "cli_interactive_chart_unsupported"}, "cli_notice": "CLI 不支持交互图表。"})
         return result(data, "analyze_kline ok · CLI 不支持交互图表")
-    return result(_attach_chart(data, inherit_context_ref=context_ref), "analyze_kline ok", open_panel=True, chart=True)
+    return result(_attach_chart(data, inherit_context_ref=context_ref), "analyze_kline ok", workbuddy_surface="inline", chart=True)
 
 
 @mcp.tool(name="scan_kline", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True,
@@ -603,7 +606,7 @@ if not IS_CLI:
             current = _current_commit(state)
             if current:
                 data.update(STORE.status(context_ref, current.token))
-            return result(data, "reopen_chart ok", open_panel=True, chart=True)
+            return result(data, "reopen_chart ok", workbuddy_surface="inline", chart=True)
         except Exception as exc:
             return failure(exc)
 
@@ -938,7 +941,9 @@ if not IS_CLI:
                     "fetch_comparison_candles": fetch_comparison_candles,
                 }[action]
                 with _session_credential(context_ref): data = market_action(**arguments)
-            return result(data, "app action ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False), chart=True, open_panel=action == "open_panel")
+            return result(data, "app action ok" if data.get("ok") else str(data.get("message") or data.get("error")),
+                          error=not data.get("ok", False), chart=True,
+                          workbuddy_surface="panel" if action == "open_panel" else None)
         except Exception as exc:
             return failure(exc)
 

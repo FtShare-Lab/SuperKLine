@@ -483,12 +483,12 @@ def _bridge() -> str:
           }
           confirmedSession = null;
           hint();
-          // A panel launch can move focus out of the iframe before the
-          // host replies. Collapse now, but recover if no panel checks in.
+          // Keep the inline chart usable until the same chart checks in
+          // from a rendered panel. WorkBuddy can accept a launch but leave
+          // its New Tab selected.
           keepInline = false;
           if (live.chart_session === chart.chart_session) {
             launchDeadline = Date.now() + 8000;
-            foldInline(true);
             startChecks();
           }
           const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: live.chart_session, revision: live.revision});
@@ -708,7 +708,9 @@ def _bridge() -> str:
           !window.__DSH_KLINE_DISPOSED__ && hostContext.displayMode === 'inline' &&
           window.__DSH_CHART_SESSION__ === chart &&
           live.context_ref === chart.context_ref && live.chart_session === chart.chart_session) {
-        if (workBuddy) panelButton?.click();
+        if (workBuddy) {
+          if (live.revision === chart.revision && window.__DSH_KLINE_RENDERED__?.(chart)) panelButton?.click();
+        }
         else if (hostContext.availableDisplayModes?.includes('fullscreen')) {
           // Codex owns both the panel and inline collapse. Leave the native
           // expand control available if the host declines or times out.

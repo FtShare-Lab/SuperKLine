@@ -72,11 +72,10 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
       if (tool.name === 'get_chart_edit_status') copy.description = 'Read status only. Skip if the commit already returned ui_receipt=rendered for the current edit. Otherwise call once with wait_ms=4500. Returns early when receipt and visibility are known. If still pending, report it. Never reapply.'
       if (tool.name === 'get_chart_context') copy.description += ' For diagnostics, detail=full includes recent frame_events with timestamps and the revision for each edit. Compare commit, model reply, observation, frame receipt, drawing and acknowledgement for that revision. Missing events are inconclusive. For undo or redo after reopening, read drawing_history on the current chart. Use its fresh history_session and matching history_direction only when requested. Never reuse an old session.'
       if (tool.name === 'prepare_chart_edit') copy.description += ' Preparation never draws. For an authorized edit use apply_chart_edit once with the returned candidate_chart_session; status reads cannot commit. For a user-specified horizontal price use only kind=horizontal_line, action=create, price and optional name. Omit all candidate fields, including user_confirmed_candidate.'
-      // Only explicit chart opens may opt into the task panel. Edits follow
-      // their existing chart and data-only calls never claim a surface.
-      if (mode === 'desktop' && env.FT_KLINE_WORKBUDDY_SURFACE === 'panel' &&
-          ['analyze_kline', 'analyze_kline_rows', 'reopen_chart'].includes(tool.name)) {
-        copy._meta = { ...tool._meta, workbuddy: { ui: { launchSurface: 'panel' } } }
+      // WorkBuddy may show its empty New Tab before a model tool's panel
+      // is mounted. Mount inline first, then let the chart request a panel.
+      if (mode === 'desktop' && ['analyze_kline', 'analyze_kline_rows', 'reopen_chart'].includes(tool.name)) {
+        copy._meta = { ...tool._meta, workbuddy: { ui: { launchSurface: 'inline' } } }
       }
       // WorkBuddy mounts a separate view for a tool with a declared resource.
       if (mode === 'desktop' && ['apply_chart_edit', 'draw_chart', 'apply_drawing_template'].includes(tool.name)) {

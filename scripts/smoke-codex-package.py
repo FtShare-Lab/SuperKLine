@@ -79,7 +79,7 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         if workbuddy:
             for tool in tools:
                 if tool["name"] in {"analyze_kline", "analyze_kline_rows", "reopen_chart"}:
-                    assert tool.get("_meta", {}).get("workbuddy", {}).get("ui", {}).get("launchSurface") == ("panel" if desktop else None)
+                    assert tool.get("_meta", {}).get("workbuddy", {}).get("ui", {}).get("launchSurface") == ("inline" if desktop else None)
         resources = request("resources/list")["resources"]
         assert bool(resources) is desktop
         if desktop:
