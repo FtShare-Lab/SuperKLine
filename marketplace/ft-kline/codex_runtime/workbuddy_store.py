@@ -1,6 +1,7 @@
 """Private WorkBuddy chart snapshots. Only the original opaque chart ref can reopen one."""
 from __future__ import annotations
 
+from collections import OrderedDict, deque
 from contextlib import closing
 import hashlib
 import json
@@ -19,6 +20,8 @@ from tools.lines import LineError
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CHARTS = 64
+_FRAME_EVENTS = frozenset({"top", "iframe", "child-frame", "result", "waiting-for-result",
+                           "mount", "pagehide", "pageshow", "hidden", "visible", "manual"})
 RETENTION = 7 * 86400
 _FIELDS = {"symbol", "name", "interval", "interval_value", "adjust", "range_key",
            "provider", "volume_unit", "chartCommands", "indicators", "indicators_explicit", "data_meta", "dataMeta"}
@@ -76,6 +79,8 @@ def _binding(view):
 class WorkBuddyStore(CodexChartStore):
     def __init__(self, directory: Path):
         super().__init__()
+        # Survive frame teardown, never persist diagnostics with chart data.
+        self._traces = OrderedDict()
         self.path = directory / "charts-v1.sqlite3"
         self.disabled = False
         try:
@@ -85,6 +90,46 @@ class WorkBuddyStore(CodexChartStore):
                 db.execute("DELETE FROM charts WHERE saved < ?", (int(time.time()) - RETENTION,))
         except (OSError, sqlite3.Error):
             self.disabled = True
+
+    def record_frame(self, state, owner, surface, events):
+        if not owner or owner not in state.app_instances or not isinstance(events, list):
+            return
+        if surface not in ("inline", "fullscreen", "panel"):
+            return
+        key = _digest(state.context_ref)
+        trace = self._traces.setdefault(key, {"frames": {}, "events": deque(maxlen=24), "next": 0})
+        self._traces.move_to_end(key)
+        if len(self._traces) > MAX_CHARTS:
+            self._traces.popitem(last=False)
+        frames = trace["frames"]
+        identity = _digest(owner)
+        if identity not in frames:
+            trace["next"] += 1
+            frames[identity] = [trace["next"], 0]
+            if len(frames) > 16:
+                del frames[next(iter(frames))]
+        frame = frames[identity]
+        for item in events[-8:]:
+            if not isinstance(item, dict):
+                continue
+            seq, at, event = item.get("seq"), item.get("at"), item.get("event")
+            if (type(seq) is not int or not frame[1] < seq < 2**53 or type(at) is not int
+                    or not 0 < at < 2**53 or not isinstance(event, str) or event not in _FRAME_EVENTS):
+                continue
+            frame[1] = seq
+            trace["events"].append({"frame": frame[0], "surface": surface, "event": event, "at_ms": at})
+
+    def close(self, context_ref, *, app_instance=None):
+        state = self._items.get(context_ref)
+        if state and app_instance and app_instance in state.app_instances:
+            trace = self._traces.get(_digest(context_ref))
+            if trace and (frame := trace["frames"].get(_digest(app_instance))):
+                trace["events"].append({"frame": frame[0], "event": "close", "at_ms": int(time.time()*1000)})
+        super().close(context_ref, app_instance=app_instance)
+
+    def frame_events(self, ref):
+        trace = self._traces.get(_digest(ref))
+        return list(trace["events"]) if trace else []
 
     def _db(self):
         return sqlite3.connect(self.path, timeout=2)

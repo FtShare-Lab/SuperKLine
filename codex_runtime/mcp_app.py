@@ -130,6 +130,9 @@ def _bridge() -> str:
       if (actionName === 'observe' && arguments_.context_ref === window.__DSH_CHART_SESSION__?.context_ref) {
         const display = displayReport();
         if (display) arguments_ = { ...arguments_, display };
+        // Repeat the bounded tail on the next read if a suspended host lost
+        // a message. The backend deduplicates per renderer, never per symbol.
+        if (workBuddy) arguments_ = { ...arguments_, lifecycle: lifecycle.slice(-8), surface: hostContext.displayMode };
       }
       const contextRef = arguments_.context_ref || window.__DSH_CHART_SESSION__?.context_ref || activeContextRef;
       return contextRef && actionName !== 'activate' ? { ...arguments_, context_ref: contextRef } : arguments_;
@@ -208,8 +211,9 @@ def _bridge() -> str:
   };
   // Per-frame, bounded diagnostics. Never persist task or chart identifiers.
   const lifecycle = [];
+  let eventNumber = 0;
   const mark = event => {
-    lifecycle.push({at: Date.now(), event});
+    lifecycle.push({at: Date.now(), seq: ++eventNumber, event});
     if (lifecycle.length > 32) lifecycle.shift();
   };
   let epoch = 0, detachLifecycle, resumePanel;
@@ -598,8 +602,9 @@ def _bridge() -> str:
           stopChecks();
           startChecks();
         };
-        const attach = () => {
-          if (panelStatus) resumePanel('mount');
+        const attach = event => {
+          if (!panelStatus || document.hidden) mark(event);
+          if (panelStatus) resumePanel(event);
           else if (window.IntersectionObserver) {
             observer = new window.IntersectionObserver(([entry]) => {
               visible = entry.isIntersecting;
@@ -618,9 +623,8 @@ def _bridge() -> str:
         const show = () => {
           if (!parked) return;
           parked = false;
-          mark('pageshow');
           watchDisplay();
-          attach();
+          attach('pageshow');
         };
         const visibility = () => {
           if (document.hidden) pause('hidden');
@@ -636,7 +640,7 @@ def _bridge() -> str:
           window.removeEventListener?.('pagehide', hide);
           window.removeEventListener?.('pageshow', show);
         };
-        attach();
+        attach('mount');
       }
     } };
   window.__DSH_KLINE_SYNC_CONTEXT__ = refreshObservation;
@@ -695,7 +699,12 @@ def _bridge() -> str:
   const start = () => {
     // The bridge now knows which host owns this view, even if no payload arrives.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
-    if (workBuddy) mark(window.parent === window ? 'top' : 'child-frame');
+    if (workBuddy) {
+      // A sandboxed cross-origin frame may not expose its embedding element.
+      let container = window.parent === window ? 'top' : 'child-frame';
+      try { if (window.frameElement?.tagName === 'IFRAME') container = 'iframe'; } catch {}
+      mark(container);
+    }
     initialize();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();

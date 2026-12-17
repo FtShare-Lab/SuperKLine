@@ -197,6 +197,13 @@ def _record_display(state, owner, report):
             or report.get("symbol") != state.payload.get("symbol")
             or report.get("surface") not in ("inline", "fullscreen", "panel")):
         return
+    if WORKBUDDY and report.get("rendered") is False:
+        # A suspended panel can lose its canvas before its next observation.
+        # Do not keep renewing a positive receipt from the previous frame.
+        state.display_receipts.pop(owner, None)
+        if state.panel_seen and state.panel_seen[0] == owner:
+            state.panel_seen = None
+        return
     previous = state.display_receipts.get(owner)
     rendered = report.get("rendered") is True
     if not rendered and not (previous and previous[:2] == (state.chart_session, state.revision)):
@@ -539,6 +546,8 @@ if not IS_CLI:
             response["chart_display"] = _display_status(STORE._state(context_ref))
             if WORKBUDDY:
                 response.update({key: data[key] for key in ("restored_snapshot_at", "snapshot_warning", "drawing_history") if key in data})
+                if detail == "full" and hasattr(STORE, "frame_events"):
+                    response["frame_events"] = STORE.frame_events(context_ref)
             return result(response, "get_chart_context ok", chart=True)
         except Exception as exc: return failure(exc)
 
@@ -636,6 +645,8 @@ if not IS_CLI:
             elif action == "observe":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
                 _record_display(state, app_instance, arguments.get("display"))
+                if WORKBUDDY and hasattr(STORE, "record_frame"):
+                    STORE.record_frame(state, app_instance, arguments.get("surface"), arguments.get("lifecycle"))
                 selected = arguments.get("selected_drawing_id")
                 if "selected_drawing_id" in arguments:
                     state.selected_drawing_id = selected if any(d["id"] == selected for d in STORE.context(state.context_ref)["drawings"]) else None

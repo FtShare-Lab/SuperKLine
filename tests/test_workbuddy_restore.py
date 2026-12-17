@@ -307,3 +307,44 @@ def test_reopen_original_after_restart(monkeypatch, tmp_path):
     pending = reopen(state.context_ref).structuredContent
     assert pending["candidate_chart_session"] == token and pending["ui_receipt"] == "not_reported"
     assert pending["revision"] == current.revision == revision
+
+
+def test_frame_diagnostics_survive_remount_without_leaking_authority(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    import codex_server as server
+
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "STORE", store)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    chart = store.create(payload())
+    other = store.create(payload())
+    ref = chart.context_ref
+
+    def read(detail="full"):
+        return asyncio.run(server.get_chart_context(ref, wait_for_stable=False, detail=detail)).structuredContent
+
+    def observe(owner, names, rendered=True):
+        state = store._state(ref)
+        events = [dict(seq=i, at=100+i, event=name, extra=ref) for i, name in enumerate(names, 1)]
+        report = dict(session=state.chart_session, revision=state.revision, symbol="TEST.X",
+                      surface="fullscreen", rendered=rendered, visible=rendered)
+        args = dict(context_ref=ref, surface="fullscreen", lifecycle=events, display=report)
+        assert not asyncio.run(server.ft_kline_app_action("observe", args, owner)).isError
+
+    owner = "wb-origin-instance"
+    observe(owner, ["child-frame", "result", "mount"])
+    assert read()["chart_display"]["visible"] is True
+    observe(owner, ["child-frame", "result", "mount", "hidden"], rendered=False)
+    assert read()["chart_display"]["rendered"] is None
+    observe(owner, ["child-frame", "result", "mount", "hidden", "visible", ref])
+    store.close(ref, app_instance=owner)
+    observe("wb-next-instance", ["iframe", "result", "mount"])
+    events = read()["frame_events"]
+    assert [e["event"] for e in events] == [
+        "child-frame", "result", "mount", "hidden", "visible", "close", "iframe", "result", "mount"]
+    assert events[0]["frame"] == events[4]["frame"] != events[-1]["frame"]
+    assert ref not in json.dumps(events) and owner not in json.dumps(events)
+    assert "frame_events" not in read("summary")
+    assert not store.frame_events(other.context_ref)
+    assert not WorkBuddyStore(tmp_path).frame_events(ref)
