@@ -22,7 +22,24 @@ def _bridge() -> str:
   const pending = new Map(); let serial = 0, mounted = false, first = true, buffered = null, lastDeliveryKey = '', activeContextRef = '';
   let resolvePayload, rejectPayload, resolveHost, rejectHost;
   const payloadReady = new Promise((resolve, reject) => { resolvePayload = resolve; rejectPayload = reject; }); payloadReady.catch(() => {});
-  const payloadTimer = setTimeout(() => { if (first) rejectPayload(new Error('Chart result was not delivered to the App. Reopen the original chart and check get_chart_edit_status before editing. Do not replay a submitted edit.')); }, 20000);
+  // A WorkBuddy tab may receive its original tool result only after it is
+  // selected. Keep the one-shot readiness promise alive for that late result.
+  let waiting;
+  const payloadTimer = setTimeout(() => {
+    if (!first || window.__DSH_KLINE_DISPOSED__) return;
+    if (!workBuddy) {
+      rejectPayload(new Error('Chart result was not delivered to the App. Reopen the original chart and check get_chart_edit_status before editing. Do not replay a submitted edit.'));
+      return;
+    }
+    mark('waiting-for-result');
+    waiting = document.createElement('div');
+    waiting.setAttribute('role', 'status');
+    waiting.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:14px/1.6 system-ui';
+    waiting.textContent = hostElement.lang.startsWith('en')
+      ? 'Waiting for the original chart. In the right panel, click + and select the chart, or ask to reopen the original chart in this task.'
+      : '正在等待原图。请点右栏「＋」重新选择图表，或在本任务中说「恢复原图，保留画线」。';
+    document.body?.append(waiting);
+  }, workBuddy ? 8000 : 20000);
   const hostReady = new Promise((resolve, reject) => { resolveHost = resolve; rejectHost = reject; }); hostReady.catch(() => {});
   const appInstance = `ft-kline-${crypto.randomUUID()}`;
   let hostContext = { displayMode: 'inline', availableDisplayModes: ['inline'] };
@@ -85,7 +102,9 @@ def _bridge() -> str:
     return {session:chart.chart_session, revision:chart.revision, symbol:chart.symbol,
       surface:hostContext.displayMode, rendered, visible:hidden ? false : inViewport};
   };
+  let unwatchDisplay;
   const watchDisplay = () => {
+    unwatchDisplay?.();
     const el = document.getElementById?.('klineChart');
     if (!el || !window.IntersectionObserver) return;
     const update = () => {
@@ -98,10 +117,12 @@ def _bridge() -> str:
     });
     observer.observe(el);
     document.addEventListener('visibilitychange', update);
-    window.addEventListener('pagehide', () => {
+    unwatchDisplay = () => {
       observer.disconnect();
       document.removeEventListener('visibilitychange', update);
-    }, {once:true});
+      unwatchDisplay = null;
+    };
+    if (!workBuddy) window.addEventListener('pagehide', unwatchDisplay, {once:true});
   };
   const action = (actionName, arguments_ = {}) => hostReady.then(() => request('tools/call', {
     ...(workBuddy && actionName === 'open_panel' ? {_meta: {workbuddy: {ui: {launchSurface: 'panel'}}}} : {}),
@@ -135,7 +156,7 @@ def _bridge() -> str:
     return observed;
   };
   const deliver = async (payload, candidate) => {
-    if (!payload || !Array.isArray(payload.chartCommands)) return;
+    if (window.__DSH_KLINE_DISPOSED__ || !payload || !Array.isArray(payload.chartCommands)) return;
     const active = window.__DSH_CHART_SESSION__;
     if (active && ((payload.context_ref === active.context_ref && payload.revision < active.revision) ||
         (payload.context_ref !== active.context_ref && (workBuddy || candidate)))) return;
@@ -154,6 +175,8 @@ def _bridge() -> str:
       lastDeliveryKey = deliveryKey;
       first = false;
       clearTimeout(payloadTimer);
+      waiting?.remove();
+      if (workBuddy) mark('result');
       if (candidate) initialEdit = {payload, candidate};
       window.__DSH_CHART_SESSION__ = payload;
       resolvePayload(payload);
@@ -183,6 +206,13 @@ def _bridge() -> str:
     post({method:'ui/notifications/size-changed',params:{height:collapsed ? 38 : enlarged ? 760 : 540}});
     if (!collapsed) window.recalcChartHeight?.();
   };
+  // Per-frame, bounded diagnostics. Never persist task or chart identifiers.
+  const lifecycle = [];
+  const mark = event => {
+    lifecycle.push({at: Date.now(), event});
+    if (lifecycle.length > 32) lifecycle.shift();
+  };
+  let epoch = 0, detachLifecycle, resumePanel;
   let panelStatus, initialEdit, expandButton, enlarged = false, checking = false, checkTimer, checkActive = false;
   // Some hosts keep showing only the original analysis card. Reconcile
   // visible cards without replaying writes or crossing local tab changes.
@@ -211,11 +241,12 @@ def _bridge() -> str:
   const checkEdit = async () => {
     const current = window.__DSH_CHART_SESSION__;
     if (checking || !checkActive || window.__DSH_KLINE_DISPOSED__) return;
+    const started = epoch;
     checking = true;
     try {
       if (document.hidden || !current?.context_ref) return;
       const result = await action('observe', {context_ref: current.context_ref, check_edit: true, include_history: historySession !== current.chart_session, panel: !!panelStatus, panel_rendered: !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current), include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
-      if (current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
+      if (started !== epoch || !checkActive || document.hidden || current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
       if (!result?.ok) { foldInline(false); showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
       const en = hostElement.lang.startsWith('en');
@@ -248,6 +279,7 @@ def _bridge() -> str:
           result.apply_status === 'applied' && result.candidate_chart_session && !result.panel_snapshot) {
         await deliver(next, result.candidate_chart_session);
       }
+      if (started !== epoch || window.__DSH_KLINE_DISPOSED__) return;
       const displayed = window.__DSH_CHART_SESSION__;
       if (result.context_ref === displayed?.context_ref && result.chart_session === displayed?.chart_session &&
           result.revision === displayed?.revision && window.__DSH_KLINE_RENDERED__?.(displayed)) {
@@ -263,10 +295,14 @@ def _bridge() -> str:
           result.chart_session === window.__DSH_CHART_SESSION__?.chart_session) foldInline(true);
       else if (!result.panel_visible && Date.now() >= launchDeadline) foldInline(false);
       showPanelState();
-    } catch { foldInline(false); showPanelState('同步中断 / Disconnected'); stopChecks(); }
+    } catch { if (started === epoch) { foldInline(false); showPanelState('同步中断 / Disconnected'); stopChecks(); } }
     finally {
-      checking = false;
-      if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 1800 : 3500);
+      // A suspended frame can lose an outstanding reply. Only the active
+      // generation owns the timer, even if an older read eventually returns.
+      if (started === epoch) {
+        checking = false;
+        if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 1800 : 3500);
+      }
     }
   };
   const setFocus = active => {
@@ -330,7 +366,14 @@ def _bridge() -> str:
     if (hostContext.displayMode === 'fullscreen') {
       panelStatus = document.createElement('span');
       panelStatus.className = 'wb-state';
-      settings.before(panelStatus);
+      const recover = document.createElement('button');
+      recover.type = 'button';
+      recover.className = 'wb-action';
+      recover.title = hostElement.lang.startsWith('en') ? 'Recover chart' : '恢复图表';
+      recover.setAttribute?.('aria-label', recover.title);
+      recover.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7a6 6 0 1 1 1 4M2 2v5h5"/><path d="M5 10l2-2 2 1 2-3"/></svg>';
+      recover.onclick = () => resumePanel?.('manual');
+      settings.before(panelStatus, recover);
       showPanelState();
       return;
     }
@@ -503,7 +546,7 @@ def _bridge() -> str:
     // Re-apply the host-specific credential controls after mounting.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
   };
-  window.__FT_KLINE_APP__ = { workBuddy, appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
+  window.__FT_KLINE_APP__ = { workBuddy, ...(workBuddy ? {lifecycle: () => lifecycle.slice()} : {}), appInstance, hostElement, ready: Promise.all([hostReady, payloadReady]), action, refreshObservation,
     async mounted() {
       mounted = true;
       syncCredentialPresentation();
@@ -512,6 +555,7 @@ def _bridge() -> str:
       const chart = window.__DSH_CHART_SESSION__;
       watchDisplay();
       const live = await refreshObservation(true).catch(console.warn);
+      if (window.__DSH_KLINE_DISPOSED__) return;
       if (!initialEdit && live?.launch_panel && !document.hidden &&
           !window.__DSH_KLINE_DISPOSED__ && hostContext.displayMode === 'inline' &&
           window.__DSH_CHART_SESSION__ === chart &&
@@ -534,13 +578,65 @@ def _bridge() -> str:
       }
       if (!workBuddy) watchVisibleChart();
       if (workBuddy) {
-        let observer;
-        if (panelStatus) startChecks();
-        else if (window.IntersectionObserver) {
-          observer = new window.IntersectionObserver(([entry]) => entry.isIntersecting ? startChecks() : stopChecks());
-          observer.observe(document.documentElement);
-        }
-        window.addEventListener('pagehide', () => { observer?.disconnect(); stopChecks(); }, {once:true});
+        // Reuse the same bound observation path on mount, panel resume and
+        // manual repair. The host must deliver an original chart capability.
+        let observer, parked = false, visible = !!panelStatus;
+        const pause = event => {
+          mark(event);
+          epoch++;
+          checking = false;
+          stopChecks();
+        };
+        resumePanel = event => {
+          if (parked || document.hidden || window.__DSH_KLINE_DISPOSED__) return;
+          mark(event);
+          historySession = undefined;
+          tabsLoaded = false;
+          window.recalcChartHeight?.();
+          window.scheduleChartResize?.();
+          if (checking) return;
+          stopChecks();
+          startChecks();
+        };
+        const attach = () => {
+          if (panelStatus) resumePanel('mount');
+          else if (window.IntersectionObserver) {
+            observer = new window.IntersectionObserver(([entry]) => {
+              visible = entry.isIntersecting;
+              if (visible) startChecks(); else stopChecks();
+            });
+            observer.observe(document.documentElement);
+          }
+        };
+        const hide = () => {
+          parked = true;
+          pause('pagehide');
+          observer?.disconnect();
+          unwatchDisplay?.();
+          inViewport = null;
+        };
+        const show = () => {
+          if (!parked) return;
+          parked = false;
+          mark('pageshow');
+          watchDisplay();
+          attach();
+        };
+        const visibility = () => {
+          if (document.hidden) pause('hidden');
+          else if (visible) resumePanel('visible');
+        };
+        document.addEventListener?.('visibilitychange', visibility);
+        window.addEventListener('pagehide', hide);
+        window.addEventListener('pageshow', show);
+        detachLifecycle = () => {
+          hide();
+          mark('teardown');
+          document.removeEventListener?.('visibilitychange', visibility);
+          window.removeEventListener?.('pagehide', hide);
+          window.removeEventListener?.('pageshow', show);
+        };
+        attach();
       }
     } };
   window.__DSH_KLINE_SYNC_CONTEXT__ = refreshObservation;
@@ -574,8 +670,12 @@ def _bridge() -> str:
     if (message.method === 'ui/notifications/tool-result') consumeDelivery(message.params).catch(console.warn);
     if (message.method === 'ui/notifications/host-context-changed') { hostContext = { ...hostContext, ...message.params }; hostElement.lang = hostContext.locale || navigator.language || 'en'; hostElement.dataset.theme = hostContext.theme || ''; if (workBuddy && message.params?.displayMode) setFocus(enlarged || hostContext.displayMode === 'fullscreen'); updateExpand(); }
     if (message.method === 'ui/resource-teardown' && message.id != null) {
-      if (workBuddy) stopChecks();
-      else stopObserving?.();
+      clearTimeout(payloadTimer);
+      if (workBuddy) {
+        detachLifecycle?.();
+        unwatchDisplay?.();
+        stopChecks();
+      } else stopObserving?.();
       const ref = window.__DSH_CHART_SESSION__?.context_ref; if (ref) void action('close', { context_ref: ref }).catch(() => {});
       for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error('App closed')); } pending.clear();
       window.__DSH_KLINE_DISPOSED__ = true; post({ id: message.id, result: {} });
@@ -595,6 +695,7 @@ def _bridge() -> str:
   const start = () => {
     // The bridge now knows which host owns this view, even if no payload arrives.
     window.__FT_KLINE_SYNC_SETTINGS__?.();
+    if (workBuddy) mark(window.parent === window ? 'top' : 'child-frame');
     initialize();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();

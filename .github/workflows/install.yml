@@ -67,6 +67,14 @@ jobs:
           DSH_KLINE_TEST_PYTHON: python
         run: pnpm test
 
+      - name: Exercise WorkBuddy frame lifecycle in Chrome
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/canvas" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          export SUPERKLINE_TEST_PLAYWRIGHT="$RUNNER_TEMP/canvas/node_modules/playwright-core/index.mjs"
+          export SUPERKLINE_TEST_CHROME="$(command -v google-chrome)"
+          node scripts/smoke-workbuddy-lifecycle.mjs
+
       - name: Create the release package
         run: |
           pnpm pack:release

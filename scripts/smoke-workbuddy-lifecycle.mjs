@@ -1,0 +1,96 @@
+// Exercise the packaged App in a real canvas. Only the MCP parent is simulated.
+import assert from 'node:assert/strict'
+import { chartResource } from './codex-bootstrap.mjs'
+
+const { chromium } = await import(process.env.SUPERKLINE_TEST_PLAYWRIGHT || 'playwright-core')
+const browser = await chromium.launch({ executablePath: process.env.SUPERKLINE_TEST_CHROME })
+try {
+  const page = await browser.newPage()
+  page.setDefaultTimeout(8500)
+  page.on('pageerror', err => console.error(err.message.slice(0,180)))
+  await page.route('**/*', route => route.request().url() === 'http://localhost/' ?
+    route.fulfill({ contentType:'text/html', body:'<iframe width="960" height="690"></iframe>' }) : route.abort())
+  await page.goto('http://localhost/')
+  await page.evaluate(html => {
+    const frame = document.querySelector('iframe')
+    const rows = Array.from({length:40}, (_, i) => ({
+      time:1700000000+i*86400, open:100+i, high:102+i, low:99+i, close:101+i, volume:1000+i,
+    }))
+    const chart = { context_ref:'only-this-task', chart_session:'initial', revision:1,
+      symbol:'TEST.X', interval:'day', adjust:'none', chartCommands:[{type:'SET_CANDLES', rows}] }
+    window.rebuild = () => {
+      window.deferResult = true
+      frame.srcdoc = html
+    }
+    window.deliver = () => frame.contentWindow.postMessage({
+      jsonrpc:'2.0', method:'ui/notifications/tool-result', params:{structuredContent:{chart_payload:chart}},
+    }, '*')
+    window.checks = []
+    window.writes = []
+    window.addEventListener('message', ({source, data}) => {
+      if (source !== frame.contentWindow || !data.id || !data.method) return
+      const {action, arguments: args} = data.params?.arguments || {}
+      const result = data.method === 'ui/initialize' ?
+        {hostContext:{displayMode:'fullscreen', locale:'zh-CN'},toolResult:window.deferResult ? null : {structuredContent:{chart_payload:chart}}} :
+        {structuredContent:{ok:true,context_ref:chart.context_ref,chart_session:chart.chart_session,revision:1}}
+      if (args?.check_edit) {
+        window.checks.push(args)
+        // Lose the first reply as a task switch can do. Resume must not
+        // wait for the original RPC timeout or silently stop polling.
+        if (window.checks.length === 1) return
+      }
+      if (/prepare|apply|ack_render/.test(action)) window.writes.push(action)
+      source.postMessage({jsonrpc:'2.0',id:data.id,result}, '*')
+    })
+    frame.srcdoc = html
+  }, chartResource(true))
+  const frame = page.frames()[1]
+  const pixels = () => [...document.querySelectorAll('#klineChart canvas')].some(canvas => {
+    if (!canvas.clientWidth || !canvas.clientHeight || !canvas.width || !canvas.height) return false
+    const ctx = canvas.getContext('2d')
+    const px = new Uint32Array(ctx.getImageData(0,0,canvas.width,canvas.height).data.buffer)
+    return px.some(color => color !== px[0])
+  })
+  await page.waitForFunction(() => checks.length > 0)
+  await frame.waitForFunction(pixels)
+  for (const kind of ['visibilitychange','pagehide','manual']) {
+    const before = await page.evaluate(() => checks.length)
+    await frame.evaluate(kind => {
+      if (kind === 'visibilitychange') {
+        Object.defineProperty(document, 'hidden', {configurable:true,value:true})
+        document.dispatchEvent(new Event(kind))
+      } else if (kind === 'pagehide') window.dispatchEvent(new PageTransitionEvent(kind,{persisted:true}))
+      for (const c of document.querySelectorAll('#klineChart canvas')) c.width = c.width
+    }, kind)
+    assert.equal(await frame.evaluate(pixels), false, 'canvas must be empty before recovery')
+    await frame.evaluate(kind => {
+      if (kind === 'visibilitychange') {
+        delete document.hidden
+        document.dispatchEvent(new Event(kind))
+      } else if (kind === 'pagehide') window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+      else document.querySelector('[aria-label="恢复图表"]').click()
+    }, kind)
+    await page.waitForFunction(n => checks.length > n, before)
+    await frame.waitForFunction(pixels)
+    const read = await page.evaluate(n => checks[n], before)
+    assert.equal(read.context_ref, 'only-this-task')
+    assert.equal(read.include_history, true)
+    assert.equal(read.panel, true)
+    assert.equal(await frame.evaluate(() => window.__DSH_KLINE_RENDERED__(window.__DSH_CHART_SESSION__)), true)
+  }
+  // Simulate a fresh document whose original tool result arrives late.
+  const nav = frame.waitForNavigation()
+  await page.evaluate(() => rebuild())
+  await nav
+  await frame.waitForFunction(() => window.__FT_KLINE_APP__?.lifecycle().some(item => item.event === 'waiting-for-result'), null, {timeout:15000})
+  assert.equal(await frame.evaluate(pixels), false)
+  const last = await page.evaluate(() => checks.length)
+  await page.evaluate(() => deliver())
+  await page.waitForFunction(n => checks.length > n, last)
+  await frame.waitForFunction(pixels)
+  assert.equal(await page.evaluate(() => checks.at(-1).context_ref), 'only-this-task')
+  assert.deepEqual(await page.evaluate(() => writes), [])
+  console.log('WorkBuddy simulated host: chart pixels restored after hide/show, pageshow, manual repair and delayed remount')
+} finally {
+  await browser.close()
+}

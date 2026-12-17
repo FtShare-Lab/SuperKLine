@@ -291,6 +291,17 @@ def test_reopen_original_after_restart(monkeypatch, tmp_path):
     args = {"context_ref": state.context_ref, "mount_session": current.chart_session}
     mount = asyncio.run(server.ft_kline_app_action("observe", args, "wb-reopen-panel"))
     assert mount.structuredContent["launch_panel"]
+    refreshed = asyncio.run(server.get_chart_context(state.context_ref, wait_for_stable=False))
+    hint = refreshed.structuredContent["drawing_history"]
+    assert hint["history_direction"] == "undo" and hint["history_session"] != old
+    read = {"context_ref": state.context_ref, "session": current.chart_session,
+            "panel": True, "check_edit": True, "include_history": True}
+    panel = asyncio.run(server.ft_kline_app_action("observe", read, "wb-reopen-panel"))
+    assert panel.structuredContent["drawing_history"] == hint
+    with pytest.raises(LineError):
+        restarted.prepare(state.context_ref, current.revision, current.chart_session, "TEST.X", "stale-undo",
+                          {"kind": "drawing_history", "action": "update", "history_direction": "undo",
+                           "history_session": old})
     token = add_line(restarted, current, 111)
     revision = current.revision
     pending = reopen(state.context_ref).structuredContent
