@@ -52,10 +52,21 @@ export function chartResource(workBuddy = false) {
 export function serve({ input = process.stdin, output = process.stdout, error = process.stderr,
   command = process.execPath, args, env = process.env, spawnServer = spawn, preparationWaitMs = 5000 } = {}) {
   const workBuddy = env.FT_KLINE_HOST === 'workbuddy'
+  const workBuddyTitles = {
+    analyze_kline: '行情图表 · Market chart',
+    analyze_kline_rows: '导入行情图表 · Imported chart',
+    reopen_chart: '恢复图表 · Restore chart',
+    apply_chart_edit: '更新画线 · Update drawings',
+    draw_chart: 'AI 画线 · Draw on chart',
+    apply_drawing_template: '应用画线模板 · Apply drawing template',
+    ft_kline_app_action: '超级K线 · Super K-Line',
+  }
   const catalogTools = mode => {
     if (!workBuddy) return catalogs[mode].tools
     return catalogs[mode].tools.map(tool => {
       const copy = { ...tool, description: tool.description?.replaceAll('Codex', 'WorkBuddy') }
+      const title = mode === 'desktop' && workBuddyTitles[tool.name]
+      if (title) Object.assign(copy, { title, annotations: { ...tool.annotations, title } })
       if (tool.name === 'analyze_kline') copy.description = 'For multi-stock comparisons use compare_symbols on the primary chart for a common-base overlay when using native data. For ordinary chart opens, first reuse matching, fresh OHLCV from this task or an available authorized FtShare MCP (look for ft_v1_stock_candlesticks) via analyze_kline_rows. Respect explicit sources. Do not request credentials. Otherwise use this tool. ' + copy.description
       if (tool.name === 'analyze_kline_rows') copy.description = 'Chart existing candles from an authorized FtShare MCP or skill without copying credentials. Pass only ordered time (Unix seconds or YYYY-MM-DD at +08:00 midnight for non-minute bars), open, high, low, close, volume rows with matching symbol, interval and adjustment. Set data_source to ftshare-mcp for FtShare MCP. Set compact=true for count and last_close without default indicators or metrics. Never invent missing bars.'
       if (tool.name === 'get_chart_edit_status') copy.description = 'Read status only. Skip if the commit already returned ui_receipt=rendered for the current edit. Otherwise call once with wait_ms=4500. Returns early when receipt and visibility are known. If still pending, report it. Never reapply.'

@@ -224,6 +224,9 @@ def _bridge() -> str:
     if (!panelStatus) return;
     const payload = window.__DSH_CHART_SESSION__;
     const en = hostElement.lang.startsWith('en');
+    if (payload?.symbol) {
+      document.title = [...new Set([payload.name, payload.symbol, en ? 'Super K-Line' : '超级K线'].filter(Boolean))].join(' · ');
+    }
     const lines = payload?.chartCommands?.filter(c => c.type === 'DRAW_HORIZONTAL_LINE') || [];
     const shapes = payload?.chartCommands?.filter(c => ['DRAW_AGENT_TREND_LINE','DRAW_AGENT_CHANNEL'].includes(c.type)) || [];
     const confirmation = payload && payload === confirmedPayload
@@ -261,7 +264,15 @@ def _bridge() -> str:
     checking = true;
     try {
       if (document.hidden || !current?.context_ref) return;
-      const result = await action('observe', {context_ref: current.context_ref, check_edit: true, include_history: historySession !== current.chart_session, panel: !!panelStatus, panel_rendered: !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current), include_tabs: !!panelStatus && !tabsLoaded, session: current.chart_session});
+      const panelRendered = !!panelStatus && !!window.__DSH_KLINE_RENDERED__?.(current);
+      const result = await action('observe', {
+        context_ref: current.context_ref, check_edit: true,
+        include_history: historySession !== current.chart_session,
+        panel: !!panelStatus, panel_rendered: panelRendered,
+        include_tabs: !!panelStatus && !tabsLoaded,
+        wait_for_edit: panelRendered && tabsLoaded && historySession === current.chart_session,
+        session: current.chart_session,
+      });
       if (started !== epoch || !checkActive || document.hidden || current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
       if (!result?.ok) { foldInline(false); showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
       const next = result.chart_payload;
@@ -315,7 +326,7 @@ def _bridge() -> str:
       // generation owns the timer, even if an older read eventually returns.
       if (started === epoch) {
         checking = false;
-        if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 700 : 3500);
+        if (checkActive && !window.__DSH_KLINE_DISPOSED__) checkTimer = setTimeout(checkEdit, panelStatus ? 150 : 3500);
       }
     }
   };

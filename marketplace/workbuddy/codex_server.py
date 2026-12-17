@@ -283,7 +283,7 @@ async def _drawing_result(data, label):
         state = STORE._state(ref)
         panel = state.panel_seen
         live = panel and panel[0] in state.app_instances and time.monotonic() - panel[2] < 4
-        status = await _edit_receipt(ref, data["candidate_chart_session"], 1200 if live else 0)
+        status = await _edit_receipt(ref, data["candidate_chart_session"], 2200 if live else 0)
         data = {**data, **status}
         if not status["current_edit"]:
             data.pop("chart_payload", None)
@@ -713,6 +713,18 @@ if not IS_CLI:
                 data = {"ok": True, "chart_payload": STORE.chart_payload(ref, app_instance=app_instance)}
             elif action == "observe":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
+                if (WORKBUDDY and arguments.get("wait_for_edit") is True
+                        and arguments.get("check_edit") is True and arguments.get("panel") is True
+                        and arguments.get("panel_rendered") is True
+                        and arguments.get("session") == state.chart_session):
+                    # Wait on this panel's version so a commit need not wait
+                    # for the browser's next polling interval. Release the
+                    # event loop to serve the commit and later render receipt.
+                    session = state.chart_session
+                    deadline = time.monotonic() + 1.2
+                    while state.chart_session == session and time.monotonic() < deadline:
+                        await asyncio.sleep(0.04)
+                        state = STORE._state(state.context_ref, app_instance=app_instance)
                 _record_display(state, app_instance, arguments.get("display"))
                 if WORKBUDDY and hasattr(STORE, "record_frame"):
                     STORE.record_frame(state, app_instance, arguments.get("surface"), arguments.get("lifecycle"))

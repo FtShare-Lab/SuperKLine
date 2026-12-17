@@ -134,6 +134,10 @@ test('WorkBuddy panel preference only affects chart opens on capable WorkBuddy c
       const panels = tools.filter(t => t._meta?.workbuddy?.ui?.launchSurface === 'panel')
       assert.deepEqual(panels.map(t=>t.name).sort(), enabled ? ['analyze_kline','analyze_kline_rows','reopen_chart'] : [])
       for (const t of panels) assert.equal(t._meta.ui.resourceUri, 'ui://ft-kline/chart-v8')
+      const chart = tools.find(t => t.name === 'analyze_kline')
+      const title = host === 'workbuddy' && params === desktop ? '行情图表 · Market chart' : undefined
+      assert.equal(chart.title, title)
+      assert.equal(chart.annotations?.title, title)
     } finally { f.close() }
   }
 })

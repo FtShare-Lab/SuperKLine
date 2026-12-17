@@ -73,6 +73,40 @@ def test_workbuddy_invalid_expired_and_conflicting_snapshots(tmp_path):
         assert db.execute("SELECT count(*) FROM charts").fetchone()[0] == 0
 
 
+def test_waiting_panel_receives_commit_before_model_result(monkeypatch, tmp_path):
+    import asyncio
+    import codex_server as server
+
+    store = WorkBuddyStore(tmp_path)
+    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "STORE", store)
+    chart = store.create(payload())
+    panel = "wb-receipt-panel"
+    args = dict(context_ref=chart.context_ref, session=chart.chart_session,
+                check_edit=True, panel=True, panel_rendered=True)
+
+    async def exercise():
+        await server.ft_kline_app_action("observe", args, panel)
+        waiting = asyncio.create_task(server.ft_kline_app_action(
+            "observe", {**args, "wait_for_edit": True}, panel))
+        await asyncio.sleep(0)
+        assert not waiting.done()
+        token = add_line(store, chart)
+        status = asyncio.create_task(server._drawing_result(
+            {"state_commit": True, "context_ref": chart.context_ref,
+             "candidate_chart_session": token}, "edit"))
+        delivery = (await asyncio.wait_for(waiting, timeout=1)).structuredContent
+        assert delivery["candidate_chart_session"] == token
+        assert delivery["chart_session"] == chart.chart_session
+        assert not status.done()
+        confirm(store, chart, token)
+        result = (await status).structuredContent
+        assert result["ui_receipt"] == "rendered"
+        assert result["can_undo"]
+
+    asyncio.run(exercise())
+
+
 def test_panel_visibility_requires_live_matching_renderer(monkeypatch, tmp_path):
     import asyncio
     import codex_server as server
