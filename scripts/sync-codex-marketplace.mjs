@@ -66,5 +66,5 @@ const icon = shared.find(record => record.path === display?.icon?.replace(/^\.\/
 if (!icon || display.description_zh !== plugin.description || display.description_en !== plugin.description_en) {
   throw new Error('WorkBuddy display metadata differs from the marketplace listing or references a missing icon')
 }
-shared.push({ path: 'ai.workbuddy/assets/icon.svg', data: icon.data })
+shared.push({ path: 'ai.workbuddy/assets/icon.png', data: icon.data })
 await synchronize('WorkBuddy', resolve(root, plugin.source), shared)

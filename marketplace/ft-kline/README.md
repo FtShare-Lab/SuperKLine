@@ -1,8 +1,10 @@
-# 超级K线助手
+<img src="assets/superkline-market.png" alt="超级K线助手图标" width="64" height="64" />
 
-用**免费行情数据**看日 K，无需先申请 Key。在 DeepSeek Harness、Codex 或 WorkBuddy 中与 **AI Agent 交互**，用一句话打开行情、画通道，或只改折线上的一个点。**自选管理**支持自定义分组和排序，**批量管理**可以一次导入多个代码或打开多张图表。
+# 超级K线助手 · Super K-Line
 
-免 Key 行情覆盖部分 A 股、港美股历史日 K 和指数行情，具体取决于公开源。可在 [FtShare 官网免费申请 Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) 并接入插件，数据范围、周期和额度以所用接口及账号权限为准。
+用**免费行情数据**打开日 K，在 DeepSeek Harness、Codex 或 WorkBuddy 里边聊边看图。对比股票，让 AI 标出支撑位或画出趋势通道，再按需修改或撤销。也可以批量巡检一组标的。
+
+部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)。
 
 简体中文 · [English](README.en.md)
 
@@ -16,7 +18,7 @@
 | --- | --- |
 | DeepSeek Harness | [在插件页添加 `superkline`](#deepseek-harness-desktop推荐) |
 | Codex | [复制一条命令，添加 FtShare 市场并安装](#codex) |
-| WorkBuddy | [粘贴远程市场地址，再点安装](#workbuddy-desktop插件市场) |
+| WorkBuddy | [添加远程测试市场，再点安装](#workbuddy-desktop插件市场) |
 
 [![开发版中的上证指数日 K 与指标](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
@@ -206,7 +208,7 @@ codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin a
 1. 打开 **专家·技能·连接器 → 技能 → 套件**，点市场标签右侧的 **＋**。
 2. 粘贴下方的地址并提交。WorkBuddy 会直接下载 ZIP。
 3. 选 **ftshare → superkline → 安装**。新建任务，发送「用 SuperKLine 打开上证指数日 K」。
-4. 若右栏停在「新标签页」，在该页的 **产物** 下选 **上证指数 · 000001.XSHG**。
+4. 第一次开图会先在对话内加载，右栏图表渲染后，原图卡收为一行。若宿主仍停在「新标签页」，在该页的 **产物** 下选 **上证指数 · 000001.XSHG**。
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip

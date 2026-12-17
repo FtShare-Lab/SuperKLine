@@ -36,8 +36,8 @@ export function chartResource(workBuddy = false) {
   }
   const vendor = readText('view/vendor/klinecharts.min.js').replaceAll('</script>', '<\\/script>')
   html = html.replace('<script id="klinecharts-vendor" src="./vendor/klinecharts.min.js"></script>', `<script id="klinecharts-vendor">${vendor}</script>`)
-  const logo = new URL('assets/dsh-kline-icon.svg', root)
-  if (existsSync(logo)) html = html.replaceAll('__KLINE_ICON_DATA__', `data:image/svg+xml;base64,${readFileSync(logo).toString('base64')}`)
+  const logo = new URL('assets/superkline-market.png', root)
+  if (existsSync(logo)) html = html.replaceAll('__KLINE_ICON_DATA__', `data:image/png;base64,${readFileSync(logo).toString('base64')}`)
   const version = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')).version
   html = html.replaceAll('__DSH_KLINE_VERSION__', version)
   const bridge = catalogs.desktop.bridge.replace('const workBuddy = false;', 'const workBuddy = ' + workBuddy + ';').replaceAll('__FT_KLINE_VERSION__', version)

@@ -54,8 +54,10 @@ if (marketplace.name !== 'ftshare-local' || marketplace.plugins?.[0]?.name !== '
   throw new Error('Codex archive must include a usable local marketplace at its root')
 }
 const pluginManifests = ['plugin.json', '.codex-plugin/plugin.json'].map(name => JSON.parse(readStoredEntry(name)))
-const brandIcon = readStoredEntry(packageManifest.icon.replace(/^\.\//, ''))
-if (!brandIcon.equals(readStoredEntry('assets/ft-kline.svg'))) throw new Error('Legacy Codex icon differs from the package icon')
+readStoredEntry(packageManifest.icon.replace(/^\.\//, ''))
+if (!readStoredEntry('assets/dsh-kline-icon.svg').equals(readStoredEntry('assets/ft-kline.svg'))) {
+  throw new Error('Legacy Codex SVG differs from the vector source')
+}
 for (const manifest of pluginManifests) {
   if (manifest.name !== 'superkline' || manifest.version !== packageManifest.version) throw new Error('Codex plugin ID/version is not synchronized')
   const display = manifest.interface ?? manifest.extensions?.['com.openai']?.interface

@@ -104,6 +104,7 @@
     "docs/runtime-desktop-acceptance-2026-12-09.md",
     "locale",
     "assets/dsh-kline-icon.svg",
+    "assets/superkline-market.png",
     "docs/release-notes-v0.7.1.md",
     "docs/release-acceptance-v0.7.1.md",
     "docs/release-notes-v0.8.0.md",
@@ -233,5 +234,5 @@
   "bin": {
     "dsh-kline-doctor": "./scripts/dsh-kline-doctor.mjs"
   },
-  "icon": "./assets/dsh-kline-icon.svg"
+  "icon": "./assets/superkline-market.png"
 }

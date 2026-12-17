@@ -1348,7 +1348,7 @@
         <section class="settings-section" id="settingsSectionOverview" hidden>
           <div class="settings-about">
             <div class="settings-about-brand"><img src="__KLINE_ICON_DATA__" alt="" /><div><strong data-i18n="productName">超级K线助手</strong><span data-i18n="welcomeFreeData">免费行情数据</span></div></div>
-            <p data-i18n="overviewIntro" data-settings-copy="overviewIntro">查看行情，用自然语言绘图。</p>
+            <p data-i18n="overviewIntro" data-settings-copy="overviewIntro">打开日 K、对比股票，让 AI 画线，随时修改或撤销。</p>
             <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span><span id="settingsWorkBuddyHost">WorkBuddy</span></div>
             <p class="settings-info-hint" data-i18n="overviewCoverage">免费覆盖依公开源、接口与账号权限而定。</p>
           </div>
@@ -1779,8 +1779,8 @@
   <section class="welcome-dialog" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <button class="welcome-close" id="welcomeCloseBtn" type="button" aria-label="关闭 / Close">&times;</button>
     <div class="welcome-identity"><img class="welcome-logo" src="__KLINE_ICON_DATA__" alt="" /><span class="welcome-product" data-i18n="productName">超级K线助手</span><span class="welcome-free" data-i18n="welcomeFreeData">免费行情数据</span></div>
-    <h2 class="welcome-title" id="welcomeTitle" data-i18n="welcomeHero">看行情，也能直接画出来。</h2>
-    <p class="welcome-lead" data-i18n="welcomeDrawingLead">从一张 K 线开始，用自然语言分析走势、绘制图形，再继续选中、修改和撤销。</p>
+    <h2 class="welcome-title" id="welcomeTitle" data-i18n="welcomeHero">边聊边看日 K</h2>
+    <p class="welcome-lead" data-i18n="welcomeDrawingLead">对比股票，让 AI 标出支撑位或画趋势通道。你可以继续编辑或撤销。</p>
     <div class="welcome-capabilities">
       <span class="welcome-capability"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M10 5v10M16 2v16"/><path class="welcome-icon-fill" d="M2 6h4v6H2zM8 8h4v4H8zM14 5h4v8h-4z"/></svg><span data-i18n="welcomeFeatureMarket">多市场行情</span></span>
       <span class="welcome-capability"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14 6 8l4 3 4-7 4 3M2 18h16"/></svg><span data-i18n="welcomeFeatureIndicators">技术指标</span></span>
@@ -2468,8 +2468,8 @@ const RANGE_COPY = {
 };
 function rt(key) { return RANGE_COPY[viewLanguage]?.[key] || RANGE_COPY.zh[key] || key; }
 Object.assign(UI_COPY.zh, {
-  "welcomeHero": "看行情，也能直接画出来。",
-  "welcomeDrawingLead": "从一张 K 线开始，用自然语言分析走势、绘制图形，再继续选中、修改和撤销。",
+  "welcomeHero": "边聊边看日 K",
+  "welcomeDrawingLead": "对比股票，让 AI 标出支撑位或画趋势通道。你可以继续编辑或撤销。",
   "welcomeFreeData": "免费行情数据",
   "welcomeFeatureMarket": "多市场行情",
   "welcomeFeatureIndicators": "技术指标",
@@ -2487,8 +2487,8 @@ Object.assign(UI_COPY.zh, {
   "welcomeReopen": "重新查看欢迎页"
 });
 Object.assign(UI_COPY.en, {
-  "welcomeHero": "Explore charts. Draw your analysis.",
-  "welcomeDrawingLead": "Start with a K-line chart. Analyze and draw in natural language, then select, edit or undo.",
+  "welcomeHero": "Open a daily chart",
+  "welcomeDrawingLead": "Compare stocks and ask AI to mark support or draw a trend channel. Edit or undo the drawing anytime.",
   "welcomeFreeData": "Free market data",
   "welcomeFeatureMarket": "Multiple markets",
   "welcomeFeatureIndicators": "Indicators",
@@ -2518,8 +2518,8 @@ Object.assign(UI_COPY.zh, {
   "reuseFound": "发现可复用的 FtShare Key",
   "reuseReview": "查看来源",
   "reuseLater": "稍后",
-  "overviewIntro": "在对话中看行情、对比多股、批量巡检和画线。",
-  "overviewIntroWorkBuddy": "开图时自动请求展开右栏。左边继续对话，右边看图。未展开时点图表箭头。可直接导入已授权的 FtShare MCP 行情。",
+  "overviewIntro": "打开日 K、对比股票，让 AI 画线，随时修改或撤销。",
+  "overviewIntroWorkBuddy": "右栏图表渲染后，对话里的图卡会收成一行。也可用图卡箭头展开，或导入已授权的 FtShare MCP 行情。",
   "overviewCoverage": "免费覆盖依公开源、接口与账号权限而定。",
   "overviewCapabilitiesTitle": "主要功能",
   "overviewCapabilityOne": "A 股、港股、美股与指数行情。",
@@ -2591,8 +2591,8 @@ Object.assign(UI_COPY.en, {
   "reuseFound": "Saved FtShare Key found",
   "reuseReview": "Review source",
   "reuseLater": "Later",
-  "overviewIntro": "Explore markets, compare stocks, scan symbols and draw from chat.",
-  "overviewIntroWorkBuddy": "Charts request the right panel automatically. Keep chatting on the left. If needed, click the chart arrow. Import candles from an authorized FtShare MCP connection.",
+  "overviewIntro": "Open daily charts, compare stocks, and ask AI to draw lines you can edit or undo.",
+  "overviewIntroWorkBuddy": "Once the chart renders in the right sidebar, its chat card folds to one line. Use the card arrow to expand it manually. You can also import candles from an authorized FtShare MCP connection.",
   "overviewCoverage": "Free coverage depends on public sources, endpoints and account access.",
   "overviewCapabilitiesTitle": "What you can do",
   "overviewCapabilityOne": "A-share, Hong Kong and US stocks and indices.",

@@ -20,7 +20,7 @@ def test_early_node_resource_is_identical_to_python_resource(monkeypatch, tmp_pa
     expected = hashlib.sha256(mcp_app_html().encode()).hexdigest()
     # Reproduce checkout line endings without changing the shared working tree.
     for name in ('scripts/runtime-progress.mjs', 'scripts/codex-bootstrap.mjs', 'codex_runtime/catalog-desktop.json',
-                 'codex_runtime/catalog-cli.json', 'package.json', 'assets/dsh-kline-icon.svg'):
+                 'codex_runtime/catalog-cli.json', 'package.json', 'assets/superkline-market.png'):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, target)

@@ -887,8 +887,8 @@ def mcp_app_html(workbuddy=False) -> str:
             html = html.replace(left, right)
     vendor = (ROOT / "view" / "vendor" / "klinecharts.min.js").read_text(encoding="utf-8").replace("</script>", "<\\/script>")
     html = html.replace('<script id="klinecharts-vendor" src="./vendor/klinecharts.min.js"></script>', f'<script id="klinecharts-vendor">{vendor}</script>')
-    logo = ROOT / "assets" / "dsh-kline-icon.svg"
-    if logo.exists(): html = html.replace("__KLINE_ICON_DATA__", "data:image/svg+xml;base64," + base64.b64encode(logo.read_bytes()).decode("ascii"))
+    logo = ROOT / "assets" / "superkline-market.png"
+    if logo.exists(): html = html.replace("__KLINE_ICON_DATA__", "data:image/png;base64," + base64.b64encode(logo.read_bytes()).decode("ascii"))
     version = str(json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "0.6.0")
     html = html.replace("__DSH_KLINE_VERSION__", version)
     bridge = _bridge().replace("__FT_KLINE_VERSION__", version)

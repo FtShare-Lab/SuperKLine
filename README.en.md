@@ -1,8 +1,10 @@
+<img src="assets/superkline-market.png" alt="Super K-Line logo" width="64" height="64" />
+
 # Super K-Line
 
-**Free market data** for candlestick charts in DeepSeek Harness, Codex and WorkBuddy. Ask your **AI agent** to open a chart, draw a channel, or move a named point. **Watchlist management** includes custom groups and **batch operations** to import symbols or open several charts at once.
+Open daily charts with **free market data** in DeepSeek Harness, Codex or WorkBuddy. Compare stocks, ask AI to mark support or draw a trend channel, and edit or undo the drawing. You can also scan a list of symbols in one request.
 
-Without a key, public sources cover selected A-share, Hong Kong and US historical daily charts and index quotes, depending on the public source. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) to connect the plugin; coverage, periods and quotas depend on the API and account permissions.
+Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
 
 [简体中文](README.md) · English
 
@@ -16,7 +18,7 @@ Without a key, public sources cover selected A-share, Hong Kong and US historica
 | --- | --- |
 | DeepSeek Harness | [Add `superkline` on the Plugins page](#deepseek-harness-desktop-recommended) |
 | Codex | [Copy one command to add the FtShare marketplace and install](#codex) |
-| WorkBuddy | [Paste the remote marketplace address, then select Install](#workbuddy-desktop-plugin-marketplace) |
+| WorkBuddy | [Add the remote test marketplace, then select Install](#workbuddy-desktop-plugin-marketplace) |
 
 [![Shanghai Composite daily candles and indicators in Super K-Line](docs/images/superkline/en/chart.png)](docs/images/superkline/en/chart.png)
 
@@ -206,7 +208,7 @@ If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP
 1. Open **Experts · Skills · Connectors → Skills → Bundles** and select **+** next to the marketplace tabs.
 2. Paste the address below and submit. WorkBuddy downloads the ZIP.
 3. Choose **ftshare → superkline → Install**. Start a new task and ask “Use SuperKLine to open the Shanghai Composite daily chart.”
-4. If the right sidebar stays on the new tab page, select **Shanghai Composite · 000001.XSHG** under **Artifacts**. The stock name may appear as **上证指数**.
+4. The first chart loads in the conversation and folds to one line when it renders in the right sidebar. If WorkBuddy stays on the new tab page, select **Shanghai Composite · 000001.XSHG** under **Artifacts**. The stock name may appear as **上证指数**.
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip

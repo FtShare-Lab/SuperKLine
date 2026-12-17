@@ -6,7 +6,7 @@ import { resolve, sep } from 'node:path'
 // A Codex archive must not accidentally inherit a loopback server, DSH client,
 // Cordis patch, or DSH credential bridge as the project grows.
 const allowlist = [
-  'locale', 'assets/dsh-kline-icon.svg',
+  'locale', 'assets/dsh-kline-icon.svg', 'assets/superkline-market.png',
   'CHANGELOG.md', 'LICENSE', 'README.md', 'README.en.md', 'package.json', 'requirements.txt',
   'docs/release-notes-v0.6.0.md', 'docs/release-acceptance-v0.6.0.md',
   'docs/release-notes-v0.6.1.md', 'docs/release-acceptance-v0.6.1.md',
@@ -92,7 +92,7 @@ export async function codexPackageFiles(root) {
     if (!validPath(target) || target.startsWith('plugins/')) throw new Error(`invalid Codex archive target: ${target}`)
     records.push({ path: target.replaceAll(sep, '/'), data: await readFile(resolve(root, path)) })
   }
-  // Keep the legacy package path pointed at the same mark as the chart and manifests.
+  // Keep the legacy SVG path for clients that reference it directly.
   records.push({ path: 'assets/ft-kline.svg', data: records.find(record => record.path === 'assets/dsh-kline-icon.svg').data })
   const seen = new Set()
   for (const record of records) {
