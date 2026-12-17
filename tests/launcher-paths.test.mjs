@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import {
@@ -10,6 +12,7 @@ import {
   pythonEnvironment,
   pythonPathForVenv,
   desktopPythonCandidates,
+  workBuddyPythonCandidates,
   venvBaseCandidates,
   pythonProbeOutcome,
   settingsCredentialEnvironment,
@@ -36,6 +39,22 @@ test('Desktop and pyvenv base interpreters support Windows spaces and Unicode', 
   assert.ok(pythonCandidates({ LOCALAPPDATA: 'C:\\Users\\测试 User\\AppData\\Local' }, 'win32')
     .some(candidate => candidate.command.endsWith('Programs\\Python\\Python313\\python.exe')))
   assert.deepEqual(desktopPythonCandidates('/Applications/DSH.app/Contents/MacOS/DSH', 'darwin'), [])
+})
+
+test('only WorkBuddy can use its managed Python, newest first', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'superkline-workbuddy-python-'))
+  try {
+    const versions = join(home, '.workbuddy', 'binaries', 'python', 'versions')
+    for (const name of ['3.13.9', '3.13.12', '.locks']) await mkdir(join(versions, name), { recursive: true })
+    assert.deepEqual(await workBuddyPythonCandidates({}, process.platform, home), [])
+    const candidates = await workBuddyPythonCandidates({ FT_KLINE_HOST: 'workbuddy' }, process.platform, home)
+    const executable = process.platform === 'win32' ? ['python.exe'] : ['bin', 'python3']
+    assert.equal(candidates[0].command, join(versions, '3.13.12', ...executable))
+    assert.ok(candidates.some(candidate => candidate.command === join(versions, '3.13.9', ...executable)))
+    assert.ok(candidates.every(candidate => !candidate.command.includes('.locks')))
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })
 
 test('Windows uses native venv and LOCALAPPDATA paths', () => {
