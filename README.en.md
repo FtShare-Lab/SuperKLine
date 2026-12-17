@@ -55,6 +55,8 @@ See [workflow and upgrade boundaries](docs/watchlist-workflows.md). See also the
 
 On first use, DeepSeek Harness shows a Quick guide link in the sidebar. Open it when ready, or revisit the welcome page in Settings.
 
+**Reuse an FtShare Key** under Settings → Data source. Confirm a local SuperKLine source to follow its saved key and future changes. Local overrides take precedence. Revoke in the receiving host without deleting the original. Third-party and Harness settings services are excluded.
+
 **Configure an FtShare key once per host** (development build). In chart settings under Data source, keep local saving checked and select Configure and test. DeepSeek Harness, Codex and WorkBuddy save keys separately. New chats, restarts and plugin upgrades reuse the saved key under the same OS user and configuration directory. Switching accounts within a host does not isolate usage. Uncheck for temporary use. Existing temporary keys are never migrated automatically. Clear a saved key in its original host.
 
 Codex stores a local plaintext file at `~/.config/superkline-codex/ftshare.json` (directory mode 700, file mode 600 on macOS/Linux). Environment, explicit file and temporary chart credentials take precedence. Keep keys out of chat.
@@ -192,6 +194,8 @@ Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and ins
 
 Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
 
+The Codex plugin requests fullscreen once on a new chart when supported. Codex controls panel placement and inline collapse. Custom MCP servers can set FT_KLINE_CODEX_SURFACE to panel or inline.
+
 ### WorkBuddy Desktop (plugin marketplace)
 
 For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-minute bars also accept `YYYY-MM-DD` (midnight UTC+08:00). Set `compact=true` to keep the chart, count, last close and source while skipping default indicators and metrics.
@@ -200,7 +204,7 @@ For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-m
 2. Open Experts · Skills · Connectors → Skills → Plugins. Click + beside the marketplaces. For testing, extract the `test` branch and add the repository root containing `.codebuddy-plugin/marketplace.json`. Use `FtShare-Lab/SuperKLine` directly only once the default branch includes this manifest.
 3. Choose `ftshare` and install `superkline`. Check for the skill and the `ft-kline` MCP server. Start a new task and ask “Open 60 daily bars for 601899.SH with Super K-Line.” First use downloads dependencies. The plugin and manual launcher use the same local WorkBuddy settings.
 
-When an authorized FtShare MCP or skill has returned complete candles, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
+WorkBuddy prefers matching fresh bars in the current task or a query through an authorized FtShare MCP when available. If only the skill appears, restart WorkBuddy and open a new task. For example, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
 
 ### WorkBuddy Desktop (local custom connector)
 
@@ -213,11 +217,11 @@ node scripts/run-workbuddy.mjs --config
 
 The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
 
-On WorkBuddy Desktop 5.13.1, start with basic quotes or enter an FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. Charts appear in the conversation. Short cards prioritize the price chart. Click Expand for the full right panel. Click the summary to restore the inline chart. If switching tasks disconnects the chart, reopen it and check the drawings. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
+On WorkBuddy Desktop 5.13.1, start with basic quotes or enter an FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. New charts request the right panel automatically and fold the inline card. If unavailable, use Expand on the inline chart. Click the summary to restore the inline chart. If switching tasks disconnects the chart, reopen it and check the drawings. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
 
 If the panel is blank after restarting WorkBuddy, ask in the original task, “Use superkline to reopen the original chart with my drawings.” With the original chart reference and a valid local snapshot, `reopen_chart` restores saved prices and confirmed drawings without refreshing quotes. A ticker alone cannot identify the chart.
 
-When WorkBuddy reloads the original chart after a task switch or restart, its reference can restore historical candles and confirmed drawings. Reopen the task’s panel or use the original card’s arrows and check the symbol, dates and drawings. A missing or expired reference cannot be recovered by symbol. Encrypted snapshots in `~/.cache/superkline-workbuddy/charts` expire seven days after saving, with a limit of 64 charts and 8 MiB per chart. They exclude FtShare keys and watchlists. New snapshots retain one confirmed undo or redo per symbol when size permits. Older snapshots have no history. Use `node scripts/run-workbuddy.mjs --config --panel` to open the panel automatically. Add `--no-restore` to disable snapshot reads and writes. Reconnect and start a new task.
+When WorkBuddy reloads the original chart after a task switch or restart, its reference can restore historical candles and confirmed drawings. Reopen the task’s panel or use the original card’s arrows and check the symbol, dates and drawings. A missing or expired reference cannot be recovered by symbol. Encrypted snapshots in `~/.cache/superkline-workbuddy/charts` expire seven days after saving, with a limit of 64 charts and 8 MiB per chart. They exclude FtShare keys and watchlists. New snapshots retain one confirmed undo or redo per symbol when size permits. Older snapshots have no history. Use `node scripts/run-workbuddy.mjs --config --inline` to expand manually. Add `--no-restore` to disable snapshot reads and writes. Reconnect and start a new task.
 
 **Save an FtShare Key in chart settings**  “Share across chats and keep after restart” is checked by default. After a successful connection test, WorkBuddy chats under the same OS user share this key and quota, including after switching WorkBuddy accounts. Uncheck to override the saved key for this chart only. Clearing a temporary override reactivates the saved key. Clearing the shared key takes effect on the next request in other chats. Old temporary keys are never migrated.
 

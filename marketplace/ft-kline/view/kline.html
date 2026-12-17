@@ -1351,6 +1351,7 @@
             <div class="settings-provider-title" data-i18n="ftshareConfigTitle">当前连接</div>
             <div class="settings-provider-status-line" id="ftshareAdapterStatus"></div>
             <div class="settings-provider-note" id="ftshareAdapterHint"></div>
+            <div id="ftshareSharing"></div>
             <div class="settings-provider-actions"><button class="btn" id="ftshareTestBtn" type="button" data-i18n="checkAvailability">检测接口可用性</button><button class="btn" id="ftshareManageBtn" type="button" data-i18n="changeConfig">更改配置</button></div>
             <div class="settings-provider-status" id="ftshareTestStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareTestNextStep" hidden></div><div class="settings-provider-actions" id="ftshareTestRecoveryActions" hidden></div>
           </div>
@@ -2319,6 +2320,7 @@ Object.assign(UI_COPY.zh, {
   sourceIntro: "未配置 FtShare Key 时，A 股可尝试 BaoStock，港美股可尝试腾讯免费日 K；分钟 K、新闻等按接口和权限提供。",
   sourceFreeMode: "FtShare 可免费注册；免费行情数据覆盖依接口与账号权限而定，分钟 K、新闻等按套餐开放。",
   ftshareStatusAnonymous: "未配置 API Key",
+  ftshareHintShared: "共享用量。撤销授权只影响当前宿主，来源 Key 保留。",
   ftshareHintAnonymous: "沪深 A 股历史日 K 可尝试 BaoStock 备用源；更多行情请配置 FtShare Key。",
   ftshareConfigInvalid: "请输入 API Key，或关闭此配置窗口。",
   ftshareApiKeyPlaceholder: "粘贴 FTSHARE_API_KEY",
@@ -2382,6 +2384,7 @@ Object.assign(UI_COPY.en, {
   sourceIntro: "Without an FtShare key, A-share daily history can use BaoStock and HK/US daily history can use Tencent. Minute bars and news depend on source access.",
   sourceFreeMode: "FtShare registration is free. Free market data coverage depends on the endpoint and account access; minute bars and news depend on your plan.",
   ftshareStatusAnonymous: "API key not configured",
+  ftshareHintShared: "Quota is shared. Revoking access here keeps the original Key.",
   ftshareHintAnonymous: "Historical daily A-share bars can use BaoStock; configure an FtShare key for broader coverage.",
   ftshareConfigInvalid: "Enter an API key, or close this configuration window.",
   ftshareApiKeyPlaceholder: "Paste FTSHARE_API_KEY",
@@ -11935,13 +11938,63 @@ function ftshareConfigErrorMessage(error) {
   }
   return raw && (viewLanguage === "zh" || !/[\u3400-\u9fff]/.test(raw)) ? raw : t("ftshareConfigFailed");
 }
+function renderKeySharing(data, source) {
+  const box = document.getElementById("ftshareSharing");
+  if (!box) return;
+  box.replaceChildren();
+  const sharing = data.sharing;
+  if (!sharing) return;
+  const labels = {codex:"Codex", workbuddy:"WorkBuddy", dsh:"DeepSeek Harness"};
+  const en = viewLanguage === "en";
+  const previous = sharing.from_host;
+  const note = document.createElement("div");
+  note.className = "settings-provider-note";
+  const controls = document.createElement("div");
+  controls.className = "settings-provider-actions";
+  function button(title, handler) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = title;
+    btn.onclick = handler;
+    controls.append(btn);
+  }
+  function confirmChange(name) {
+    controls.replaceChildren();
+    note.textContent = name
+      ? (en ? "Allow this host to use the saved " + labels[name] + " Key and future replacements across chats? Quota is shared." : "允许本宿主所有对话使用 " + labels[name] + " 保存的 Key 及其后续更新吗？将共享用量。")
+      : (en ? "Stop using this Key here? The original is kept." : "停止在本宿主复用？来源 Key 会保留。");
+    button(en ? "Confirm" : "确认", async () => {
+      controls.replaceChildren();
+      try {
+        const result = await callTool("share_ftshare", {previous, from_host:name, confirmed:true});
+        if (!(result?.structuredContent ?? result)?.ok) throw Error();
+        await refreshDataSourceStatus();
+      } catch {
+        note.textContent = en ? "Sharing failed. Reopen settings and check file permissions." : "授权更新失败，请重新打开设置并检查文件权限。";
+      }
+    });
+    button(en ? "Cancel" : "取消", () => renderKeySharing(data, source));
+  }
+  if (previous) {
+    note.textContent = (en ? "Authorized source · " : "已授权来源 · ") + labels[previous] +
+      (source === "shared" ? "" : (en ? " (inactive)" : "（当前未使用）"));
+    button(en ? "Revoke" : "撤销授权", () => confirmChange(""));
+  } else if (source === "none" && sharing.available_hosts?.length) {
+    note.textContent = en ? "Saved SuperKLine settings found on this device. Reuse a Key?" : "发现本机其他 SuperKLine 配置，要复用 Key 吗？";
+    for (const host of sharing.available_hosts) button(labels[host], () => confirmChange(host));
+  } else return;
+  box.append(note, controls);
+}
 function renderDataSourceStatus(data) {
   lastFtshareSourceData = data;
   const provider = data?.providers?.ftshare || {};
   const status = document.getElementById("ftshareAdapterStatus");
   if (!status) return;
   const credentialSource = provider.credential_source || (provider.configured ? (provider.persistent ? "plugin_store" : "session") : "none");
+  if (data.sharing) renderKeySharing(data, credentialSource);
   const labelBySource = {
+    shared: "ftshareStatusConfiguredSaved",
     environment: "ftshareStatusEnvironment",
     external_file: "ftshareStatusExternalFile",
     settings_bridge: "ftshareStatusSettingsBridge",
@@ -11952,6 +12005,7 @@ function renderDataSourceStatus(data) {
     none: "ftshareStatusAnonymous",
   };
   const hintBySource = {
+    shared: "ftshareHintShared",
     environment: "ftshareHintEnvironment",
     external_file: "ftshareHintExternalFile",
     settings_bridge: "ftshareHintSettingsBridge",

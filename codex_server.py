@@ -25,6 +25,7 @@ from pydantic import Field
 from pydantic import BaseModel, ConfigDict
 
 from codex_runtime import host_credentials
+from tools import credential_sharing
 from codex_runtime.analysis import (AVAILABLE_METRICS, analyze_rows, analyze_symbol, fetch_candles, import_candle_dates,
                                     resolve_symbol, search_symbols, validate_interval)
 from codex_runtime.drawing_tasks import draw_many as draw_many_codex
@@ -51,6 +52,7 @@ from core.result_pages import json_text, paged_result, read_data_page
 CLIENT = (os.environ.get("FT_KLINE_CLIENT") or "desktop").strip().lower()
 IS_CLI = CLIENT == "cli"
 WORKBUDDY = os.environ.get("FT_KLINE_HOST") == "workbuddy"
+SHARE_TARGET = "workbuddy" if WORKBUDDY else "codex"
 LOCAL_SOURCES = {"workbuddy_store", "codex_store"}
 if WORKBUDDY and not IS_CLI and os.environ.get("FT_KLINE_WORKBUDDY_CHARTS"):
     from codex_runtime.workbuddy_store import WorkBuddyStore
@@ -118,11 +120,11 @@ def _session_credential(context_ref: str | None, *, probe_key: str = ""):
     finally:
         if original is None: os.environ.pop("FTSHARE_API_KEY", None)
         else: os.environ["FTSHARE_API_KEY"] = original
-        if source in {"external_file", "session"} | LOCAL_SOURCES or probe_key: clear_provider_caches()
+        if source in {"external_file", "session", "shared"} | LOCAL_SOURCES or probe_key: clear_provider_caches()
 
 
 def _credential_choice(context_ref: str | None = None) -> tuple[str, str]:
-    """Never discover DSH credentials or read another host’s settings."""
+    """Only consult an explicitly authorized plugin file after local settings."""
     key = _valid_ftshare_key(os.environ.get("FTSHARE_API_KEY"))
     if key: return key, "environment"
     filename = (os.environ.get("FTSHARE_API_KEY_FILE") or "").strip()
@@ -134,6 +136,10 @@ def _credential_choice(context_ref: str | None = None) -> tuple[str, str]:
         if key: return key, "session"
     key = host_credentials.read(WORKBUDDY)
     if key: return key, "workbuddy_store" if WORKBUDDY else "codex_store"
+    if not filename:
+        shared = credential_sharing.authorized_file(SHARE_TARGET)
+        if shared and (key := _read_ftshare_key_file(shared)):
+            return key, "shared"
     return "", "none"
 
 
@@ -183,11 +189,55 @@ def _current_commit(state):
                  if candidate.status == "applied" and candidate.revision + 1 == state.revision), None)
 
 
+def _record_display(state, owner, report):
+    if not isinstance(report, dict) or not owner or owner not in state.app_instances:
+        return
+    if (report.get("session") != state.chart_session or type(report.get("revision")) is not int
+            or report["revision"] != state.revision
+            or report.get("symbol") != state.payload.get("symbol")
+            or report.get("surface") not in ("inline", "fullscreen", "panel")):
+        return
+    previous = state.display_receipts.get(owner)
+    rendered = report.get("rendered") is True
+    if not rendered and not (previous and previous[:2] == (state.chart_session, state.revision)):
+        return
+    # A hidden or folded renderer can withdraw visibility, never confirm an edit.
+    visible = report.get("visible") if rendered else False
+    if type(visible) is not bool:
+        visible = None
+    state.display_receipts.pop(owner, None)
+    state.display_receipts[owner] = (state.chart_session, state.revision, time.monotonic(),
+                                     report["surface"], visible)
+    if len(state.display_receipts) > 16:
+        state.display_receipts.pop(next(iter(state.display_receipts)))
+
+
+def _display_status(state):
+    status = {"revision": state.revision, "rendered": None, "visible": None, "receipt": "pending"}
+    views = [r for owner, r in state.display_receipts.items()
+             if owner in state.app_instances and r[:2] == (state.chart_session, state.revision)]
+    if views:
+        now = time.monotonic()
+        # A folded inline card must not override a visible panel.
+        _, _, seen, surface, visible = max(views, key=lambda r: (r[4] is True and now - r[2] < 8, r[2]))
+        fresh = now - seen < 8
+        receipt = "pending_visibility" if visible is None else "confirmed"
+        status.update(receipt=receipt if fresh else "stale", rendered=True,
+                      visible=visible if fresh else None, surface=surface, age_ms=int((now - seen) * 1000))
+    return status
+
+
+def _auto_panel() -> bool:
+    surface = "FT_KLINE_WORKBUDDY_SURFACE" if WORKBUDDY else "FT_KLINE_CODEX_SURFACE"
+    return not IS_CLI and os.getenv(surface) == "panel"
+
+
 def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None = None, compact: bool = False) -> dict[str, Any]:
     payload = analysis.pop("chart_payload", None)
     if not analysis.get("ok") or not isinstance(payload, dict): return analysis
     state = STORE.create(payload, inherit_context_ref=inherit_context_ref)
-    if WORKBUDDY and os.environ.get("FT_KLINE_WORKBUDDY_SURFACE") == "panel":
+    analysis["chart_display"] = _display_status(state)
+    if _auto_panel():
         state.panel_launch_until = time.monotonic() + 60
         state.panel_launch_revision = state.revision
     if compact:
@@ -204,14 +254,14 @@ def _data_source_payload(credential_source: str = "none", *, chart_scope: bool =
     ftshare = ftshare_status()
     return {"ok": True, "providers": {"ftshare": {"available": bool(ftshare.get("available")),
             "configured": bool(ftshare.get("configured")), "credential_source": credential_source,
-            "persistent": credential_source in LOCAL_SOURCES, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
+            "persistent": credential_source in LOCAL_SOURCES | {"shared"}, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
             "index_kline": ftshare_index_kline_available(), "contracts": ftshare.get("contracts", {})}},
             "capability_contract": data_source_capability_contract(),
             "anonymous_mode": not bool(ftshare.get("configured")),
             "credential_scope": "current_chart" if chart_scope else "server",
             "scope_notice": ("仅反映当前图表请求。临时 Key 不供新对话使用。" if chart_scope else
                              "只查询当前服务可用配置，不检查各图表临时 Key。"),
-            "credential_notice": "WorkBuddy uses environment, explicit file, chart session, then local WorkBuddy settings." if WORKBUDDY else "Codex uses environment, explicit file, chart session, then local Codex settings."}
+            "credential_notice": "WorkBuddy uses environment, explicit file, chart session, local WorkBuddy settings, then an authorized SuperKLine source." if WORKBUDDY else "Codex uses environment, explicit file, chart session, local Codex settings, then an authorized SuperKLine source."}
 
 
 def _app_context(arguments: dict[str, Any], app_instance: str, *, consume: bool = False) -> str:
@@ -437,12 +487,12 @@ if not IS_CLI:
             chart = STORE.chart_payload(context_ref)
             data = {"ok": True, "context_ref": context_ref, "symbol": chart["symbol"],
                     "revision": state.revision, "chart_ready": True, "chart_payload": chart}
-            if WORKBUDDY:
-                if state.restored_at:
-                    data["restored_snapshot_at"] = state.restored_at
-                if os.environ.get("FT_KLINE_WORKBUDDY_SURFACE") == "panel":
-                    state.panel_launch_until = time.monotonic() + 60
-                    state.panel_launch_revision = state.revision
+            data["chart_display"] = _display_status(state)
+            if WORKBUDDY and state.restored_at:
+                data["restored_snapshot_at"] = state.restored_at
+            if _auto_panel():
+                state.panel_launch_until = time.monotonic() + 60
+                state.panel_launch_revision = state.revision
             # Only the current commit may be confirmed by the remounted view.
             current = _current_commit(state)
             if current:
@@ -454,7 +504,7 @@ if not IS_CLI:
     @mcp.tool(name="get_chart_context", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
     async def get_chart_context(context_ref: str, wait_for_stable: bool = True, detail: Literal["summary", "full", "ohlcv"] = "summary",
                                 page_size: Annotated[int, Field(ge=1, le=200, strict=True)] | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
-        """Read revision, source_chart_session and next action. Use detail=ohlcv for compact loaded bars (page_size 1–200, default 50). Continue rows via read_data_result. Use full for object inventory."""
+        """Read chart_display for render and visibility evidence (null = unknown, stale = expired), revision, source_chart_session and next action. Use detail=ohlcv for compact loaded bars (page_size 1–200, default 50). Continue rows via read_data_result. Use full for object inventory."""
         from tools.context_response import context_response
         try:
             if page_size is not None and detail != "ohlcv":
@@ -463,8 +513,10 @@ if not IS_CLI:
             if detail == "ohlcv":
                 from tools.context_response import candle_page
                 page = candle_page(data, page_size or 50)
+                page["chart_display"] = _display_status(STORE._state(context_ref))
                 return result(page, json_text(page), error=not page["ok"])
             response = context_response(data, summary=detail == "summary")
+            response["chart_display"] = _display_status(STORE._state(context_ref))
             if WORKBUDDY:
                 response.update({key: data[key] for key in ("restored_snapshot_at", "snapshot_warning", "drawing_history") if key in data})
             return result(response, "get_chart_context ok", chart=True)
@@ -546,7 +598,7 @@ if not IS_CLI:
                              "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
                              "calculate_chart_indicators", "calc_range", "analyze_key_levels", "test_ftshare_connection",
-                             "configure_session_key", "clear_session_key", "workbench_run_ta", "workbench_run_chart_function",
+                             "configure_session_key", "clear_session_key", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
                              "workbench_prepare_edit", "workbench_apply_edit", "workbench_edit_status", "workbench_draw_many", "ack_render"})
 
     @mcp.tool(name="ft_kline_app_action", meta={"ui": {"resourceUri": APP_RESOURCE_URI, "visibility": ["app"]}}, structured_output=True)
@@ -563,6 +615,7 @@ if not IS_CLI:
                 data = {"ok": True, "chart_payload": STORE.chart_payload(ref, app_instance=app_instance)}
             elif action == "observe":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
+                _record_display(state, app_instance, arguments.get("display"))
                 selected = arguments.get("selected_drawing_id")
                 if "selected_drawing_id" in arguments:
                     state.selected_drawing_id = selected if any(d["id"] == selected for d in STORE.context(state.context_ref)["drawings"]) else None
@@ -573,14 +626,14 @@ if not IS_CLI:
                         data["restored_snapshot_at"] = state.restored_at
                     if state.save_failed:
                         data["snapshot_warning"] = "local_snapshot_unavailable"
-                    # Some hosts ignore launchSurface on model-originated calls.
-                    # Consume the preference once, even if already in the panel.
-                    if arguments.get("mount_session") == state.chart_session and state.panel_launch_until:
-                        if state.revision == state.panel_launch_revision and time.monotonic() < state.panel_launch_until:
-                            data["launch_panel"] = True
-                        state.panel_launch_until = 0.0
                     if arguments.get("panel") is True and arguments.get("include_tabs") is True:
                         data["inactive_charts"] = list(state.inactive_charts.values())
+                # Some hosts ignore launchSurface on model-originated calls.
+                # Consume the preference once, even if already in the panel.
+                if arguments.get("mount_session") == state.chart_session and state.panel_launch_until:
+                    if state.revision == state.panel_launch_revision and time.monotonic() < state.panel_launch_until:
+                        data["launch_panel"] = True
+                    state.panel_launch_until = 0.0
                 if not WORKBUDDY and arguments.get("check_edit") is True:
                     current = _current_commit(state)
                     if (current and arguments.get("symbol") == state.payload.get("symbol")
@@ -627,6 +680,10 @@ if not IS_CLI:
                         del tabs[next(iter(tabs))]
                 if WORKBUDDY and hasattr(STORE, "save_view"):
                     STORE.save_view(state)
+            elif action == "share_ftshare":
+                _app_context(arguments, app_instance)
+                data = credential_sharing.change(SHARE_TARGET, arguments)
+                clear_provider_caches()
             elif action in {"configure_session_key", "clear_session_key"}:
                 state = STORE._state(_app_context(arguments, app_instance))
                 data = _host_settings(state, action, arguments)
@@ -684,6 +741,7 @@ if not IS_CLI:
             elif action == "data_source_status":
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)
+                data["sharing"] = credential_sharing.options(SHARE_TARGET)
             elif action == "symbol_directory":
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref): data = symbol_directory(force_refresh=bool(arguments.get("refresh", False)))

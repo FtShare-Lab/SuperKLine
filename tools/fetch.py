@@ -34,6 +34,7 @@ from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 from core.adjustment import normalize_adjustment, adjustment_error
 from core.referral import ftshare_referral_url
+from tools import credential_sharing
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
 from tools.baostock_source import SOURCE as BAOSTOCK_SOURCE, SOURCE_URL as BAOSTOCK_SOURCE_URL, eligible_stock_code, fetch_stock_daily
 
@@ -324,11 +325,7 @@ def _ftshare_key_path() -> Path:
     configured = (os.environ.get("FTSHARE_API_KEY_FILE") or "").strip()
     if configured:
         return Path(configured).expanduser()
-    if os.name == "nt":
-        local = (os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or "").strip()
-        base = Path(local) if local else Path.home() / "AppData" / "Local"
-        return base / "dsh_kline" / "ftshare-credentials.json"
-    return Path.home() / ".config" / "dsh_kline" / "ftshare-credentials.json"
+    return credential_sharing.credential("dsh")
 
 
 def _ftshare_settings_key_path() -> Path | None:
@@ -389,6 +386,10 @@ def _resolve_persisted_ftshare_key() -> tuple[str, str]:
         value = _read_ftshare_key_file(path)
         if value:
             return value, source
+    if not _memory_only_credentials() and not os.getenv("FTSHARE_API_KEY_FILE", "").strip():
+        shared = credential_sharing.authorized_file("dsh")
+        if shared and (value := _read_ftshare_key_file(shared)):
+            return value, "shared"
     return "", ""
 
 
@@ -446,7 +447,7 @@ def _refresh_persisted_ftshare_key() -> None:
         # A credential this process saved for itself keeps reporting as the
         # plugin's own, even when it lives at an explicitly configured path; a
         # Key published by the DSH settings always reports its own source.
-        if _FTSHARE_RUNTIME_CREDENTIAL_SOURCE != "plugin_store" or resolved == "settings_bridge":
+        if _FTSHARE_RUNTIME_CREDENTIAL_SOURCE != "plugin_store" or resolved in {"settings_bridge", "shared"}:
             _FTSHARE_RUNTIME_CREDENTIAL_SOURCE = resolved
     else:
         os.environ.pop("FTSHARE_API_KEY", None)
@@ -764,7 +765,7 @@ def ftshare_status() -> dict[str, Any]:
     info: dict[str, Any] = {
         "available": ok,
         "configured": credential_source != "none",
-        "persistent": credential_source in {"plugin_store", "external_file", "settings_bridge"},
+        "persistent": credential_source in {"plugin_store", "external_file", "settings_bridge", "shared"},
         "credential_source": credential_source,
         # Only a key explicitly saved by this running plugin can be safely
         # removed from this UI.  Environment, externally supplied files, and a

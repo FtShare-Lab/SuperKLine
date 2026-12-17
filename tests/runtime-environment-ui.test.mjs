@@ -81,3 +81,33 @@ test('dependency errors, permission errors and transport failures give different
     assert.equal(f.doc.getElementById('ftshareConfigRecoveryActions').hidden,true)
   }finally{f.close()}
 })
+
+test('sharing requires confirmation and refreshes both DSH and MCP App responses', async () => {
+  const source = html.slice(html.indexOf('function renderKeySharing('), html.indexOf('function renderDataSourceStatus('))
+  for (const result of [{structuredContent:{ok:true}}, {ok:true}]) {
+    const dom = new JSDOM('<div id="ftshareSharing"></div>')
+    try {
+      const calls = []
+      let refreshed = 0
+      const {document} = dom.window
+      const render = runInNewContext(source + ';renderKeySharing', {
+        document, viewLanguage:'en',
+        callTool:async (name,args)=>{calls.push([name,{...args}]);return result},
+        refreshDataSourceStatus:async ()=>{refreshed++},
+      })
+      const button = label => [...document.querySelectorAll('button')].find(b=>b.textContent===label)
+      render({sharing:{from_host:'',available_hosts:['codex']}},'none')
+      button('Codex').click()
+      button('Cancel').click()
+      assert.equal(calls.length,0)
+      button('Codex').click()
+      await button('Confirm').onclick()
+      assert.deepEqual(calls,[['share_ftshare',{previous:'',from_host:'codex',confirmed:true}]])
+      render({sharing:{from_host:'codex',available_hosts:[]}},'shared')
+      button('Revoke').click()
+      await button('Confirm').onclick()
+      assert.equal(refreshed,2)
+      assert.deepEqual(calls[1],['share_ftshare',{previous:'codex',from_host:'',confirmed:true}])
+    } finally { dom.window.close() }
+  }
+})

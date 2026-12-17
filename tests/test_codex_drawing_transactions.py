@@ -231,20 +231,22 @@ def test_workbuddy_panel_task_replay_and_stale_stock_switch(monkeypatch):
     assert store.context(b.context_ref)["drawings"] == []
 
 
-def test_workbuddy_panel_launch_is_opt_in_fresh_and_single_use(monkeypatch):
+@pytest.mark.parametrize("workbuddy", [True, False])
+def test_panel_launch_is_fresh_and_single_use(monkeypatch, workbuddy):
     import asyncio
     import codex_server as server
     store = CodexChartStore()
-    monkeypatch.setattr(server, "WORKBUDDY", True)
+    monkeypatch.setattr(server, "WORKBUDDY", workbuddy)
+    surface = "FT_KLINE_WORKBUDDY_SURFACE" if workbuddy else "FT_KLINE_CODEX_SURFACE"
     monkeypatch.setattr(server, "STORE", store)
     def new_chart():
         return server._attach_chart({"ok": True, "chart_payload": payload()})
     def mount(chart, session=None):
         args = {"context_ref": chart["context_ref"], "mount_session": session or chart["chart_session"]}
         return asyncio.run(server.ft_kline_app_action("observe", args, "panel-launch-test-instance")).structuredContent
-    monkeypatch.delenv("FT_KLINE_WORKBUDDY_SURFACE", raising=False)
+    monkeypatch.delenv(surface, raising=False)
     assert not mount(new_chart()).get("launch_panel")
-    monkeypatch.setenv("FT_KLINE_WORKBUDDY_SURFACE", "panel")
+    monkeypatch.setenv(surface, "panel")
     chart = new_chart()
     assert not mount(chart, "wrong").get("launch_panel")
     assert mount(chart)["launch_panel"]
@@ -255,3 +257,43 @@ def test_workbuddy_panel_launch_is_opt_in_fresh_and_single_use(monkeypatch):
     edited = new_chart()
     store._state(edited["context_ref"]).revision = 2
     assert not mount(edited).get("launch_panel")
+
+
+def test_display_receipt_tracks_current_view_and_expires(monkeypatch):
+    import asyncio
+    import codex_server as server
+    store = CodexChartStore()
+    monkeypatch.setattr(server, "STORE", store)
+    opening = server._attach_chart({"ok": True, "chart_payload": payload()}, compact=True)
+    assert opening["chart_display"]["rendered"] is None
+    ref = opening["context_ref"]
+    state = store._state(ref)
+    def status():
+        reply = asyncio.run(server.get_chart_context(ref, wait_for_stable=False))
+        assert not reply.isError
+        return reply.structuredContent["chart_display"]
+    def observe(owner, **changes):
+        report = {"session": state.chart_session, "revision": state.revision, "symbol": state.payload["symbol"],
+                  "surface": "fullscreen", "rendered": True, "visible": True, **changes}
+        reply = asyncio.run(server.ft_kline_app_action("observe", {"context_ref": ref, "display": report}, owner))
+        assert not reply.isError
+    panel = "test-fullscreen-renderer"
+    inline = "test-inline-renderer"
+    observe(panel, session="stale")
+    observe(panel, symbol="OTHER.X")
+    observe(panel, revision=0)
+    observe(panel, rendered=False)
+    assert status()["receipt"] == "pending"
+    observe(panel, visible=None)
+    assert status()["receipt"] == "pending_visibility" and status()["visible"] is None
+    observe(panel)
+    observe(inline, visible=False, surface="inline")
+    display = status()
+    assert display["visible"] and display["rendered"] and display["surface"] == "fullscreen"
+    observe(panel, visible=False)
+    assert status()["visible"] is False
+    for owner, (session, rev, seen, surface, visible) in state.display_receipts.items():
+        state.display_receipts[owner] = session, rev, seen - 10, surface, visible
+    assert status()["receipt"] == "stale" and status()["visible"] is None
+    state.revision += 1
+    assert status()["rendered"] is None

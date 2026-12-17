@@ -79,7 +79,7 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         if workbuddy:
             for tool in tools:
                 if tool["name"] in {"analyze_kline", "analyze_kline_rows", "reopen_chart"}:
-                    assert tool.get("_meta", {}).get("workbuddy", {}).get("ui", {}).get("launchSurface") != "panel"
+                    assert tool.get("_meta", {}).get("workbuddy", {}).get("ui", {}).get("launchSurface") == ("panel" if desktop else None)
         resources = request("resources/list")["resources"]
         assert bool(resources) is desktop
         if desktop:
@@ -113,6 +113,8 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert not {"chart", "metrics", "indicator_last", "warnings"} & summary.keys()
         assert "chartCommands" not in compact["content"][0]["text"]
         if desktop:
+            assert summary["chart_display"]["receipt"] == "pending"
+            assert summary["chart_display"]["rendered"] is None and summary["chart_display"]["visible"] is None
             assert summary["chart_payload"]["context_ref"] == summary["context_ref"]
             assert summary["chart_payload"]["indicators"] == []
             assert summary["chart_payload"]["start_time"] == 1797177600
@@ -124,6 +126,7 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
             observation = request("tools/call", {"name": "get_chart_context", "arguments": {"context_ref": context_ref, "detail": "full"}})
             assert not (observation.get("_meta") or {}).get("ui"), "a read must not spawn an empty chart"
             context = observation["structuredContent"]
+            assert context["chart_display"]["receipt"] == "pending"
             catalog = request("tools/call", {"name": "list_chart_functions", "arguments": {}})["structuredContent"]
             assert {"pivot_candidates", "conditional_annotation", "regression_channel"} <= {f["name"] for f in catalog["functions"]}
             binding = {"context_ref": context_ref, "expected_revision": context["revision"],

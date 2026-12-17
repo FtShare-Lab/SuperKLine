@@ -55,7 +55,9 @@
 
 DeepSeek Harness 首次使用时在侧栏显示「查看指南」，点击后才打开欢迎页。也可在设置中重新查看。
 
-**在每个宿主配置一次 FtShare Key**（开发版）。在图表「设置 → 数据源」保留默认勾选的本机保存选项，点击「配置并测试」。DeepSeek Harness、Codex 和 WorkBuddy 各自保存，使用同一个系统用户和配置目录时，新对话、重启和插件更新后可复用。切换同一宿主内的账号不会隔离用量。取消勾选可临时使用，旧版临时 Key 不会自动保存。可在原宿主清除已保存的 Key。
+**复用本机 FtShare Key**（开发版）。打开「设置 → 数据源」，选择检测到的 SuperKLine 来源并确认。仅引用同一系统用户下三个插件自己保存的本机文件，后续更新同步生效。撤销仅取消当前宿主的授权，不删除来源。独立配置优先，授权可能暂时不生效。不会发现第三方凭据或 Harness 设置服务。
+
+**独立配置 FtShare Key**（开发版）。在图表「设置 → 数据源」保留默认勾选的本机保存选项，点击「配置并测试」。DeepSeek Harness、Codex 和 WorkBuddy 各自保存，使用同一个系统用户和配置目录时，新对话、重启和插件更新后可复用。切换同一宿主内的账号不会隔离用量。取消勾选可临时使用，旧版临时 Key 不会自动保存。可在原宿主清除已保存的 Key。
 
 Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS/Linux 目录权限 700，文件权限 600）。环境变量、指定文件和图表临时 Key 优先于本机保存的 Key。请勿把 Key 粘贴到对话中。
 
@@ -190,17 +192,17 @@ codex plugin add superkline@ftshare
 请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 superkline@ftshare。已有则更新；若仍是旧标识 ft-kline，先按仓库迁移说明切换，仅启用一份并保留现有配置。需要授权或重启时提示我。
 ```
 
-重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
+重新打开 Codex，请求「打开招商银行日 K」。插件版首次开图会在支持 fullscreen 的 Codex 桌面端请求展开，右栏与对话卡片由宿主管理。自定义 MCP 可将 FT_KLINE_CODEX_SURFACE 设为 panel 启用，inline 保留手动展开。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
 
 ### WorkBuddy Desktop（插件市场）
 
 1. 安装 Node.js 22.19+ 和 Python 3.11+。若已手动配置本项目的 `superkline` 连接器，请先停用它，保留原配置。独立的 FtShare 行情连接器可以继续使用。
 2. 在「专家·技能·连接器 → 技能 → Plugins」点击市场列表右侧的「＋」。测试版请下载并解压本仓库的 `test` 分支，添加包含 `.codebuddy-plugin/marketplace.json` 的仓库根目录。默认分支包含该清单后才可直接添加 `FtShare-Lab/SuperKLine`。
-3. 选择 `ftshare`，安装 `superkline`，详情中应有技能和 `ft-kline` MCP 服务。新建任务说「用 Super K-Line 打开紫金矿业日线 60 根」。首次使用需联网准备依赖。插件与手动入口共用 WorkBuddy 的本机保存设置。
+3. 选择 `ftshare`，安装 `superkline`，详情中应有技能和 `ft-kline` MCP 服务。新建任务说「用 Super K-Line 打开紫金矿业日线 60 根」。首次使用需联网准备依赖。若只发现技能而没有 ft-kline 工具，完全退出 WorkBuddy 后重新打开并新建任务。插件与手动入口共用 WorkBuddy 的本机保存设置。
 
 导入已有行情时，`analyze_kline_rows` 的 `time` 支持 Unix 秒，非分钟线也支持 `YYYY-MM-DD`（按东八区零点解析）。使用 `compact=true` 保留图表并返回根数、末收和来源，跳过未指定的指标与计算。
 
-已有 FtShare MCP 或技能返回完整行情时，可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
+普通开图时，WorkBuddy 技能优先使用同任务内匹配且足够新的行情，或通过宿主可用的已授权 FtShare MCP 查询。也可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
 
 ### WorkBuddy Desktop（本地自定义连接器）
 
@@ -213,11 +215,11 @@ node scripts/run-workbuddy.mjs --config
 
 第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
 
-在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。新分析图默认显示在对话中。短卡片优先展示主图，点击「右侧展开」可在原生右栏使用完整工具。右栏打开后，点击对话中的摘要可还原内嵌图表。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
+在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。新分析图默认尝试自动展开到原生右栏，对话内折叠为摘要。未能展开时保留主图和「右侧展开」箭头。右栏打开后，点击对话中的摘要可还原内嵌图表。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
 
 WorkBuddy 重启后若右栏空白，在原任务里说「用 superkline 重新打开原图，保留画线」。插件通过 `reopen_chart` 恢复本机有效快照中的行情与已确认画线，不更新行情。需要原图引用，无法仅凭股票代码恢复。
 
-返回原任务或重启后，若 WorkBuddy 重新加载原图，可凭原图引用恢复本地快照。快照为历史行情，含已确认的画线，不含 FtShare Key 和自选。新版快照在大小允许时为每个股票标签保留最近一次已确认绘图的撤销或重做。旧快照无法补回历史。若未自动显示，可先打开原任务右侧栏或点击原卡片箭头，要求读取原图核对标的、日期和画线。引用丢失或失效时需重新开图，不能按股票代码找回。默认在 `~/.cache/superkline-workbuddy/charts` 加密保存最多 64 张图，单图上限 8 MiB，保存后 7 天过期。用 `node scripts/run-workbuddy.mjs --config --panel` 可选择自动打开右栏，添加 `--no-restore` 可停用快照读写。更新连接后重连并新建任务。
+返回原任务或重启后，若 WorkBuddy 重新加载原图，可凭原图引用恢复本地快照。快照为历史行情，含已确认的画线，不含 FtShare Key 和自选。新版快照在大小允许时为每个股票标签保留最近一次已确认绘图的撤销或重做。旧快照无法补回历史。若未自动显示，可先打开原任务右侧栏或点击原卡片箭头，要求读取原图核对标的、日期和画线。引用丢失或失效时需重新开图，不能按股票代码找回。默认在 `~/.cache/superkline-workbuddy/charts` 加密保存最多 64 张图，单图上限 8 MiB，保存后 7 天过期。用 `node scripts/run-workbuddy.mjs --config --inline` 可选择手动打开右栏，添加 `--no-restore` 可停用快照读写。更新连接后重连并新建任务。
 
 **在图表设置中保存 FtShare Key**  默认勾选「跨对话共享，重启后保留」。点击「配置并测试」，通过后，本机同一系统用户下的 WorkBuddy 对话都可使用这份 Key 和账号额度。切换 WorkBuddy 账号不会自动隔离。取消勾选可仅在当前图表临时使用，不覆盖已保存的 Key。清除临时 Key 后会恢复使用共享配置。清除共享 Key 后，其他对话下次请求也会停用它。旧版临时 Key 不会自动迁移。
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || (major === 22 && minor < 19)) throw Error('WorkBuddy needs Node.js 22.19+ for Super K-Line')
-const panel = process.argv.includes('--panel') && !process.argv.includes('--inline')
+const panel = !process.argv.includes('--inline')
 if (process.argv.includes('--config')) {
   // GUI launches may not inherit a shell's PATH. Include only the interpreter
   // location, never the user's full environment or credentials.
@@ -22,7 +22,7 @@ if (process.argv.includes('--config')) {
     }
     server.env = { FTSHARE_API_KEY_FILE: path }
   }
-  if (panel) server.args.push('--panel')
+  if (panel && process.argv.includes('--panel')) server.args.push('--panel')
   else if (process.argv.includes('--inline')) server.args.push('--inline')
   if (process.argv.includes('--no-restore')) server.args.push('--no-restore')
   console.log(JSON.stringify({ mcpServers: { superkline: server } }, null, 2))

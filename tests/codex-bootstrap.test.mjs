@@ -163,3 +163,17 @@ test('WorkBuddy optionally shares only an explicit key file path', async t => {
     assert.notEqual(config('--key-file',file).status,0)
   }
 })
+
+test('only WorkBuddy prioritizes matching FtShare MCP bars in ordinary requests', () => {
+  for (const host of ['codex','workbuddy']) {
+    const f = fixture({env:{FT_KLINE_HOST:host}})
+    try {
+      f.initialize()
+      assert.equal(f.replies[0].result.instructions.includes('prefer fresh matching complete candles'),host==='workbuddy')
+      f.send({id:2,method:'tools/list'})
+      const {tools}=f.replies.at(-1).result
+      assert.equal(tools.some(t=>t.name==='share_ftshare'),false)
+      assert.equal(tools.find(t=>t.name==='analyze_kline').description.includes('first reuse matching'),host==='workbuddy')
+    } finally { f.close() }
+  }
+})

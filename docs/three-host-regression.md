@@ -38,7 +38,32 @@ python scripts/smoke-codex-package.py "$out/dist/MCP.zip" --workbuddy-runtime
 
 在各自的隔离会话中打开测试股票，画趋势线、通道、均线和布林带。检查界面实际位置、对象清单与原操作回执。切换股票、任务，尝试使用旧版本提交，预期拒绝。返回原图，核对对象和锚点后修改、撤销和重做。用重复股票和一个错误代码进行分页巡检，确认当前图未改变。
 
-WorkBuddy 另需检查右栏自动展开、内联折叠、重启后恢复已确认对象和重新取得编辑权限。Codex 检查本地会话与 Work 会话的目录差异。DeepSeek Harness 检查侧栏与本宿主自选范围。未收到界面回执时只查询原候选，不重发编辑。协议测试不能证明桌面渲染、侧栏状态或真实撤销成功。
+WorkBuddy 另需检查默认右栏自动展开、内联折叠、失败回退、--inline 手动展开、重启后恢复已确认对象和重新取得编辑权限。Codex 检查本地会话与 Work 会话的目录差异。DeepSeek Harness 检查侧栏与本宿主自选范围。未收到界面回执时只查询原候选，不重发编辑。协议测试不能证明桌面渲染、侧栏状态或真实撤销成功。
 
 - WorkBuddy 完全退出后重启，回到原任务，用原引用调用 `reopen_chart`。核对标的、末根日期和画线价格，确认没有重新分析。旧编辑凭据应失效，新的图表版本可以继续编辑。
 - Codex 桌面在原图上用 `prepare_chart_edit` 指定水平线价格并提交一次。让图表进入可见区域，用原候选查询 `get_chart_edit_status`，确认 `rendered` 和历史凭据。撤销、重做后分别核对版本、回执和对象数量。
+
+## 开图回执
+
+Codex 与 WorkBuddy 的开图返回中，`ok` 表示调用成功，`chart_ready` 表示图表数据已生成。使用同一任务返回的 `context_ref` 查询 `get_chart_context`，核对股票、周期、版本与 `chart_display`。只读查询不打开新图。
+
+- `rendered=true` 代表该版本已有图表组件完成行情及绘图检查。未收到回执时为 `null`。
+- `visible=true` 代表近期检测到图表位于可见页面的视口内。无法证明屏幕未被其他窗口遮挡或用户已看过。
+- `pending` 或 `pending_visibility` 时等界面挂载后再读一次。确认后查看 `surface`、`age_ms` 和 `visible`。回执超过 8 秒转为 `stale`，此时可见性未知。
+- 绘图仍需核对原候选的 `ui_receipt=rendered`，禁止根据开图回执重复提交或确认编辑。
+
+## 2026-12-17 macOS 本地记录
+
+本次使用隔离的系统主目录与测试插件，未使用个人 FtShare Key。当前目录是开发版，安装包版本号沿用仓库值。未测试在线市场更新。
+
+| 桌面端 | 已观察到的结果 | 验收边界 |
+| --- | --- | --- |
+| Codex 26.1212.41730 | 隔离探针调用 `ui/request-display-mode` 收到 `fullscreen`，操作人确认自动进入右栏。接入正式的首次挂载检查后，第二轮两根合成日线回传版本 1、`rendered=true`、`visible=null`、`surface=inline`、`age_ms=8` | 第二轮未保留原引用，无法确认稳定后的可见性。不得以第一轮的展开证明第二轮可见 |
+| WorkBuddy 5.13.1 | 通过自带命令从本地市场安装，重启后工具可见。导入 3 根 TEST.X 合成日线，末收 13。右侧原生标签自动打开，左侧编辑卡折叠。水平线 Demo125 价格 12.5 有 rendered 回执，撤销和重做后版本从 3 到 5。切到无图任务未显示旧图。返回原任务后只显示标签，调用一次 reopen_chart 恢复版本 6 和原线，再撤销到版本 7 | 未证明自动重挂载每次成功。未复测趋势线、通道 |
+| DeepSeek Harness 0.3.0-rc.1 | 隔离桌面安装本地 tgz 并启用原生侧栏。撤销测试授权后打开上证指数，232 根日线，2026-01-05 至 2026-12-17 | 未在登录模型下验收 AI 绘图 |
+
+在 WorkBuddy 单独安装 Node 模拟行情插件，独立进程记录到 tools/list 和 tools/call。通过模型调用第二个服务 ft-kline 的 analyze_kline_rows。来源 synthetic-fixture，FTTEST.X 三根日线末收 25，右栏日期 2026-12-16。第一次读取 rendered=true、visible=null，稍后同图 get_chart_context 返回 fullscreen、rendered=true、visible=true、age_ms=2204。最终代码把仍等待视口回执的状态细分为 pending_visibility。真实 FtShare MCP 未连接，未验证真实账户数据、权限和图内刷新。
+
+使用随机测试值在 Harness 桌面确认发现、授权引用 Codex 配置、重启后保留、撤销、重新授权和再次撤销。修复了对 structuredContent 包装的误判。WorkBuddy 桌面确认发现、授权引用 Harness 插件保存的配置和撤销。六个方向的自动化使用隔离目录，覆盖来源更新、当前宿主优先及撤销后保留来源。
+
+耗时对照使用预装依赖、本地 stdio、两根合成日线和 compact=true。Codex 入口从起进程到第一次返回 1820 毫秒，随后 10 次中位数 1.24 毫秒。WorkBuddy 入口关闭快照后同样测得 2251 毫秒与 1.22 毫秒。只用于区分服务启动和计算开销，不含模型调度、首次下载、网络行情及界面渲染。

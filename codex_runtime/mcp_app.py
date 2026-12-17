@@ -71,9 +71,45 @@ def _bridge() -> str:
     await consumeDelivery(openai.toolResponseMetadata);
     await consumeDelivery(openai.toolOutput);
   };
+  // Keep display evidence separate from edit acknowledgment. The host can
+  // change tabs, fold a card, or scroll it offscreen after a successful draw.
+  let inViewport = null;
+  const displayReport = () => {
+    const chart = window.__DSH_CHART_SESSION__;
+    const el = document.getElementById?.('klineChart');
+    if (!chart || !el || window.__DSH_KLINE_DISPOSED__) return;
+    let rendered = false;
+    try { rendered = !!window.__DSH_KLINE_RENDERED__?.(chart); } catch { return; }
+    const hidden = document.hidden || !rendered || !el.getClientRects?.().length ||
+      window.getComputedStyle?.(el)?.visibility === 'hidden';
+    return {session:chart.chart_session, revision:chart.revision, symbol:chart.symbol,
+      surface:hostContext.displayMode, rendered, visible:hidden ? false : inViewport};
+  };
+  const watchDisplay = () => {
+    const el = document.getElementById?.('klineChart');
+    if (!el || !window.IntersectionObserver) return;
+    const update = () => {
+      const ref = window.__DSH_CHART_SESSION__?.context_ref;
+      if (ref && !window.__DSH_KLINE_DISPOSED__) void action('observe', {context_ref:ref}).catch(() => {});
+    };
+    const observer = new window.IntersectionObserver(([entry]) => {
+      inViewport = entry.isIntersecting && entry.intersectionRatio > 0;
+      update();
+    });
+    observer.observe(el);
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('pagehide', () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', update);
+    }, {once:true});
+  };
   const action = (actionName, arguments_ = {}) => hostReady.then(() => request('tools/call', {
     ...(workBuddy && actionName === 'open_panel' ? {_meta: {workbuddy: {ui: {launchSurface: 'panel'}}}} : {}),
     name: 'ft_kline_app_action', arguments: { action: actionName, arguments: (() => {
+      if (actionName === 'observe' && arguments_.context_ref === window.__DSH_CHART_SESSION__?.context_ref) {
+        const display = displayReport();
+        if (display) arguments_ = { ...arguments_, display };
+      }
       const contextRef = arguments_.context_ref || window.__DSH_CHART_SESSION__?.context_ref || activeContextRef;
       return contextRef && actionName !== 'activate' ? { ...arguments_, context_ref: contextRef } : arguments_;
     })(), app_instance: appInstance },
@@ -87,7 +123,7 @@ def _bridge() -> str:
     const ref = active?.context_ref;
     if (!ref) return null;
     const observed = await action('observe', { context_ref: ref,
-      ...(workBuddy && mount === true ? {mount_session: window.__DSH_CHART_SESSION__.chart_session} : {}),
+      ...(mount === true ? {mount_session: window.__DSH_CHART_SESSION__.chart_session} : {}),
       selected_drawing_id: window.__DSH_KLINE_SELECTED_DRAWING__?.() || null });
     if (active !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return null;
     if (!observed?.ok) return observed;
@@ -141,7 +177,7 @@ def _bridge() -> str:
   const foldInline = collapsed => {
     if (!summary || summary.hidden === !collapsed) return;
     const chart = window.__DSH_CHART_SESSION__;
-    summary.textContent = [chart?.name, chart?.symbol, hostElement.lang.startsWith('en') ? 'Show chart' : '展开图表'].filter(Boolean).join(' · ');
+    summary.textContent = [...new Set([chart?.name, chart?.symbol, hostElement.lang.startsWith('en') ? 'Show chart' : '展开图表'].filter(Boolean))].join(' · ');
     summary.hidden = !collapsed;
     document.documentElement.classList.toggle('wb-folded', collapsed);
     post({method:'ui/notifications/size-changed',params:{height:collapsed ? 38 : enlarged ? 760 : 540}});
@@ -474,12 +510,18 @@ def _bridge() -> str:
       if (workBuddy) installExpand();
       if (buffered) { const next = buffered; buffered = null; await deliver(next.payload, next.candidate); }
       const chart = window.__DSH_CHART_SESSION__;
+      watchDisplay();
       const live = await refreshObservation(true).catch(console.warn);
-      if (panelButton && !initialEdit && live?.launch_panel && !document.hidden &&
+      if (!initialEdit && live?.launch_panel && !document.hidden &&
           !window.__DSH_KLINE_DISPOSED__ && hostContext.displayMode === 'inline' &&
           window.__DSH_CHART_SESSION__ === chart &&
           live.context_ref === chart.context_ref && live.chart_session === chart.chart_session) {
-        panelButton.click();
+        if (workBuddy) panelButton?.click();
+        else if (hostContext.availableDisplayModes?.includes('fullscreen')) {
+          // Codex owns both the panel and inline collapse. Leave the native
+          // expand control available if the host declines or times out.
+          void request('ui/request-display-mode', {mode:'fullscreen'}, 3500).catch(() => {});
+        }
       }
       if (!workBuddy) {
         if (!window.IntersectionObserver) document.addEventListener?.('visibilitychange', recoverEdit);

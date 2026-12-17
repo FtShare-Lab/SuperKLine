@@ -503,3 +503,45 @@ test('Codex visible original chart receives a commit without a new tool card and
   assert.ok(disconnected)
   assert.equal(timers.size,0)
 })
+
+test('Codex requests a supported panel only on a fresh mount and reports viewport independently', async () => {
+  const {runInNewContext} = await import('node:vm')
+  const source = bridgeSource()
+  for (const [supported, launch, expected] of [[true,true,1],[false,true,0],[true,false,0]]) {
+    const initial = {context_ref:'fixture',chart_session:'session',symbol:'TEST.X',revision:1,chartCommands:[]}
+    const events = new Map(), reports = [], modes = []
+    const chart = {getClientRects:()=>[{}]}
+    let viewport
+    const parent = {postMessage(message) {
+      if (!message.id || !message.method) return
+      const args = message.params.arguments?.arguments
+      if (args?.display) reports.push(args.display)
+      let result = {structuredContent:{...initial,ok:true,launch_panel:launch && args?.mount_session==='session'}}
+      if (message.method==='ui/initialize') result = {
+        hostContext:{availableDisplayModes:supported?['inline','fullscreen']:['inline']},
+        toolResult:{structuredContent:initial}}
+      if (message.method==='ui/request-display-mode') {
+        modes.push(message.params.mode)
+        result={mode:'inline'}
+      }
+      queueMicrotask(()=>events.get('message')({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
+    }}
+    const document={readyState:'complete',hidden:false,documentElement:{},createElement:()=>({dataset:{}}),
+      getElementById:id=>id==='klineChart'?chart:null,addEventListener(){},removeEventListener(){}}
+    const window={parent,fetch(){},addEventListener:(k,v)=>events.set(k,v),__DSH_KLINE_RENDERED__:()=>true,
+      IntersectionObserver:class {constructor(fn){this.fn=fn} observe(el){if(el===chart)viewport=this.fn} disconnect(){}}}
+    runInNewContext(source,{window,document,navigator:{language:'en'},crypto:{randomUUID:()=> 'instance'},
+      console,Response,setTimeout:()=>1,clearTimeout(){}})
+    await window.__FT_KLINE_APP__.ready
+    await window.__FT_KLINE_APP__.mounted()
+    assert.equal(reports[0].visible,null)
+    viewport([{isIntersecting:true,intersectionRatio:0.8}])
+    await new Promise(setImmediate)
+    assert.equal(reports.at(-1).visible,true)
+    document.hidden=true
+    viewport([{isIntersecting:true,intersectionRatio:0.8}])
+    await new Promise(setImmediate)
+    assert.equal(reports.at(-1).visible,false)
+    assert.deepEqual(modes,expected?['fullscreen']:[])
+  }
+})
