@@ -1,17 +1,17 @@
 {
   "name": "superkline",
   "version": "0.8.2",
-  "description": "免费行情数据 / Free market data for daily charts. Open charts in Codex Desktop’s right panel, compare stocks, and draw or undo with your agent. Scan symbols from Codex Desktop or CLI. Free coverage depends on public sources and account access.",
+  "description": "免费行情数据 / Free market data. 在 Codex 边聊边看日 K、对比股票，让 AI 在图上标出关键价位，随时撤销。 In Codex, compare daily charts and ask AI to mark key levels you can undo. 免费覆盖依公开源与账号权限而定。 Free coverage depends on public sources and account access.",
   "interface": {
     "displayName": "Super K-Line",
     "shortDescription": "免费行情数据 · Free market data",
     "developerName": "FtShare-Lab",
     "category": "Productivity",
     "websiteURL": "https://github.com/FTShare-Lab/SuperKLine",
-    "composerIcon": "./assets/ft-kline.svg",
-    "logo": "./assets/ft-kline.svg",
+    "composerIcon": "./assets/dsh-kline-icon.svg",
+    "logo": "./assets/dsh-kline-icon.svg",
     "defaultPrompt": [
-      "打开招商银行日 K，并显示数据来源。"
+      "比较招商银行和平安银行最近一个月的走势，在图上标出关键价位。"
     ]
   }
 }

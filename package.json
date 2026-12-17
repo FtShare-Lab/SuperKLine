@@ -1,7 +1,7 @@
 {
   "name": "superkline",
   "version": "0.8.2",
-  "description": "免费行情数据 / Free market data for daily charts in DeepSeek Harness. Open charts, compare stocks, draw and undo with your agent, or scan watchlist groups. Free coverage depends on public sources and account access.",
+  "description": "免费行情数据 / Free market data. 在 DeepSeek Harness 侧栏看日 K、比较股票，让 AI 画线，随时撤销。 View daily charts, compare stocks, draw and undo with AI in DeepSeek Harness. 免费覆盖依公开源与账号权限而定。 Free coverage depends on public sources and account access.",
   "license": "MIT",
   "type": "module",
   "files": [

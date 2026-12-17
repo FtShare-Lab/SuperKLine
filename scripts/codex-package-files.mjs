@@ -59,7 +59,7 @@ const allowlist = [
   'tools/automatic_analysis.py', 'tools/closed_daily.py', 'tools/price_patterns.py', 'tools/nine_count.py', 'tools/recent_drawing_candidates.py', 'tools/pattern_groups.py', 'tools/exchange_time.py', 'tools/context_response.py', 'tools/drawing_requests.py', 'tools/drawing_restore.py',
   'scripts/runtime-progress.mjs', 'scripts/run-dsh-kline.mjs', 'scripts/codex-bootstrap.mjs', 'scripts/run-ft-kline.mjs', 'scripts/run-ft-kline-cli.mjs', 'scripts/run-workbuddy.mjs',
   'plugins/ft-kline/plugin.json', 'plugins/ft-kline/.codex-plugin/plugin.json',
-  'plugins/ft-kline/mcp.json', 'plugins/ft-kline/.mcp.json', 'plugins/ft-kline/assets',
+  'plugins/ft-kline/mcp.json', 'plugins/ft-kline/.mcp.json',
   'plugins/ft-kline/.agents/plugins/marketplace.json',
 ]
 const remap = new Map([
@@ -68,7 +68,6 @@ const remap = new Map([
   ['plugins/ft-kline/.codex-plugin/plugin.json', '.codex-plugin/plugin.json'],
   ['plugins/ft-kline/mcp.json', 'mcp.json'],
   ['plugins/ft-kline/.mcp.json', '.mcp.json'],
-  ['plugins/ft-kline/assets/', 'assets/'],
 ])
 
 function outputName(path) {
@@ -93,6 +92,8 @@ export async function codexPackageFiles(root) {
     if (!validPath(target) || target.startsWith('plugins/')) throw new Error(`invalid Codex archive target: ${target}`)
     records.push({ path: target.replaceAll(sep, '/'), data: await readFile(resolve(root, path)) })
   }
+  // Keep the legacy package path pointed at the same mark as the chart and manifests.
+  records.push({ path: 'assets/ft-kline.svg', data: records.find(record => record.path === 'assets/dsh-kline-icon.svg').data })
   const seen = new Set()
   for (const record of records) {
     if (seen.has(record.path)) throw new Error(`duplicate archive path: ${record.path}`)

@@ -1,8 +1,8 @@
 {
   "name": "superkline",
   "version": "0.8.2",
-  "description": "免费行情数据。用 WorkBuddy 在右栏看日 K、对比多股、画线和撤销，也可批量巡检或导入已授权的 FtShare MCP 行情。免费覆盖依公开源和账号权限而定。",
-  "description_en": "Free market data. Open daily charts in the WorkBuddy right panel, compare stocks, draw and undo, scan symbols, or import candles from an authorized FtShare MCP connection. Free coverage depends on public sources and account access.",
+  "description": "免费行情数据。让 WorkBuddy 边聊边看盘：在右栏打开日 K、对比股票、请 AI 标出支撑位，画线后随时可撤销。 已授权的 FtShare MCP 行情可以直接用来开图。免费覆盖依公开源与账号权限而定。",
+  "description_en": "Free market data. Open daily charts beside your WorkBuddy chat, compare stocks, and ask AI to draw support levels you can undo. Use candles from an authorized FtShare MCP connection. Free coverage depends on public sources and account access.",
   "author": {
     "name": "FtShare-Lab",
     "url": "https://github.com/FtShare-Lab/SuperKLine"
@@ -14,5 +14,16 @@
     "charts"
   ],
   "mcpServers": "./.mcp.json",
-  "skills": "./skills"
+  "skills": "./skills",
+  "extensions": {
+    "ai.workbuddy": {
+      "display": {
+        "name_zh": "超级K线助手",
+        "name_en": "Super K-Line",
+        "description_zh": "免费行情数据。让 WorkBuddy 边聊边看盘：在右栏打开日 K、对比股票、请 AI 标出支撑位，画线后随时可撤销。 已授权的 FtShare MCP 行情可以直接用来开图。免费覆盖依公开源与账号权限而定。",
+        "description_en": "Free market data. Open daily charts beside your WorkBuddy chat, compare stocks, and ask AI to draw support levels you can undo. Use candles from an authorized FtShare MCP connection. Free coverage depends on public sources and account access.",
+        "icon": "./assets/dsh-kline-icon.svg"
+      }
+    }
+  }
 }

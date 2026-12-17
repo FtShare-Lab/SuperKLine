@@ -61,4 +61,10 @@ const version = JSON.parse(shared.find(r => r.path === 'package.json').data).ver
 if (manifest.version !== version || ['name', 'version', 'description', 'description_en'].some(k => manifest[k] !== plugin[k])) {
   throw new Error('WorkBuddy marketplace metadata differs from plugin or package version')
 }
+const display = manifest.extensions?.['ai.workbuddy']?.display
+const icon = shared.find(record => record.path === display?.icon?.replace(/^\.\//, ''))
+if (!icon || display.description_zh !== plugin.description || display.description_en !== plugin.description_en) {
+  throw new Error('WorkBuddy display metadata differs from the marketplace listing or references a missing icon')
+}
+shared.push({ path: 'ai.workbuddy/assets/icon.svg', data: icon.data })
 await synchronize('WorkBuddy', resolve(root, plugin.source), shared)

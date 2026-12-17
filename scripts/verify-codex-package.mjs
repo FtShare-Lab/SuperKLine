@@ -54,8 +54,14 @@ if (marketplace.name !== 'ftshare-local' || marketplace.plugins?.[0]?.name !== '
   throw new Error('Codex archive must include a usable local marketplace at its root')
 }
 const pluginManifests = ['plugin.json', '.codex-plugin/plugin.json'].map(name => JSON.parse(readStoredEntry(name)))
+const brandIcon = readStoredEntry(packageManifest.icon.replace(/^\.\//, ''))
+if (!brandIcon.equals(readStoredEntry('assets/ft-kline.svg'))) throw new Error('Legacy Codex icon differs from the package icon')
 for (const manifest of pluginManifests) {
   if (manifest.name !== 'superkline' || manifest.version !== packageManifest.version) throw new Error('Codex plugin ID/version is not synchronized')
+  const display = manifest.interface ?? manifest.extensions?.['com.openai']?.interface
+  if (display?.logo !== packageManifest.icon || display.composerIcon !== packageManifest.icon) {
+    throw new Error('Codex market and composer icons must use the same mark as the chart')
+  }
 }
 const resourceUri = pluginManifests[0]?.extensions?.['com.openai']?.mcpApps?.resourceUri
 if (resourceUri !== 'ui://ft-kline/chart-v8' || !readStoredEntry('codex_runtime/state.py').toString('utf8').includes(`APP_RESOURCE_URI = "${resourceUri}"`)) {
