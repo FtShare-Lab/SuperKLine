@@ -11,6 +11,8 @@ test('DSH can resolve localized names and a self-contained K-line avatar from th
     assert.equal(meta.title,title)
     assert.match(meta.description,lang==='zh'?/^免费行情数据/:/^Free market data/)
     assert.match(meta.description,lang==='zh'?/权限/:/account access/)
+    assert.equal(meta.detail,lang==='zh'?'README.md':'README.en.md')
+    assert.ok(pkg.files.includes(meta.detail))
   }
   const icon=readFileSync(new URL('../'+pkg.icon,import.meta.url))
   assert.equal(icon.subarray(0,8).toString('hex'),'89504e470d0a1a0a')

@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Super K-Line",
+    "detail": "README.en.md",
     "description": "Free market data. Open daily charts in the DeepSeek Harness sidebar, compare stocks, and ask AI to mark support or draw trend channels you can edit or undo. Scan watchlist groups in one request. Free coverage depends on public sources and account access."
   }
 }

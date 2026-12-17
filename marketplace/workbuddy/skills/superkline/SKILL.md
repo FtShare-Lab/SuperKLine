@@ -1,6 +1,6 @@
 ---
 name: superkline
-description: 用 Super K-Line 在右栏看 K 线、多股对比、批量巡检和画线。优先复用 WorkBuddy 中已授权的 FtShare MCP 行情。Open interactive charts and draw on existing FtShare candles.
+description: 在 WorkBuddy 右栏看 K 线、对比股票、画线和批量巡检。优先复用已授权的 FtShare MCP 行情。
 ---
 
 本插件在 WorkBuddy 中的 MCP 服务名为 ft-kline，工具可能显示为 mcp__ft-kline__analyze_kline_rows 等。普通开图先按下方规则检查可复用行情，无匹配行情或可用连接时调用本插件的 analyze_kline 一次。不要把 context_ref、chart_session 等内部引用输出到对话。修改前读取 get_chart_context，明确指定价格时用 prepare_chart_edit 的 horizontal_line 和 price，按下文区分候选、已提交和渲染回执，不重复提交。
