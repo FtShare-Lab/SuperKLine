@@ -324,7 +324,13 @@ def main():
                 if state.get("pending") and name == state["current"]:
                     env.update(SUPERKLINE_MANAGED_LAUNCHER=__file__, SUPERKLINE_MANAGED_PYTHON=sys.executable,
                                SUPERKLINE_MANAGED_SLOT=name)
-                os.execve(state["node"], [state["node"], str(launcher)], env)
+                command = [state["node"], str(launcher)]
+                if os.name == "nt":
+                    # Windows exec starts a new process and exits the launcher.
+                    # Keep the host's stdio endpoint alive until Node exits.
+                    raise SystemExit(subprocess.call(command, env=env, stdin=sys.stdin,
+                                                     stdout=sys.stdout, stderr=sys.stderr))
+                os.execve(state["node"], command, env)
         except (OSError, UpdateError):
             continue
     raise UpdateError("managed_install_unavailable")

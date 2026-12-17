@@ -127,16 +127,23 @@ def test_failed_real_launcher_start_selects_previous_release(tmp_path):
     )
     env = {key: os.environ[key] for key in ("PATH", "SystemRoot", "WINDIR", "TEMP", "TMP") if key in os.environ}
     env.update(HOME=str(home), USERPROFILE=str(home))
-    with subprocess.Popen([sys.executable, str(root / "launcher.py"), "run", "--host", "workbuddy"],
-                          stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          env=env, text=True) as process:
+    diagnostics = tmp_path / "launcher.stderr"
+    with diagnostics.open("w", encoding="utf-8") as stderr, subprocess.Popen(
+        [sys.executable, str(root / "launcher.py"), "run", "--host", "workbuddy"],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=stderr, env=env, text=True,
+    ) as process:
         try:
             process.stdin.write(json.dumps({"jsonrpc":"2.0", "id":1, "method":"initialize", "params":{}}) + "\n")
             process.stdin.flush()
             deadline = time.monotonic() + 8
             while state(root)["current"] != old.name and process.poll() is None and time.monotonic() < deadline:
                 time.sleep(0.05)
-            assert state(root)["current"] == old.name
+            assert state(root)["current"] == old.name, diagnostics.read_text(encoding="utf-8", errors="replace")
             assert state(root)["rolled_back_from"] == "0.8.3"
+            assert process.poll() is None, "The launcher must keep the MCP connection open until the host disconnects."
         finally:
-            process.terminate()
+            process.stdin.close()
+            try:
+                process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                process.terminate()
