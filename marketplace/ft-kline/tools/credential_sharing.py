@@ -9,10 +9,18 @@ HOSTS = ("codex", "workbuddy", "dsh")
 def credential(host: str) -> Path:
     if host not in HOSTS:
         raise ValueError("Unknown host")
-    base = Path.home() / ".config"
+    if host == "dsh" and os.name == "nt":
+        local = os.getenv("LOCALAPPDATA") or os.getenv("APPDATA")
+        if local:
+            return Path(local) / "dsh_kline" / "ftshare-credentials.json"
+    try:
+        home = Path.home()
+    except RuntimeError as exc:
+        raise OSError("No local profile for credential sharing") from exc
+    base = home / ".config"
     if host == "dsh":
         if os.name == "nt":
-            base = Path(os.getenv("LOCALAPPDATA") or os.getenv("APPDATA") or Path.home() / "AppData/Local")
+            base = home / "AppData/Local"
         return base / "dsh_kline" / "ftshare-credentials.json"
     return base / ("superkline-" + host) / "ftshare.json"
 
@@ -34,8 +42,8 @@ def _grant(target: str) -> Path:
 
 
 def source(target: str) -> str:
-    path = _grant(target)
     try:
+        path = _grant(target)
         name = path.read_text(encoding="ascii") if _private(path) else ""
         return name if name in HOSTS and name != target else ""
     except (OSError, UnicodeError):
@@ -51,8 +59,14 @@ def authorized_file(target: str) -> Path | None:
 
 def options(target: str) -> dict:
     # Discovery is metadata-only, never follow another grant or a host bridge.
-    return {"from_host": source(target), "available_hosts": [
-        name for name in HOSTS if name != target and _private(credential(name))]}
+    available = []
+    for name in HOSTS:
+        try:
+            if name != target and _private(credential(name)):
+                available.append(name)
+        except OSError:
+            continue
+    return {"from_host": source(target), "available_hosts": available}
 
 
 def change(target: str, args: dict) -> dict:

@@ -64,3 +64,19 @@ def test_reject_invalid_sources(isolated, tmp_path):
         file.unlink()
         file.symlink_to(tmp_path / "outside")
         assert not share.options("codex")["available_hosts"]
+
+
+def test_no_home_profile_does_not_break_explicit_file(isolated, tmp_path, monkeypatch):
+    from pathlib import Path
+    from chart_service import _tool_dispatch
+
+    def missing_home(cls):
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.setenv("FTSHARE_API_KEY_FILE", str(tmp_path / "external.json"))
+    monkeypatch.setattr(Path, "home", classmethod(missing_home))
+    status = _tool_dispatch("data_source_status", {})
+    assert status["ok"] and status["sharing"] == {"from_host": "", "available_hosts": []}
+    assert not share.change("dsh", dict(previous="", confirmed=True, from_host="codex"))["ok"]
