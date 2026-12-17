@@ -30,6 +30,8 @@ try {
     window.checks = []
     window.writes = []
     window.requests = []
+    window.upgrades = []
+    window.updateSource = "host_market"
     window.grants = []
     window.addEventListener('message', ({source, data}) => {
       if (source !== frame.contentWindow || !data.id || !data.method) return
@@ -38,6 +40,10 @@ try {
         {hostCapabilities:{message:{text:{}}},hostContext:{displayMode:'fullscreen', locale:'zh-CN'},toolResult:window.deferResult ? null : {structuredContent:{chart_payload:chart}}} :
         {structuredContent:{ok:true,context_ref:chart.context_ref,chart_session:chart.chart_session,revision:1}}
       if (data.method === 'ui/message') window.requests.push(data.params)
+      if (action === 'install_update') {
+        window.upgrades.push(args)
+        result.structuredContent = {ok:true,phase:'staged',version:args.target_version}
+      }
       if (action === 'share_ftshare') window.grants.push(args)
       if (action === 'data_source_status') {
         const shared = window.grants.length > 0
@@ -45,7 +51,7 @@ try {
           providers:{ftshare:{configured:shared,credential_source:shared?'shared':'none'}}}
       }
       if (action === 'check_release') {
-        result.structuredContent = {ok:true,enabled:true,tag_name:'v99.1.0',checked:Math.floor(Date.now()/1000)}
+        result.structuredContent = {ok:true,enabled:true,tag_name:'v99.1.0',update_source:window.updateSource,checked:Math.floor(Date.now()/1000)}
       }
       if (window.deferResult && args?.check_edit) {
         const restored = {...chart,revision:2,chart_session:'saved'}
@@ -127,21 +133,28 @@ try {
   assert.equal(await frame.locator('#reuseKeyNotice').isVisible(),false)
   await frame.locator('#settingsCloseBtn').click()
   console.log('Simulated saved Key discovery, explicit consent and source status passed')
-  // Simulated release and chat transport. Never send to a real assistant.
+  // A host install shows the documented update path. A managed
+  // install stages one release without generating a chat message.
   await frame.waitForFunction(() => document.querySelector('#settingsBtn[data-upgrade]'))
   await frame.locator('#settingsBtn').click()
   await frame.locator('[data-settings-section="updates"]').click()
   assert.match(await frame.locator('#releaseStatus').innerText(), /99\.1\.0/)
-  await frame.locator('#requestUpgrade').click()
-  assert.equal(await page.evaluate(() => requests.length), 0)
-  await frame.locator('#sendUpgrade').click()
-  await page.waitForFunction(() => requests.length === 1)
-  const request = await page.evaluate(() => requests[0])
-  assert.equal(request.role, 'user')
-  assert.equal(request.content[0].type, 'text')
-  assert.match(request.content[0].text, /WorkBuddy/)
-  assert.doesNotMatch(request.content[0].text, /only-this-task|TEST.X/)
-  console.log('Automatic check, upgrade prompt preview and one confirmed simulated chat request passed')
+  assert.equal(await frame.locator('#requestUpgrade').isVisible(), false)
+  assert.match(await frame.locator('#updateHostLink').getAttribute('href'), /workbuddy\.cn/)
+  assert.deepEqual(await page.evaluate(() => upgrades), [])
+  await page.evaluate(() => {updateSource = 'managed'})
+  await frame.locator('#checkReleaseBtn').click()
+  await frame.locator('#requestUpgrade').filter({hasText:/^升级$/}).click()
+  await page.waitForFunction(() => upgrades.length === 1)
+  assert.deepEqual(await page.evaluate(() => upgrades), [{target_version:'99.1.0',context_ref:'only-this-task'}])
+  assert.match(await frame.locator('#updateCopyStatus').innerText(), /重新连接/)
+  assert.deepEqual(await page.evaluate(() => requests), [])
+  await frame.locator('[data-settings-section="feedback"]').click()
+  await frame.locator('#previewFeedback').click()
+  const draft = await frame.locator('#feedbackDraft').inputValue()
+  assert.match(draft, /WorkBuddy/)
+  assert.doesNotMatch(draft, /only-this-task|TEST.X/)
+  console.log('WorkBuddy market guidance, one-click managed staging and private feedback draft passed')
   console.log('WorkBuddy simulated host: chart pixels restored after hide/show, pageshow, manual repair and delayed remount')
 } finally {
   await browser.close()

@@ -1,5 +1,5 @@
 import { runtimeProgress, runtimeGuidance } from './runtime-progress.mjs'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { readFileSync, existsSync } from 'node:fs'
 
@@ -98,7 +98,18 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
     const request = pending.get(id)
     if (request) { clearTimeout(request.timer); pending.delete(id) }
   }
+  let managedStartupSettled = false
+  const recordManagedStartup = failed => {
+    const { SUPERKLINE_MANAGED_HOST: host, SUPERKLINE_MANAGED_LAUNCHER: launcher,
+      SUPERKLINE_MANAGED_PYTHON: python, SUPERKLINE_MANAGED_SLOT: slot } = env
+    if (managedStartupSettled || !['workbuddy', 'codex'].includes(host) || !launcher || !python || !slot) return
+    managedStartupSettled = true
+    const report = spawnSync(python, [launcher, failed ? 'startup-failed' : 'startup-ready',
+      '--host', host, '--slot', slot], { stdio: 'ignore', windowsHide: true, timeout: 3000, env })
+    if (failed && report.status === 0) error.write('[superkline] Managed startup failed. Reconnect and check the running version.\n')
+  }
   const fail = () => {
+    if (!closed && !ready) recordManagedStartup(true)
     failed = true; ready = false; progress.recovering()
     for (const id of pending.keys()) { cancelPending(id); unavailable(id) }
   }
@@ -140,6 +151,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
           if (value.error) { fail(); return }
           forward({ jsonrpc: '2.0', method: 'notifications/initialized' })
           ready = true; progress.ready()
+          recordManagedStartup(false)
           for (const [id, request] of pending) { cancelPending(id); forward(request.message) }
         } else if (!['notifications/tools/list_changed', 'notifications/resources/list_changed'].includes(value.method)) send(value)
       })

@@ -1,4 +1,4 @@
-"""Host-local opt-in stable release checks. No installers, credentials or commands."""
+"""Host-local opt-in checks for stable releases."""
 import asyncio
 import json
 import os
@@ -10,7 +10,6 @@ from pathlib import Path
 _LOCK = asyncio.Lock()
 _DAY = 86400
 _STABLE = re.compile(r"v?[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}")
-
 
 def _read(path):
     if path.is_symlink() or path.parent.is_symlink():

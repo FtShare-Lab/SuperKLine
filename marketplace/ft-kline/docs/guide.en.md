@@ -11,7 +11,20 @@
 - **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
 - **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.
 - **Keep chatting while you draw.** The chart requests the right panel on open. Click the arrow if necessary. Click the collapsed summary to expand the inline chart. If a restored tab is blank, use Recover chart, select the original chart under +, or ask the assistant to reopen it in the original task.
-- **Check for updates.** Open Settings → Version and updates to check manually or enable automatic checks. Preview the upgrade request when a new release is available. Copy it into chat if the host cannot send it directly. Verify the installed version after updating.
+- **Updates.** Open Settings → Version and updates. For a marketplace install, use WorkBuddy’s Installed plugins page. Settings links to the host’s update guide. For a managed standalone install, click Upgrade once, reconnect, and check the running version.
+- **Feedback.** Open Settings → Feedback → Preview diagnostic draft. Fill in the steps, expected result and actual result. Review and copy the draft before posting on GitHub. The draft includes only host and plugin versions, installation source and release check status.
+
+### In-app updates for standalone installs
+
+For a custom WorkBuddy or Codex MCP connection, extract a published MCP ZIP that includes the updater and run this from the extracted directory.
+
+```sh
+python3 -m codex_runtime.managed_update install --host workbuddy
+```
+
+For a Codex custom connection, use `--host codex`. Replace the existing custom connection’s launch configuration with the output and keep your settings. Continue using the original marketplace for marketplace installs. Manually extracted folders remain unmanaged.
+
+Upgrade downloads the stable GitHub release, verifies the SHA‑256 published for the same ZIP and stages it after a startup check. Reconnect to run the new version. Failed checks leave the current release active. If runtime initialization fails after reconnecting, the updater selects the previous version for the next reconnect. Keys, watchlists, drawings and host settings live outside the version directory.
 
 ## Use with Codex
 

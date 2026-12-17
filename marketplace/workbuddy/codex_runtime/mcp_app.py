@@ -803,9 +803,9 @@ def _bridge() -> str:
     appInfo: { name: 'ft-kline', version: '__FT_KLINE_VERSION__' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
   }, 15000).then(async result => {
     hostContext = { ...hostContext, ...(result?.hostContext || {}) };
-    if (result?.hostCapabilities?.message?.text) {
-      window.__FT_KLINE_APP__.sendUpgradeRequest = text =>
-        request('ui/message', {role:'user', content:[{type:'text', text}]}, 12000);
+    const hostVersion = result?.hostInfo?.version;
+    if (typeof hostVersion === 'string' && /^\d{1,6}\.\d{1,6}(?:\.\d{1,6})?$/.test(hostVersion)) {
+      window.__FT_KLINE_APP__.hostVersion = hostVersion;
     }
     hostElement.lang = hostContext.locale || navigator.language || 'en';
     hostElement.dataset.theme = hostContext.theme || '';

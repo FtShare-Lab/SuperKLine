@@ -171,23 +171,16 @@ test('WorkBuddy settings distinguish direct access, imports and stable release a
     assert.doesNotMatch(f.doc.getElementById('settingsSectionUpdates').textContent, /Codex|DeepSeek/)
     const status = f.doc.getElementById('releaseStatus')
     const check = f.doc.getElementById('checkReleaseBtn')
-    await f.doc.getElementById('copyUpdateRequest').onclick()
-    const fallback = f.doc.getElementById('updateRequestText')
-    assert.equal(fallback.hidden, false)
-    assert.match(fallback.value, /WorkBuddy.*原安装来源/)
-    assert.deepEqual(calls, [])
     await Promise.all([check.onclick(),check.onclick()])
     assert.deepEqual(calls, ['check_release'])
     assert.match(status.textContent, /0\.10\.0/)
     assert.match(status.textContent, /0\.9\.9.*检查于/)
-    assert.ok(f.doc.getElementById('copyUpdateRequest').classList.contains('primary'))
+    assert.match(f.doc.getElementById('updateHostLink').href,/workbuddy\.cn/)
     f.translate('en')
     assert.match(status.textContent, /Update available/)
     app.action = async () => ({ok:true, tag_name:'v0.9.9'})
     await check.onclick()
     assert.match(status.textContent, /No newer.*Checked/)
-    assert.equal(f.doc.getElementById("copyUpdateRequest").hidden,true)
-    assert.ok(!f.doc.getElementById('copyUpdateRequest').classList.contains('primary'))
     app.action = async () => ({ok:true, tag_name:'v1.0.0-rc.1'})
     await check.onclick()
     assert.match(status.textContent, /failed/)
@@ -195,31 +188,62 @@ test('WorkBuddy settings distinguish direct access, imports and stable release a
   } finally { f.window.close() }
 })
 
-test('upgrade chat request requires preview, explicit send and an advertised bridge', async () => {
+test('one click stages only a managed release and never changes the running version label', async () => {
   const f = fixture(true)
   try {
     const app = f.window.__FT_KLINE_APP__
-    const sent = []
+    const calls = []
     const el = id => f.doc.getElementById(id)
     app.workBuddy = true
-    app.action = async () => ({ok:true, tag_name:'v1.0.0'})
+    app.action = async (name, args) => {
+      calls.push([name, JSON.stringify(args)])
+      if (name === 'check_release') return {ok:true, tag_name:'v1.0.0', update_source:'managed'}
+      return {ok:true, phase:'staged', version:'1.0.0'}
+    }
     el('settingsVersionValue').textContent = '0.8.2'
     f.translate('zh')
     await el('checkReleaseBtn').onclick()
+    assert.equal(el('requestUpgrade').textContent, '升级')
+    await Promise.all([el('requestUpgrade').onclick(),el('requestUpgrade').onclick()])
+    assert.deepEqual(calls, [['check_release','{"mode":"manual"}'],['install_update','{"target_version":"1.0.0"}']])
+    assert.match(el('updateCopyStatus').textContent,/重.*连接/)
+    assert.equal(el('settingsVersionValue').textContent,'0.8.2')
     assert.equal(el('requestUpgrade').hidden,true)
-    app.sendUpgradeRequest = async text => {sent.push(text);return {}}
-    f.translate('zh')
-    assert.equal(el('requestUpgrade').hidden,false)
-    el('requestUpgrade').onclick()
-    assert.match(el('updateRequestText').value,/WorkBuddy/)
-    el('cancelUpgrade').onclick()
-    await el('sendUpgrade').onclick()
-    assert.equal(sent.length,0)
-    el('requestUpgrade').onclick()
-    await Promise.all([el('sendUpgrade').onclick(),el('sendUpgrade').onclick()])
-    assert.equal(sent.length,1)
-    assert.match(el('updateCopyStatus').textContent,/已提交请求/)
   } finally {f.window.close()}
+})
+
+test('market routes never install an archive and diagnostic drafts exclude app and chart data', async () => {
+  for (const host of ['workbuddy','codex','dsh']) {
+    const f = fixture(host !== 'dsh')
+    try {
+      const el = id => f.doc.getElementById(id)
+      const calls = []
+      if (host !== 'dsh') Object.assign(f.window.__FT_KLINE_APP__, {
+        workBuddy: host === 'workbuddy',
+        hostVersion:'5.13.2',
+        action: async name => {calls.push(name);return {ok:true,tag_name:'v1.0.0',update_source:'host_market'}}
+      })
+      f.window.__DSH_CHART_SESSION__ = {symbol:'SENSITIVE_SYMBOL', context_ref:'internal-ref'}
+      el('ftshareApiKeyInput').value = 'private-key'
+      el('settingsVersionValue').textContent = '0.8.2'
+      f.translate('en')
+      if (host !== 'dsh') await el('checkReleaseBtn').onclick()
+      assert.equal(el('requestUpgrade').hidden,true)
+      await el('requestUpgrade').onclick()
+      assert.ok(!calls.includes('install_update'))
+      if (host === 'workbuddy') assert.deepEqual(calls,['check_release'])
+      assert.match(el('updateHostLink').href, /https:/)
+      el('previewFeedback').onclick()
+      const field = el('feedbackDraft')
+      assert.match(field.value,/Plugin version · 0\.8\.2/)
+      assert.match(field.value,/Steps to reproduce/)
+      assert.doesNotMatch(field.value,/SENSITIVE_SYMBOL|internal-ref|private-key/)
+      field.value += 'User reproduction'
+      await el('copyFeedback').onclick()
+      assert.match(field.value,/User reproduction/)
+      assert.equal(field.selectionEnd, field.value.length)
+    } finally { f.window.close() }
+  }
 })
 
 test('saved Key discovery asks before reuse and respects existing settings', () => {

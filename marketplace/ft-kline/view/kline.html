@@ -138,7 +138,7 @@
   [data-settings-section="updates"][data-upgrade] { color:var(--accent); font-weight:600; }
   #settingsSectionUpdates [hidden] { display:none!important; }
   #settingsSectionUpdates .settings-provider-persist { margin-top:10px; }
-  #updateRequestText { padding:8px; border:1px solid var(--border); border-radius:6px; }
+  #feedbackDraft { padding:8px; border:1px solid var(--border); border-radius:6px; }
   .settings-toggle { width: 30px; min-width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif; font-size: 26px; line-height: 1; }
   .workspace-bar {
     display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 6px 12px;
@@ -1392,25 +1392,29 @@
           <label class="settings-provider-persist"><input type="checkbox" id="autoReleaseCheck"><span data-i18n="autoReleaseCheck">自动检查稳定版</span></label>
           <div class="settings-info-hint" data-i18n="autoReleaseHint"></div>
           <div class="settings-provider-actions">
-            <button type="button" class="btn primary" id="requestUpgrade" hidden data-i18n="requestUpgrade">请助手升级</button>
+            <button type="button" class="btn primary" id="requestUpgrade" hidden>升级</button>
             <button id="checkReleaseBtn" type="button" class="btn primary" data-i18n="checkRelease">检查更新</button>
-            <button id="copyUpdateRequest" class="btn" type="button" data-i18n="copyUpdate">复制升级请求</button>
             <a id="latestReleaseLink" class="btn" href="https://github.com/FtShare-Lab/SuperKLine/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="latestRelease">最新稳定版</a>
           </div>
           <div class="settings-info-hint" role="status" id="releaseStatus"></div>
           <div class="settings-info-hint" role="status" id="updateCopyStatus"></div>
-          <textarea id="updateRequestText" aria-label="SuperKLine" readonly hidden rows="5" style="width:100%;font:inherit;color:inherit;background:var(--bg)"></textarea>
-          <div id="upgradeApproval" class="settings-provider-actions" hidden>
-            <button type="button" class="btn primary" id="sendUpgrade" data-i18n="sendUpgrade">发送到当前对话</button>
-            <button type="button" class="btn" id="cancelUpgrade" data-i18n="cancelUpgrade">取消</button>
-          </div>
+          <p class="settings-info-hint" id="updateInstallation"></p>
+          <a id="updateHostLink" class="btn" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="settings-info-hint" data-i18n="updateDescription" data-settings-copy="updateDescription">在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。</div><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="settingsChangelog">更新日志</a></div></div>
         </section>
         <section class="settings-section" id="settingsSectionHelp" hidden>
           <div class="settings-help"><div class="help-popover" id="helpPopover" role="document" aria-label="使用帮助"></div></div>
         </section>
         <section class="settings-section" id="settingsSectionFeedback" hidden>
-          <div class="settings-info"><p class="settings-info-hint" data-i18n="feedbackChecklist">附上版本、复现步骤和截图，请隐去 API Key。</p><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/issues/new" target="_blank" rel="noopener noreferrer" data-i18n="feedbackOpen">提交反馈</a></div><div class="settings-info-hint" data-i18n="feedbackPrivacy">在 GitHub 提交，不会自动上传本机数据。</div></div>
+          <div class="settings-info"><p class="settings-info-hint" data-i18n="feedbackPrivacy"></p>
+            <div class="settings-provider-actions">
+              <button id="previewFeedback" class="btn primary" type="button"></button>
+              <button id="copyFeedback" class="btn" type="button" hidden></button>
+              <a class="btn" href="https://github.com/FtShare-Lab/SuperKLine/issues/new" target="_blank" rel="noopener noreferrer" data-i18n="feedbackOpen">提交反馈</a>
+            </div>
+            <textarea id="feedbackDraft" hidden rows="12" spellcheck="false" style="width:100%;font:inherit;color:inherit;background:var(--bg)"></textarea>
+            <div id="feedbackStatus" class="settings-info-hint" role="status" aria-live="polite"></div>
+          </div>
         </section>
         <section class="settings-section" id="settingsSectionTheme" hidden>
           <div class="settings-row"><label class="settings-row-label" for="themeToggle"><span data-i18n="themeCurrent">当前主题</span></label><select class="settings-language-select" id="themeToggle" aria-label="主题"><option value="host" data-i18n="followHost">跟随宿主（默认）</option><option value="light" data-i18n="themeLight">浅色</option><option value="dark" data-i18n="themeDark">深色</option></select></div>
@@ -2519,16 +2523,7 @@ Object.assign(UI_COPY.zh, {
   "directScope": "未检测表示尚未验证直连接口。通过已授权的 FtShare MCP 导入行情无需再填 Key。导入不会配置直连，图内刷新使用插件自己的数据源。",
   "autoReleaseCheck": "自动检查稳定版",
   "autoReleaseHint": "开图时每天最多向 GitHub 检查一次。发现新版时提醒，安装需确认。",
-  "requestUpgrade": "请助手升级",
-  "sendUpgrade": "发送到当前对话",
-  "cancelUpgrade": "取消",
-  "reviewUpgrade": "确认后将把下方升级请求发到当前对话。",
-  "upgradeSent": "已提交请求。请等待助手反馈，重启后核对版本。",
-  "upgradeUnknown": "未确认发送结果。请先查看对话，避免重复升级。",
   "autoSaveFailed": "无法保存自动检查设置，仍可手动检查。",
-  "copyUpdate": "复制升级请求",
-  "updateCopied": "已复制，粘贴到当前应用的新对话即可。",
-  "updateManual": "剪贴板不可用，请复制下方文字到新对话。",
   "checkRelease": "检查更新",
   "latestRelease": "查看稳定版",
   "releaseChecking": "正在查询 GitHub…",
@@ -2601,16 +2596,7 @@ Object.assign(UI_COPY.en, {
   "directScope": "Untested means the direct connection has not been checked. Importing candles from an authorized FtShare MCP requires no additional key. Refresh uses the chart’s own provider.",
   "autoReleaseCheck": "Check for stable releases automatically",
   "autoReleaseHint": "Check GitHub when a chart opens, at most once a day. Installation requires confirmation.",
-  "requestUpgrade": "Ask to upgrade",
-  "sendUpgrade": "Send to this chat",
-  "cancelUpgrade": "Cancel",
-  "reviewUpgrade": "Review the upgrade request before sending it to this chat.",
-  "upgradeSent": "Request sent. Check the assistant’s reply and verify the version after restart.",
-  "upgradeUnknown": "Delivery unconfirmed. Check the chat before retrying.",
   "autoSaveFailed": "Could not save your preference. Manual checks are still available.",
-  "copyUpdate": "Copy upgrade prompt",
-  "updateCopied": "Copied. Paste into a new chat in this app.",
-  "updateManual": "Clipboard unavailable. Copy the text below into a new chat.",
   "checkRelease": "Check for updates",
   "latestRelease": "View stable release",
   "releaseChecking": "Checking GitHub…",
@@ -11859,17 +11845,62 @@ function settingsText(key) {
   return t(key);
 }
 let releaseState = "", releaseTag = "", releaseCheckedAt = null;
+let updateSource = "", installingUpdate = false, stagedVersion = "", rolledBackFrom = "";
+const UPDATE_TEXT = {
+  zh: {upgrade:"升级", guide:"查看宿主更新指引", managed:"独立安装 · 下载校验后切换。重连后核对运行版本。",
+    unknown:"本地包或来源未识别。请到原安装来源更新；不会覆盖宿主包或源码目录。",
+    marketSource:"由宿主或市场管理。请在宿主的已安装插件中更新。",
+    staging:"正在下载并校验更新…", staged:"已准备 v{version}。请重新连接插件，再核对运行版本。",
+    failed:"更新未切换，当前安装仍可用。", rolledBack:"v{version} 启动失败，已恢复上一版。", unknownResult:"未收到更新结果。请重连后核对版本。",
+    previewFeedback:"预览诊断草稿", copyFeedback:"复制草稿", copied:"诊断草稿已复制。", select:"已选中草稿，可手动复制。",
+    draftLabel:"可编辑的诊断草稿", currentVersion:"插件版本", hostVersion:"宿主版本", host:"宿主",
+    updateSource:"安装来源", releaseCheck:"更新检查", steps:"复现步骤", expected:"预期结果", actual:"实际结果",
+    removePrivate:"提交前请检查草稿，移除个人信息、密钥、股票数据及你不希望公开的内容。", notChecked:"未检查"},
+  en: {upgrade:"Upgrade", guide:"Host update guide", managed:"Standalone install · Download, verify and stage the release. Reconnect to check the running version.",
+    unknown:"Local package or unknown source. Update through the original source. Host packages and source trees are protected.",
+    marketSource:"Managed by the host or marketplace. Update under Installed plugins.",
+    staging:"Downloading and verifying the update…", staged:"v{version} is staged. Reconnect the plugin and check the running version.",
+    failed:"The update was not activated. Your current installation is still available.", rolledBack:"v{version} failed to start. The previous release was restored.", unknownResult:"The update result is unknown. Reconnect and check the version.",
+    previewFeedback:"Preview diagnostic draft", copyFeedback:"Copy draft", copied:"Diagnostic draft copied.", select:"Draft selected. Copy it manually.",
+    draftLabel:"Editable diagnostic draft", currentVersion:"Plugin version", hostVersion:"Host version", host:"Host",
+    updateSource:"Installation source", releaseCheck:"Release check", steps:"Steps to reproduce", expected:"Expected result", actual:"Actual result",
+    removePrivate:"Review the draft before posting. Remove personal information, keys, market data and anything you do not want to share.", notChecked:"Not checked"}
+};
+const updateText = key => (UPDATE_TEXT[viewLanguage] || UPDATE_TEXT.en)[key];
+const updateHost = () => window.__FT_KLINE_APP__
+  ? (window.__FT_KLINE_APP__.workBuddy ? "WorkBuddy" : "Codex") : "DeepSeek Harness";
+function updateGuide() {
+  const host = updateHost();
+  if (host === "WorkBuddy") {
+    return "https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Plug-In";
+  }
+  const english = viewLanguage === "en";
+  const anchor = host === "Codex"
+    ? (english ? "updates-and-migration" : "更新与旧安装迁移")
+    : (english ? "get-started-with-dsh" : "开始使用-dsh-版");
+  return "https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide" + (english ? ".en" : "") + ".md#" + anchor;
+}
+function installationCopy() {
+  return updateText(updateSource === "managed" ? "managed" :
+    updateSource === "unmanaged" ? "unknown" : "marketSource");
+}
+
 function renderReleaseStatus() {
   const label = document.getElementById("releaseStatus");
   if (!label) return;
   const upgrade = releaseState === "releaseNew";
   const checked = upgrade || releaseState === "releaseCurrent";
-  const copy = document.getElementById("copyUpdateRequest");
   const ask = document.getElementById("requestUpgrade");
-  ask.hidden = !upgrade || !window.__FT_KLINE_APP__?.sendUpgradeRequest;
-  copy.hidden = releaseState === "releaseCurrent" || releaseState === "releaseChecking";
-  if (copy.hidden) previewUpgrade(false);
-  copy.classList.toggle("primary", upgrade && ask.hidden);
+  const guide = document.getElementById("updateHostLink");
+  const managed = updateSource === "managed";
+  ask.hidden = !managed || !upgrade || stagedVersion === releaseTag;
+  ask.textContent = updateText("upgrade");
+  ask.disabled = installingUpdate;
+  guide.hidden = managed;
+  guide.href = updateGuide();
+  guide.textContent = updateText("guide");
+  document.getElementById("updateInstallation").textContent = installationCopy() +
+    (rolledBackFrom ? " " + updateText("rolledBack").replace("{version}", rolledBackFrom) : "");
   for (const el of document.querySelectorAll('#settingsBtn,[data-settings-section="updates"]')) {
     el.toggleAttribute("data-upgrade", upgrade);
   }
@@ -11906,6 +11937,9 @@ async function checkRelease(automatic = false) {
     if (app) {
       release = await app.action("check_release", {mode:automatic ? "automatic" : "manual"});
       if (typeof release?.enabled === "boolean") toggle.checked = release.enabled;
+      if (["managed", "host_market", "unmanaged"].includes(release?.update_source)) updateSource = release.update_source;
+      rolledBackFrom = /^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(release?.update_rolled_back_from)
+        ? release.update_rolled_back_from : "";
       if (!release?.ok) throw Error();
       if (automatic && !toggle.checked) { releaseState = ""; return; }
     } else if (!release) {
@@ -11958,49 +11992,70 @@ function startReleaseChecks() {
   }
   if (!releaseState) void checkRelease(true);
 }
-function upgradePrompt() {
+async function performUpgrade() {
   const app = window.__FT_KLINE_APP__;
-  const host = app ? (app.workBuddy ? "WorkBuddy" : "Codex") : "DeepSeek Harness";
-  return viewLanguage === "en"
-    ? `Check the installed SuperKLine plugin in ${host}. Use its original installation source to update to the latest stable version, keeping watchlists, settings and drawings. Do not uninstall, install a duplicate or access keys. If the source is unclear, stop and explain. Ask before restarting and verify the installed version afterward.`
-    : `请检查 ${host} 已安装的 SuperKLine，通过原安装来源更新到最新稳定版，保留自选、设置和绘图。不卸载、不重复安装、不读取密钥。来源不明确时停下说明。重启前先询问，更新后核对实际版本。`;
-}
-function previewUpgrade(show) {
-  const field = document.getElementById("updateRequestText");
-  field.value = show ? upgradePrompt() : "";
-  field.hidden = !show;
-  document.getElementById("upgradeApproval").hidden = !show;
-  document.getElementById("updateCopyStatus").textContent = show ? t("reviewUpgrade") : "";
-}
-async function sendUpgrade() {
-  const app = window.__FT_KLINE_APP__;
-  const button = document.getElementById("requestUpgrade");
-  const prompt = upgradePrompt();
-  if (!app?.sendUpgradeRequest || button.disabled || releaseState !== "releaseNew" ||
-      document.getElementById("upgradeApproval").hidden || document.getElementById("updateRequestText").value !== prompt) return;
-  button.disabled = true;
-  previewUpgrade(false);
   const status = document.getElementById("updateCopyStatus");
+  if (updateSource !== "managed" || installingUpdate || !app || releaseState !== "releaseNew" || stagedVersion === releaseTag) return;
+  const version = releaseTag;
+  installingUpdate = true;
+  status.textContent = updateText("staging");
+  renderReleaseStatus();
   try {
-    const reply = await app.sendUpgradeRequest(prompt);
-    if (reply?.isError) throw Error();
-    status.textContent = t("upgradeSent");
-  } catch { status.textContent = t("upgradeUnknown"); }
-}
-async function copyUpdateRequest() {
-  previewUpgrade(false);
-  const prompt = upgradePrompt();
-  const field = document.getElementById("updateRequestText");
-  const status = document.getElementById("updateCopyStatus");
-  field.hidden = true;
-  try {
-    await window.navigator.clipboard.writeText(prompt);
-    status.textContent = t("updateCopied");
+    const outcome = await app.action("install_update", {target_version:version}, 120000);
+    if (outcome?.ok && outcome.phase === "staged" && outcome.version === version) {
+      stagedVersion = version;
+      status.textContent = updateText("staged").replace("{version}", version);
+    } else {
+      const zh = viewLanguage === "zh";
+      const reason = {
+        release_checksum_mismatch: zh ? "校验失败。" : "Checksum mismatch.",
+        release_changed: zh ? "稳定版本已变更，请重新检查。" : "The stable release changed. Check again.",
+        update_busy: zh ? "另有更新正在进行。" : "Another update is in progress."
+      }[outcome?.error];
+      status.textContent = (reason ? reason + " " : "") + updateText("failed");
+    }
   } catch {
-    field.value = prompt;
-    field.hidden = false;
+    status.textContent = updateText("unknownResult");
+  } finally {
+    installingUpdate = false;
+    renderReleaseStatus();
+  }
+}
+function previewDiagnosticDraft() {
+  const field = document.getElementById("feedbackDraft");
+  const copy = document.getElementById("copyFeedback");
+  if (field.hidden) {
+    const semver = /^\d{1,8}\.\d{1,8}\.\d{1,8}(?:-[a-z0-9.-]{1,36})?$/i;
+    const version = document.getElementById("settingsVersionValue").textContent.trim();
+    const hostVersion = window.__FT_KLINE_APP__?.hostVersion || "";
+    // Export only expected product fields. Do not read chart, provider,
+    // credential, conversation or browser state for a feedback draft.
+    const state = ["releaseCurrent", "releaseNew", "releaseFailed"].includes(releaseState)
+      ? t(releaseState) : updateText("notChecked");
+    field.value = [
+      "### SuperKLine", "- " + updateText("host") + " · " + updateHost(),
+      ...(semver.test(hostVersion) ? ["- " + updateText("hostVersion") + " · " + hostVersion] : []),
+      "- " + updateText("currentVersion") + " · " + (semver.test(version) ? version : "—"),
+      "- " + updateText("updateSource") + " · " + installationCopy(),
+      "- " + updateText("releaseCheck") + " · " + state,
+      "", "### " + updateText("steps"), "", "### " + updateText("expected"), "", "### " + updateText("actual"), ""
+    ].join("\n");
+  }
+  field.hidden = copy.hidden = false;
+  field.focus();
+  document.getElementById("feedbackStatus").textContent = updateText("removePrivate");
+}
+async function copyDiagnosticDraft() {
+  const field = document.getElementById("feedbackDraft");
+  if (field.hidden) return;
+  const status = document.getElementById("feedbackStatus");
+  try {
+    await window.navigator.clipboard.writeText(field.value);
+    status.textContent = updateText("copied");
+  } catch {
+    field.focus();
     field.select();
-    status.textContent = t("updateManual");
+    status.textContent = updateText("select");
   }
 }
 function renderSettingsPresentation() {
@@ -12015,10 +12070,14 @@ function renderSettingsPresentation() {
   const check = document.getElementById("checkReleaseBtn");
   if (check) check.onclick = () => checkRelease();
   document.getElementById("autoReleaseCheck").onchange = setAutomaticReleaseCheck;
-  document.getElementById("requestUpgrade").onclick = () => previewUpgrade(true);
-  document.getElementById("cancelUpgrade").onclick = () => previewUpgrade(false);
-  document.getElementById("sendUpgrade").onclick = sendUpgrade;
-  document.getElementById("copyUpdateRequest").onclick = copyUpdateRequest;
+  document.getElementById("requestUpgrade").onclick = performUpgrade;
+  const preview = document.getElementById("previewFeedback");
+  const copy = document.getElementById("copyFeedback");
+  preview.textContent = updateText("previewFeedback");
+  preview.onclick = previewDiagnosticDraft;
+  copy.textContent = updateText("copyFeedback");
+  copy.onclick = copyDiagnosticDraft;
+  document.getElementById("feedbackDraft").setAttribute("aria-label", updateText("draftLabel"));
   renderReleaseStatus();
   const guide = document.getElementById("settingsGuideLink");
   if (guide) guide.href = `https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md`;

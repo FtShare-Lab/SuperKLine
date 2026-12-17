@@ -703,7 +703,7 @@ if not IS_CLI:
             return result(status, "get_chart_edit_status ok")
         except Exception as exc: return failure(exc)
 
-    APP_ACTIONS = frozenset({"check_release", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
+    APP_ACTIONS = frozenset({"check_release", "install_update", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
                              "symbol_directory", "watchlist_get", "watchlist_save", "fetch_market_ticker", "scan_kline", "drawing_templates", "price_alerts", "workbench_apply_template",
                              "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
@@ -886,8 +886,25 @@ if not IS_CLI:
                 with _session_credential(context_ref): data = fetch_candles(**arguments)
             elif action == "check_release":
                 _app_context(arguments, app_instance)
-                from codex_runtime import release_checks
+                from codex_runtime import managed_update, release_checks
                 data = await release_checks.check(WORKBUDDY, arguments, _latest_release)
+                host = "workbuddy" if WORKBUDDY else "codex"
+                package_root = Path(__file__).resolve().parent
+                managed = managed_update.installation(host, package_root)
+                if managed:
+                    data["update_source"] = "managed"
+                    rollback = managed[1].get("rolled_back_from")
+                    if isinstance(rollback, str):
+                        data["update_rolled_back_from"] = rollback
+                else:
+                    cache = Path.home() / (".workbuddy" if WORKBUDDY else ".codex") / "plugins"
+                    data["update_source"] = "host_market" if package_root.is_relative_to(cache) else "unmanaged"
+            elif action == "install_update":
+                _app_context(arguments, app_instance)
+                from codex_runtime import managed_update
+                host = "workbuddy" if WORKBUDDY else "codex"
+                data = await asyncio.to_thread(managed_update.update, host, Path(__file__).resolve().parent,
+                                               arguments.get("target_version"))
             elif action == "data_source_status":
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)
