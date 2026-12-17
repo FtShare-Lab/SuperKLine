@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "superkline",
   "version": "0.8.2",
-  "description": "免费行情数据 / Free market data. 在 Codex 边聊边看日 K、对比股票，让 AI 画支撑位或趋势通道，随时修改或撤销。免费覆盖依公开源与账号权限而定。 Open daily charts beside your Codex chat, compare stocks, and ask AI to draw levels or channels you can edit or undo. Free coverage depends on public sources and account access.",
+  "description": "Free market data for daily charts. Compare stocks and ask AI to draw support levels or trend channels. Edit or undo drawings as you work. Free coverage depends on public sources and account access.",
   "extensions": {
     "com.openai": {
       "mcpApps": {
@@ -15,15 +15,16 @@
       },
       "interface": {
         "displayName": "Super K-Line",
-        "shortDescription": "免费行情数据 · Free market data",
+        "shortDescription": "Free market data",
         "developerName": "FtShare-Lab",
         "category": "Productivity",
         "websiteURL": "https://github.com/FTShare-Lab/SuperKLine",
         "composerIcon": "./assets/superkline-market.png",
         "logo": "./assets/superkline-market.png",
         "defaultPrompt": [
-          "比较招商银行和平安银行最近一个月的走势，在图上标出关键价位。"
-        ]
+          "Compare JPMorgan Chase and Bank of America over the past month and mark key levels on the chart."
+        ],
+        "longDescription": "Free market data for daily charts. Compare stocks and ask AI to draw support levels or trend channels. Edit or undo drawings as you work. Free coverage depends on public sources and account access."
       }
     }
   },
