@@ -17,6 +17,13 @@ function isRetiredLink(u) {
     || u.hostname === 'market.ft.tech' && /^\/gateway\/doc(?:\/|$)/.test(u.pathname)
 }
 
+function validAttribution(params) {
+  const allowed = ['utm_source', 'utm_medium', 'utm_campaign']
+  return params.get('utm_source') === 'dsh_kline'
+    && allowed.every(key => params.getAll(key).length === 1 && params.get(key).trim())
+    && [...params.keys()].every(key => !/^utm_/i.test(key) || allowed.includes(key))
+}
+
 export function referralLinkIssues(text, format = 'markdown') {
   // Code examples and old release records document historical/base URLs;
   // inspect actual navigable links rather than changing API/dependency URLs.
@@ -32,16 +39,14 @@ export function referralLinkIssues(text, format = 'markdown') {
   for (const value of links) {
     const u = new URL(value)
     if (isRetiredLink(u) || u.protocol !== 'https:' || u.username || u.password || u.port
-        || u.searchParams.getAll('utm_source').length !== 1 || u.searchParams.get('utm_source') !== 'dsh_kline'
-        || ['utm_medium', 'utm_campaign', 'utm_content'].some(k => !u.searchParams.get(k))) issues.push(value)
+        || !validAttribution(u.searchParams)) issues.push(value)
     if (u.hostname === 'ftai.chat' && u.pathname === '/login' && u.searchParams.has('redirect_uri')) {
       try {
         let target = u.searchParams.get('redirect_uri')
         if (!/^https?:\/\//i.test(target)) target = decodeURIComponent(target)
         const redirect = new URL(target)
         if (redirect.origin !== 'https://ftai.chat' || redirect.pathname !== '/api-keys'
-            || redirect.searchParams.getAll('utm_source').length !== 1 || redirect.searchParams.get('utm_source') !== 'dsh_kline'
-            || ['utm_medium', 'utm_campaign', 'utm_content'].some(k => !redirect.searchParams.get(k))) issues.push(value)
+            || !validAttribution(redirect.searchParams)) issues.push(value)
       } catch { issues.push(value) }
     }
   }
@@ -66,7 +71,7 @@ export async function checkFtshareLinks(root = fileURLToPath(new URL('..', impor
     links += result.links
     issues.push(...result.issues.map(value => `${file}: ${value}`))
   }
-  if (!links || issues.length) throw Error(`FtShare links must use current destinations and carry utm_source=dsh_kline and all four UTM fields:\n${issues.join('\n')}`)
+  if (!links || issues.length) throw Error(`FtShare links must use current destinations and carry utm_source=dsh_kline with only utm_medium and utm_campaign as additional UTM fields:\n${issues.join('\n')}`)
   return { files: files.length, links }
 }
 

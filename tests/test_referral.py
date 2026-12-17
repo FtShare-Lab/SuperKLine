@@ -7,12 +7,12 @@ from tools.fetch import FT_CONTRACTS, ftshare_contract_status
 
 def test_referral_labels_preserve_queries_and_leave_api_requests_unchanged():
     for campaign in ["dsh", "codex", "workbuddy"]:
-        url = urlsplit(ftshare_referral_url("https://ftai.chat/?keep=1&utm_source=old&utm_source=other#plans", campaign=campaign))
+        url = urlsplit(ftshare_referral_url("https://ftai.chat/?keep=1&utm_source=old&utm_source=other&utm_content=old#plans", campaign=campaign))
         query = parse_qs(url.query)
         assert query["utm_source"] == ["dsh_kline"]
         assert query["utm_medium"] == ["AI"]
         assert query["utm_campaign"] == [campaign]
-        assert query["utm_content"] == ["capabilities-doc"]
+        assert set(query) == {"utm_source", "utm_medium", "utm_campaign", "keep"}
         assert query["keep"] == ["1"] and url.fragment == "plans"
     for raw in ["https://market.ft.tech/gateway/api/v4/market/data/stock-realtime-minute-kline", "https://market.ft.tech/gateway/", "https://ftai.chat/ftshare-gateway/mcp", "https://ftai.chat/ftshare-gateway/api/v1/market/data/stock-candlesticks", "https://ftai.chat.evil.test/ftshare", "https://ftai.chat@evil.test/", "https://gu.qq.com/"]:
         assert ftshare_referral_url(raw) == raw

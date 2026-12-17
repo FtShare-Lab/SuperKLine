@@ -17,7 +17,7 @@ function verify(raw, host) {
   assert.deepEqual(u.searchParams.getAll('utm_source'), ['dsh_kline'])
   assert.equal(u.searchParams.get('utm_medium'), 'AI')
   assert.equal(u.searchParams.get('utm_campaign'), host)
-  assert.ok(u.searchParams.get('utm_content'))
+  assert.deepEqual([...u.searchParams.keys()].filter(k => /^utm_/i.test(k)).sort(), ['utm_campaign', 'utm_medium', 'utm_source'])
   return u
 }
 
@@ -29,15 +29,12 @@ test('all three hosts tag website, login return, docs, SDK/MCP and static fallba
     const a = api(host, links)
     a.syncFtshareReferralLink()
     for (const l of links) verify(l.href, host)
-    for (const entry of ['header', 'settings', 'welcome', 'help', 'market_footer']) {
-      assert.equal(verify(a.ftshareWebsiteUrl(entry), host).pathname, '/')
-      const login = verify(a.ftshareAccountUrl(entry), host)
-      const profile = verify(decodeURIComponent(login.searchParams.get('redirect_uri')), host)
-      assert.equal(profile.pathname, '/api-keys')
-      assert.equal(profile.searchParams.get('utm_content'), entry)
-    }
+    assert.equal(verify(a.ftshareWebsiteUrl(), host).pathname, '/')
+    const login = verify(a.ftshareAccountUrl(), host)
+    const profile = verify(decodeURIComponent(login.searchParams.get('redirect_uri')), host)
+    assert.equal(profile.pathname, '/api-keys')
     for (const u of [a.FTSHARE_SDK_URL, a.FTSHARE_MCP_URL, a.FTSHARE_DOCS_URL]) verify(u, host)
-    const replaced = verify(a.ftshareReferralUrl('https://ftai.chat/?utm_source=github&utm_source=old&keep=1#plans', 'help'), host)
+    const replaced = verify(a.ftshareReferralUrl('https://ftai.chat/?utm_source=github&utm_source=old&utm_content=old&keep=1#plans'), host)
     assert.equal(replaced.searchParams.get('keep'), '1'); assert.equal(replaced.hash, '#plans')
   }
 })
@@ -52,7 +49,7 @@ test('new and legacy human destinations share canonical URLs without touching da
     ['https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3', 'https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3'],
     ['https://market.ft.tech/gateway/doc/p/pb8eizu3', 'https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3'],
   ]) {
-    const result = verify(a.ftshareReferralUrl(`${input}?keep=1#section`, 'help'), 'dsh')
+    const result = verify(a.ftshareReferralUrl(`${input}?keep=1#section`), 'dsh')
     assert.equal(result.origin + result.pathname, expected)
     assert.equal(result.searchParams.get('keep'), '1')
     assert.equal(result.hash, '#section')
@@ -82,27 +79,33 @@ test('dynamic source links are tagged without altering other providers or data A
     'https://ftai.chat/ftshare-gateway/api/v1/market/data/stock-candlesticks', 'https://ftai.chat/ftshare-gateway/mcp',
     'https://market.ft.tech/gateway/', 'https://gu.qq.com/', 'https://ftai.chat.evil.test/ftshare',
     'https://ftai.chat@evil.test/ftshare', 'https://github.com/FTShare-Lab/FTShare-MCP-other']) {
-    assert.equal(a.ftshareReferralUrl(raw, 'help'), raw)
+    assert.equal(a.ftshareReferralUrl(raw), raw)
   }
 })
 
 test('build guard rejects tagged retired destinations and nested old login returns', () => {
-  const tags = 'utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=help'
+  const tags = 'utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh'
   for (const old of ['https://ftai.chat/ftshare', 'https://ftai.chat/me/profile', 'https://market.ft.tech/gateway/doc/p/pb8eizu3']) {
     assert.equal(referralLinkIssues(`[old](${old}?${tags})`).issues.length, 1)
   }
-  const login = new URL(api('dsh').ftshareAccountUrl('help'))
+  const login = new URL(api('dsh').ftshareAccountUrl())
+  for (const extra of ['utm_content=old', 'utm_medium=AI', 'utm_campaign=dsh']) {
+    const target = `https://ftai.chat/api-keys?${tags}&${extra}`
+    assert.equal(referralLinkIssues(`[Key](${target})`).issues.length, 1)
+    login.searchParams.set('redirect_uri', encodeURIComponent(target))
+    assert.equal(referralLinkIssues(`<a href="${login}">Key</a>`, 'html').issues.length, 1)
+  }
   login.searchParams.set('redirect_uri', encodeURIComponent(`https://ftai.chat/me/profile?${tags}`))
   assert.equal(referralLinkIssues(`<a href="${login}">Key</a>`, 'html').issues.length, 1)
-  assert.equal(referralLinkIssues(`<a href="${api('dsh').ftshareAccountUrl('help')}">Key</a>`, 'html').issues.length, 0)
+  assert.equal(referralLinkIssues(`<a href="${api('dsh').ftshareAccountUrl()}">Key</a>`, 'html').issues.length, 0)
 })
 
 test('build-time guard rejects missing, duplicate or foreign source labels across human-facing links', async () => {
   for (const raw of ['https://ftai.chat/', 'https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3',
-    'https://github.com/FTShare-Lab/FTShare-MCP?utm_source=other&utm_medium=AI&utm_campaign=dsh&utm_content=help']) {
+    'https://github.com/FTShare-Lab/FTShare-MCP?utm_source=other&utm_medium=AI&utm_campaign=dsh']) {
     assert.equal(referralLinkIssues(`[FtShare](${raw})`).issues.length, 1)
   }
-  const valid = api('dsh').ftshareWebsiteUrl('help')
+  const valid = api('dsh').ftshareWebsiteUrl()
   assert.equal(referralLinkIssues(`[FtShare](${valid})`).issues.length, 0)
   assert.equal(referralLinkIssues(`<a href="${valid}&utm_source=other">Key</a>`, 'html').issues.length, 1)
   assert.equal(referralLinkIssues('<script>window.open("https://ftai.chat/")</script>', 'html').issues.length, 1)

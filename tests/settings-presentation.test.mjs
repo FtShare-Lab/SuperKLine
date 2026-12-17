@@ -14,7 +14,7 @@ function fixture(app = false, url = 'http://localhost/') {
   const UI_COPY = runInNewContext(copy + '\nUI_COPY')
   const ctx = {window, document:window.document, UI_COPY, viewLanguage:'zh',
     escapeHtml:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
-    ftshareWebsiteUrl:entry=>`https://ftai.chat/?utm_source=dsh_kline&utm_campaign=${app?'codex':'dsh'}&utm_content=${entry}`,
+    ftshareWebsiteUrl:()=>`https://ftai.chat/?utm_source=dsh_kline&utm_medium=AI&utm_campaign=${app?'codex':'dsh'}`,
     refreshDataSourceStatus:()=>Promise.resolve(), monitorRuntimeEnvironment:()=>{},
   }
   ctx.t = key=>UI_COPY[ctx.viewLanguage][key] || key

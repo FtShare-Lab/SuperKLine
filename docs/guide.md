@@ -205,7 +205,7 @@ DSH 中安装了 FtShare 设置插件时，宿主会把设置里的 Key 发布�
 
 主题和语言默认跟随 dsh 宿主，可在 **设置 → 主题/语言** 中改为手动选择；随时可切回“跟随宿主（默认）”。
 
-[FtShare 的“免费版”接口](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=guide-zh-docs)仍需注册并配置 API Key。完全不配置 Key 时，部分 A 股历史日 K 可尝试 BaoStock 备用源，港美股日 K 可尝试腾讯，部分大盘指数也有独立免费备用行情；分钟线、新闻等能力仍取决于来源与权限。已有的合规 K 线数据（包括宿主提供的标准 OHLCV）仍可用于本地指标计算与绘图。遇到限流、权限不足或上游暂不可用，界面会说明实际原因和数据来源。
+[FtShare 的“免费版”接口](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)仍需注册并配置 API Key。完全不配置 Key 时，部分 A 股历史日 K 可尝试 BaoStock 备用源，港美股日 K 可尝试腾讯，部分大盘指数也有独立免费备用行情；分钟线、新闻等能力仍取决于来源与权限。已有的合规 K 线数据（包括宿主提供的标准 OHLCV）仍可用于本地指标计算与绘图。遇到限流、权限不足或上游暂不可用，界面会说明实际原因和数据来源。
 
 ## 插件更新失败
 
@@ -266,7 +266,7 @@ FtShare 只是默认适配器，不是分析引擎的前提。调用方可以把
 
 ## FtShare 官网来源归因
 
-官网入口为 `https://ftai.chat/`，API Key 管理与登录回跳统一进入 `https://ftai.chat/api-keys`，沿用 FT 金融工作台的 UTM 约定：`utm_source=dsh_kline`、`utm_medium=AI`。DSH 界面使用 `utm_campaign=dsh`，Codex App 使用 `utm_campaign=codex`；`utm_content` 区分 `settings`、`help`、`readme-zh` 与 `readme-en`。README 作为 DSH 产品入口保留 `dsh` campaign。
+官网入口为 `https://ftai.chat/`，API Key 管理与登录回跳统一进入 `https://ftai.chat/api-keys`，沿用 FT 金融工作台的 UTM 约定：`utm_source=dsh_kline`、`utm_medium=AI`。DSH 界面使用 `utm_campaign=dsh`，Codex App 使用 `utm_campaign=codex`，WorkBuddy 使用 `utm_campaign=workbuddy`。README 作为 DSH 产品入口保留 `dsh` campaign。
 
 这些参数随用户主动打开官网的链接发送，不包括 Key、标的、对话或用户标识，也不发起后台统计请求。是否展示访问或注册归因，取决于 FtShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
 
