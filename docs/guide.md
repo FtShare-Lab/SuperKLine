@@ -6,11 +6,12 @@
 
 ## WorkBuddy
 
-[安装方式](../README.md#workbuddy-desktop插件市场)适用于包含 WorkBuddy 入口的版本。请在插件和手动连接器中选择一种，避免重复连接。
+[安装方式](../README.md#workbuddy-desktop插件市场)从 `test` 分支的本地市场开始。添加市场后，点 **FtShare → Super K-Line → 安装**。已有手动连接器的用户可先保留配置并停用连接器，再启用市场插件。
 
 - **使用已有行情**。可直接说「用 FtShare 看招商银行最近的日线，帮我画一条支撑线」。WorkBuddy 可以把已授权的 FtShare MCP 行情传给 SuperKLine。连接器保管自己的凭据。导入图代表当时的快照，图内刷新走插件直连。直连显示「未检测」不影响已导入的行情。
 - **保存一次 Key**。使用插件直连时，可在任一宿主的 SuperKLine 设置中保存。其他宿主开图发现本机配置后，点「查看来源」，选择来源并确认。每个接收方独立授权，共用来源账号额度。「设置 → 数据源」可撤销。临时 Key 和第三方插件配置不参加发现。
-- **边聊边画**。开图会请求展开右栏，对话卡片折叠后仍可点摘要展开。未自动打开时点箭头。切回任务后若右栏空白，点「恢复图表」或在右栏「＋」重选原图。也可以请助手在本任务恢复原图，不要重复提交画线。
+- **边聊边画**。开图会请求展开右栏。未自动打开时点箭头。若返回任务后右栏空白，或重启后原标签未打开，从原任务的「查看所有产物」重选图表。有效快照会恢复已有行情和确认过的画线。
+- **主题**。WorkBuddy 5.13.2 会通知图表浅色或深色模式，Super K-Line 使用内置对应色板。图表设置可手动选主题。
 - **更新**。打开「设置 → 版本与更新」。市场版从 WorkBuddy 的已安装插件页更新，设置内有宿主指引链接。独立受管版发现新版后点一次「升级」，完成后重连并核对实际运行版本。
 - **反馈**。打开「设置 → 反馈 → 预览诊断草稿」，补充复现步骤、预期和实际结果，再复制到 GitHub。草稿只带宿主与插件版本、安装来源和更新检查状态。
 
@@ -33,16 +34,15 @@ Codex 插件目录中的显示名为 **Super K-Line**，安装标识为 `superkl
 ### 安装、启动与验证
 
 1. 先安装 Git、Node.js **22.19+**、Python **3.11+** 和支持插件的 Codex。Windows 推荐启用 Python Launcher；不要求 Git Bash 或 WSL。
-2. 在终端执行下面两条命令。第一条添加公开源并跟随经过 CI 验证的 `main`；第二条安装并启用插件：
+2. 在终端粘贴以下一行，添加 `main` 上的公开源并安装插件。
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
 
 3. 重新打开 Codex，然后说“打开招商银行日 K，显示数据来源”。首次准备期间可先查询“检查 超级K线助手 运行状态”。桌面端可展开图表卡片，搜索、切换标的并使用绘图工作台；CLI 只返回数据和分析。
 
-添加源后，也可以重新打开桌面应用，在插件页面选择 **FtShare → Super K-Line** 安装。可用下面的命令检查源和插件列表：
+添加源后，也可在桌面端选择 **FtShare → Super K-Line** 安装，或使用 [README 中的 Codex 安装地址](../README.md#codex)。可用以下命令检查源和插件列表。
 
 ```bash
 codex plugin marketplace list

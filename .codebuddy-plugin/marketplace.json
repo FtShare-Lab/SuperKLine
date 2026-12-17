@@ -8,8 +8,8 @@
     {
       "name": "superkline",
       "version": "0.8.2",
-      "description": "免费行情数据 · Super K-Line 在 WorkBuddy 右栏对比多股、画线和撤销，支持批量巡检。可导入已授权的 FtShare MCP 行情。免费覆盖依公开源和账号权限而定。",
-      "description_en": "Free market data · Compare stocks, draw and undo in the WorkBuddy panel, scan symbols or import authorized FtShare MCP candles. Free coverage depends on public sources and account access.",
+      "description": "免费行情数据。用 WorkBuddy 在右栏看日 K、对比多股、画线和撤销，也可批量巡检或导入已授权的 FtShare MCP 行情。免费覆盖依公开源和账号权限而定。",
+      "description_en": "Free market data. Open daily charts in the WorkBuddy right panel, compare stocks, draw and undo, scan symbols, or import candles from an authorized FtShare MCP connection. Free coverage depends on public sources and account access.",
       "source": "./marketplace/workbuddy"
     }
   ]

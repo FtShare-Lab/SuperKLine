@@ -12,7 +12,11 @@
 
 **npm 安装名为 `superkline`，最新正式版本见上方 npm 与 Release 徽章。** 公开市场迁移仍待上线，已经安装 `@ftshare-lab/dsh-kline` 的用户请保留原插件，等待原条目的迁移提示，不要安装第二份。可查看[旧用户迁移说明与验收步骤](docs/superkline-migration.md)。
 
-**快速安装：** 在 DSH Desktop 的插件页输入 `superkline`。也可[复制 AI 安装提示](#安装)。
+| 桌面宿主 | 最短安装路径 |
+| --- | --- |
+| DeepSeek Harness | [在插件页添加 `superkline`](#deepseek-harness-desktop推荐) |
+| Codex | [复制一条命令，添加 FtShare 市场并安装](#codex) |
+| WorkBuddy | [导入本地测试市场，再点安装](#workbuddy-desktop插件市场) |
 
 [![开发版中的上证指数日 K 与指标](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
@@ -153,13 +157,13 @@ Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS
 
 ### DeepSeek Harness Desktop（推荐）
 
-打开 **插件 → 添加插件**，输入下面的包名，安装并启用，按提示重启：
+打开 **插件 → 添加插件**，粘贴下面的 npm 包名，确认安装并启用。宿主提示重启时再重启。
 
 ```text
 superkline
 ```
 
-#### AI 一键安装（复制提示）
+#### 让 Agent 安装（复制提示）
 
 也可以把下面这段话复制到 DSH 对话，让 Agent 帮你安装：
 
@@ -171,20 +175,19 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 
 **旧包用户：** 已安装 `@ftshare-lab/dsh-kline` 或金融工作台组合包的用户，请通过原条目或组合包更新，不要另装第二份。见[升级指引](docs/superkline-migration.md)。
 
-安装后，点击右侧**蜡烛图按钮**，或发送「打开招商银行日 K」。也可从右侧工作台 **＋ → 超级K线助手** 打开；默认方式可在 **设置 → 图表界面** 调整。
+安装后，点击右侧**蜡烛图按钮**，或发送「打开招商银行日 K」。也可从右侧工作台 **＋ → 超级K线助手** 打开，默认入口可在 **设置 → 图表界面** 调整。已经从宿主市场安装的用户可在 **插件市场 → 已安装** 查看更新。
 
 [![在 DSH Desktop 工作台标签中打开上证指数日 K](docs/images/superkline/workbench.png)](docs/images/superkline/workbench.png)
 
 ### Codex
 
-在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到 **Codex → 这台电脑**，检查本地 MCP 工具目录。此时换 Key 无法解决工具加载问题。若工具已列出但返回 `runtime_preparing`，请等待依赖就绪后重试只读请求。已提交或结果未知的绘图先查询状态。参见[上游反馈](https://github.com/openai/codex/issues/68527)。
-
-在终端添加插件源并安装：
+安装 Node.js 22.19+ 和 Python 3.11+ 后，把这一行复制到终端。它会添加 FtShare 市场并从 `main` 安装正式插件。
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
+
+若已添加 FtShare 市场，可在 Codex 的 **Plugins** 中选择 **Super K-Line → Install**。也可将 `codex://plugins/install/superkline?marketplace=ftshare` 粘贴到浏览器地址栏，打开 Codex 的安装确认页。该地址依赖已添加的市场源。[Codex 安装链接说明](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
 **让 Agent 代装：** 也可复制以下提示到支持插件管理的 Codex：
 
@@ -192,13 +195,19 @@ codex plugin add superkline@ftshare
 请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 superkline@ftshare。已有则更新；若仍是旧标识 ft-kline，先按仓库迁移说明切换，仅启用一份并保留现有配置。需要授权或重启时提示我。
 ```
 
-重新打开 Codex，请求「打开招商银行日 K」。插件版首次开图会在支持 fullscreen 的 Codex 桌面端请求展开，右栏与对话卡片由宿主管理。自定义 MCP 可将 FT_KLINE_CODEX_SURFACE 设为 panel 启用，inline 保留手动展开。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
+在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。正式版 0.8.2 可点击图卡的展开箭头。当前 `test` 候选版首次开图会自动请求右栏，已在 Codex 桌面验收展开后内嵌图卡会收起。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
+
+在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到本机 Codex 检查 MCP 工具目录。返回 `runtime_preparing` 时，等待依赖就绪后重试只读请求。绘图结果未知时先查状态。[上游反馈](https://github.com/openai/codex/issues/68527)
 
 ### WorkBuddy Desktop（插件市场）
 
+**当前入口是本地测试市场。** `main` 尚未提供 WorkBuddy 市场清单。首次需添加本地市场，之后在宿主内点击安装。
+
 1. 安装 Node.js 22.19+ 和 Python 3.11+。若已手动配置本项目的 `superkline` 连接器，请先停用它，保留原配置。独立的 FtShare 行情连接器可以继续使用。
-2. 在「专家·技能·连接器 → 技能 → Plugins」点击市场列表右侧的「＋」。测试版请下载并解压本仓库的 `test` 分支，添加包含 `.codebuddy-plugin/marketplace.json` 的仓库根目录。默认分支包含该清单后才可直接添加 `FtShare-Lab/SuperKLine`。
+2. [下载并解压 `test` 分支](https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip)。在 **专家·技能·连接器 → 技能 → Plugins** 点击市场列表旁的 **＋**，添加包含 `.codebuddy-plugin/marketplace.json` 的仓库根目录。
 3. 选择 `ftshare`，安装 `superkline`，详情中应有技能和 `ft-kline` MCP 服务。新建任务说「用 Super K-Line 打开紫金矿业日线 60 根」。首次使用需联网准备依赖。若只发现技能而没有 ft-kline 工具，完全退出 WorkBuddy 后重新打开并新建任务。插件与手动入口共用 WorkBuddy 的本机保存设置。
+
+市场安装从 WorkBuddy 已安装插件页管理。托管独立安装可在图表的 **设置 → 版本与更新** 准备升级，下次重连启用新版。[安装来源与升级说明](docs/guide.md)
 
 导入已有行情时，`analyze_kline_rows` 的 `time` 支持 Unix 秒，非分钟线也支持 `YYYY-MM-DD`（按东八区零点解析）。使用 `compact=true` 保留图表并返回根数、末收和来源，跳过未指定的指标与计算。
 
@@ -217,7 +226,9 @@ node scripts/run-workbuddy.mjs --config
 
 第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
 
-在 WorkBuddy 5.13.1 桌面端可先使用基础行情，或在图表设置中输入 FtShare Key。可试「用 superkline 打开 600519 日线 60 根」。新分析图默认尝试自动展开到原生右栏，对话内折叠为摘要。未能展开时保留主图和「右侧展开」箭头。右栏打开后，点击对话中的摘要可还原内嵌图表。仅在收到 `ui_receipt=rendered` 后确认绘图渲染，未收到时先查状态。未声明 MCP Apps 的客户端仅提供行情、分析和巡检。
+在 WorkBuddy 5.13.2 桌面端可先用基础行情，或在图表设置中配置 FtShare Key。可试「用 Super K-Line 打开 600519 日线 60 根」。新图会尝试自动展开到原生右栏，未展开时可点图卡箭头。画线后以图表的渲染回执为准，等待确认时可查询状态。未声明 MCP Apps 的客户端提供行情、分析和巡检。
+
+**主题与恢复：** WorkBuddy 5.13.2 会通知图表浅色或深色模式，图表按对应的内置色板显示。重启后若右栏没有打开，在原任务的「查看所有产物」中选原图，有效快照会恢复行情和画线。[桌面验收记录](https://github.com/FtShare-Lab/SuperKLine/blob/test/docs/workbuddy-acceptance.md)
 
 WorkBuddy 切回任务后若只剩空白标签，点右栏「＋」打开新标签页，从列表重新选择对应图表（如 `reopen_chart`）。如果仍然空白或重启后找不到条目，在原任务里说「用 superkline 重新打开原图，保留画线」。插件通过 `reopen_chart` 恢复本机有效快照中的行情与已确认画线，不更新行情。需要原图引用，无法仅凭股票代码恢复。
 
@@ -253,8 +264,9 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 | 宿主 | 交互图表与手动绘图 | 自然语言绘图 | 行情与结构化分析 |
 | --- | --- | --- | --- |
 | DSH Desktop / Web | 支持 | 支持 | 支持 |
-| Codex 桌面版 | 在应用卡片内使用 | 支持 | 支持 |
+| Codex 桌面版 | 对话图卡和原生右栏 | 支持 | 支持 |
 | Codex CLI | 不提供画布 | 不落图 | 支持 |
+| WorkBuddy 桌面版 | 对话图卡和原生右栏 | 支持，按回执确认 | 支持 |
 
 更多用法见[完整指南](docs/guide.md)。
 

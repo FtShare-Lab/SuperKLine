@@ -6,11 +6,12 @@
 
 ## WorkBuddy
 
-[Installation options](../README.en.md#workbuddy-desktop-plugin-marketplace) apply to builds with WorkBuddy support. Choose one installation method to avoid duplicate connections.
+[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts with the local marketplace from the `test` branch. After adding it, choose **FtShare → Super K-Line → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
 
 - **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
 - **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.
-- **Keep chatting while you draw.** The chart requests the right panel on open. Click the arrow if necessary. Click the collapsed summary to expand the inline chart. If a restored tab is blank, use Recover chart, select the original chart under +, or ask the assistant to reopen it in the original task.
+- **Keep chatting while you draw.** The chart requests the right panel on open. Click the arrow if needed. If the panel is blank or the tab stays closed after restarting, select the chart in **View all artifacts** in the original task. A valid snapshot restores the candles and confirmed drawings.
+- **Theme.** WorkBuddy 5.13.2 reports light or dark mode, and Super K-Line uses its corresponding built-in palette. You can also pick a theme in chart settings.
 - **Updates.** Open Settings → Version and updates. For a marketplace install, use WorkBuddy’s Installed plugins page. Settings links to the host’s update guide. For a managed standalone install, click Upgrade once, reconnect, and check the running version.
 - **Feedback.** Open Settings → Feedback → Preview diagnostic draft. Fill in the steps, expected result and actual result. Review and copy the draft before posting on GitHub. The draft includes only host and plugin versions, installation source and release check status.
 
@@ -33,16 +34,15 @@ The plugin displays as **Super K-Line**. The installation ID is `superkline` in 
 ### Install and verify
 
 1. Install Git, Node.js **22.19+**, Python **3.11+**, and a Codex client supporting plugins. Enable Python Launcher on Windows; Git Bash and WSL are unnecessary.
-2. Run these commands. The first adds the source and follows CI-validated `main`; the second installs and enables the plugin:
+2. Paste this line into a terminal to add the public marketplace from `main` and install the plugin.
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
 
 3. Reopen Codex and ask for a daily chart and its data source. During first-time preparation, ask to check Super K-Line runtime status. Desktop users can expand the chart card, search symbols and use the drawing workbench; CLI returns data and analysis.
 
-After adding the source, you can also reopen the desktop app and select **FtShare → Super K-Line** in the Plugins page. Inspect the source and available plugins with:
+After adding the source, select **FtShare → Super K-Line** in the desktop Plugins page or use the [Codex install address in the README](../README.en.md#codex). Inspect the source and available plugins with these commands.
 
 ```bash
 codex plugin marketplace list

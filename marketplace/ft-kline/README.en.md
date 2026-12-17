@@ -12,7 +12,11 @@ Without a key, public sources cover selected A-share, Hong Kong and US historica
 
 **Install from npm as `superkline`; the npm and Release badges above show the latest published version.** Public market migration is pending rollout. Existing `@ftshare-lab/dsh-kline` users should keep their installation and wait for the migration offer, without adding a second copy. See the [upgrade procedure and test coverage](docs/superkline-migration.md#english).
 
-**Quick install:** Enter `superkline` on the DSH Desktop plugin page, or [copy the AI installation prompt](#install).
+| Desktop host | Quickest install |
+| --- | --- |
+| DeepSeek Harness | [Add `superkline` on the Plugins page](#deepseek-harness-desktop-recommended) |
+| Codex | [Copy one command to add the FtShare marketplace and install](#codex) |
+| WorkBuddy | [Import the local test marketplace, then select Install](#workbuddy-desktop-plugin-marketplace) |
 
 [![Shanghai Composite daily candles and indicators in Super K-Line](docs/images/superkline/en/chart.png)](docs/images/superkline/en/chart.png)
 
@@ -153,7 +157,7 @@ Market values reflect the local DSH Desktop session at capture time.
 
 ### DeepSeek Harness Desktop (recommended)
 
-Open **Plugins → Add plugin**, enter the package name below, install and enable it, then restart when prompted:
+Open **Plugins → Add plugin**, paste the npm package name below, and confirm the installation. Enable it and restart if prompted.
 
 ```text
 superkline
@@ -171,20 +175,19 @@ The agent needs plugin-management or terminal access. Complete installation conf
 
 **Existing users:** If you use `@ftshare-lab/dsh-kline` or the financial-workbench bundle, update through its existing entry or bundle rather than adding a second copy. See the [upgrade guide](docs/superkline-migration.md).
 
-After installation, click the **candlestick button** or ask “Open China Merchants Bank's daily chart.” The right sidebar's **+ → Super K-Line** also opens the chart; choose your preferred entry under **Settings → Chart interface**.
+After installation, click the **candlestick button** or ask “Open China Merchants Bank's daily chart.” The right sidebar's **+ → Super K-Line** also opens the chart. Choose your preferred entry under **Settings → Chart interface**. For a marketplace installation, check **Plugin Market → Installed** for updates.
 
 [![Super K-Line with the Shanghai Composite open in a DSH Desktop workspace tab](docs/images/superkline/en/workbench.png)](docs/images/superkline/en/workbench.png)
 
 ### Codex
 
-If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer before changing credentials. If tools already return `runtime_preparing`, wait for setup and retry a read. Check uncertain edits before retrying. See the [upstream report](https://github.com/openai/codex/issues/68527).
-
-Add the plugin source and install from a terminal:
+Install Node.js 22.19+ and Python 3.11+, then paste this line into a terminal. It adds the FtShare marketplace and installs the stable plugin from `main`.
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
+
+If you already added the FtShare marketplace, open **Plugins** in Codex and choose **Super K-Line → Install**. You can also paste `codex://plugins/install/superkline?marketplace=ftshare` into your browser's address bar to open the Codex installation flow for the configured marketplace. [Codex install links](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
 **Ask your agent to install it:** Paste this into a Codex session with plugin-management access:
 
@@ -192,17 +195,21 @@ codex plugin add superkline@ftshare
 Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install superkline@ftshare. Update an existing installation; if it still uses ft-kline, follow the repository migration notes and enable only one copy. Preserve existing settings. Tell me when approval or a restart is needed.
 ```
 
-Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
+Start a new local Codex chat and ask “Open China Merchants Bank's daily chart.” In stable 0.8.2, select the chart card's expand arrow to open the right panel. The `test` build requests the panel on the first chart and was verified to collapse the inline chart when Codex expands it. Custom MCP connections can set `FT_KLINE_CODEX_SURFACE` to `panel` for automatic requests or `inline` for manual expansion. If you still use `ft-kline`, follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to keep a single active installation.
 
-The Codex plugin requests fullscreen once on a new chart when supported. Codex controls panel placement and inline collapse. Custom MCP servers can set FT_KLINE_CODEX_SURFACE to panel or inline.
+If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer. On `runtime_preparing`, wait for setup and retry the read. Check the status of an uncertain edit before retrying. [Upstream report](https://github.com/openai/codex/issues/68527)
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-minute bars also accept `YYYY-MM-DD` (midnight UTC+08:00). Set `compact=true` to keep the chart, count, last close and source while skipping default indicators and metrics.
+**The current entry is a local test marketplace.** The WorkBuddy marketplace manifest is available on `test`. Add the marketplace once, then select Install in WorkBuddy.
 
 1. Install Node.js 22.19+ and Python 3.11+. Disable any manual `superkline` connector for this project first. Keep its settings and any independent FtShare data connector.
-2. Open Experts · Skills · Connectors → Skills → Plugins. Click + beside the marketplaces. For testing, extract the `test` branch and add the repository root containing `.codebuddy-plugin/marketplace.json`. Use `FtShare-Lab/SuperKLine` directly only once the default branch includes this manifest.
+2. [Download and extract the `test` branch](https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip). Open **Experts · Skills · Connectors → Skills → Plugins**, select **+** beside the marketplaces, and add the repository root containing `.codebuddy-plugin/marketplace.json`.
 3. Choose `ftshare` and install `superkline`. Check for the skill and the `ft-kline` MCP server. Start a new task and ask “Open 60 daily bars for 601899.SH with Super K-Line.” First use downloads dependencies. The plugin and manual launcher use the same local WorkBuddy settings.
+
+Manage marketplace installations from WorkBuddy's Installed plugins page. Managed standalone installations can stage an update under **Settings → Version & updates** and load it on reconnect. [Installation sources and updates](docs/guide.en.md)
+
+For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-minute bars also accept `YYYY-MM-DD` at midnight UTC+08:00. Set `compact=true` to keep the chart, count, last close and source while skipping default indicators and metrics.
 
 WorkBuddy prefers matching fresh bars in the current task or a query through an authorized FtShare MCP when available. If only the skill appears, restart WorkBuddy and open a new task. For example, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
 
@@ -217,7 +224,9 @@ node scripts/run-workbuddy.mjs --config
 
 The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
 
-On WorkBuddy Desktop 5.13.1, start with basic quotes or enter an FtShare Key in chart settings. Try “Open 60 daily bars for 600519 with superkline”. New charts request the right panel automatically and fold the inline card. If unavailable, use Expand on the inline chart. Click the summary to restore the inline chart. If switching tasks disconnects the chart, reopen it and check the drawings. Check status for `ui_receipt=rendered` before confirming rendering. Clients without MCP Apps get data, analysis and scans only.
+On WorkBuddy Desktop 5.13.2, start with basic quotes or configure an FtShare key in chart settings. Try “Open 60 daily bars for 600519 with Super K-Line.” New charts request the right panel automatically. You can also select the arrow on the inline chart. Check the chart receipt before confirming a drawing rendered. Clients without MCP Apps provide quotes, analysis and scans.
+
+**Theme and recovery.** WorkBuddy 5.13.2 reports light or dark mode, and the chart selects its built-in palette for that mode. If the panel stays closed after restarting, select the original chart in **View all artifacts** in the original task. A valid snapshot restores the candles and drawings. [Desktop acceptance record](https://github.com/FtShare-Lab/SuperKLine/blob/test/docs/workbuddy-acceptance.md)
 
 If a chart tab is blank after switching WorkBuddy tasks, click **+** in the right panel and select the chart entry (such as `reopen_chart`) from the new tab. If the panel stays blank or the entry is missing after a restart, ask in the original task, “Use superkline to reopen the original chart with my drawings.” With the original chart reference and a valid local snapshot, `reopen_chart` restores saved prices and confirmed drawings without refreshing quotes. A ticker alone cannot identify the chart.
 
@@ -253,8 +262,9 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 | Host | Interactive chart and manual drawing | Chat-driven drawing | Quotes and structured analysis |
 | --- | --- | --- | --- |
 | DSH Desktop / Web | Yes | Yes | Yes |
-| Codex Desktop | Inside an App card | Yes | Yes |
+| Codex Desktop | Inline chart card and native right panel | Yes | Yes |
 | Codex CLI | No canvas | No chart writes | Yes |
+| WorkBuddy Desktop | Inline chart card and native right panel | Yes, with rendering receipt | Yes |
 
 See the [full guide](docs/guide.en.md) for more options.
 

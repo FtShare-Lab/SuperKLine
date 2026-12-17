@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "superkline",
   "version": "0.8.2",
-  "description": "免费行情数据 / Free market data for daily charts. Compare stocks and scan symbols in Codex. Draw and undo on Desktop. Free coverage depends on public sources and account access.",
+  "description": "免费行情数据 / Free market data for daily charts. Open charts in Codex Desktop’s right panel, compare stocks, and draw or undo with your agent. Scan symbols from Codex Desktop or CLI. Free coverage depends on public sources and account access.",
   "extensions": {
     "com.openai": {
       "mcpApps": {
