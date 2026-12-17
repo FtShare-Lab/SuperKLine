@@ -192,6 +192,14 @@ Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and ins
 
 Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
 
+### WorkBuddy Desktop (plugin marketplace)
+
+1. Install Node.js 22.19+ and Python 3.11+. Disable any manual `superkline` connector for this project first. Keep its settings and any independent FtShare data connector.
+2. Open Experts · Skills · Connectors → Skills → Plugins. Click + beside the marketplaces. For testing, extract the `test` branch and add the repository root containing `.codebuddy-plugin/marketplace.json`. Use `FtShare-Lab/SuperKLine` directly only once the default branch includes this manifest.
+3. Choose `ftshare` and install `superkline`. Check for the skill and the `ft-kline` MCP server. Start a new task and ask “Open 60 daily bars for 601899.SH with Super K-Line.” First use downloads dependencies. The plugin and manual launcher use the same local WorkBuddy settings.
+
+When an authorized FtShare MCP or skill has returned complete candles, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
+
 ### WorkBuddy Desktop (local custom connector)
 
 Keep the source folder or extracted FtShare MCP ZIP containing the WorkBuddy launcher. The npm package is for DeepSeek Harness. Install Node.js 22.19+ and Python 3.11+, then run these commands in the folder.

@@ -34,7 +34,7 @@ def ftshare_referral_url(value: str, *, campaign: str = "dsh", content: str = "c
                  if k not in {"utm_source", "utm_medium", "utm_campaign", "utm_content"}]
         query.extend([
             ("utm_source", "dsh_kline"), ("utm_medium", "AI"),
-            ("utm_campaign", "codex" if campaign == "codex" else "dsh"),
+            ("utm_campaign", campaign if campaign in ("codex", "workbuddy") else "dsh"),
             ("utm_content", content if re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", content) else "capabilities-doc"),
         ])
         return urlunsplit((url.scheme, netloc, path, urlencode(query), url.fragment))

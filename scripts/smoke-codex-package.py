@@ -30,6 +30,14 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         entry = config["mcpServers"]["superkline"]
         assert entry["type"] == "stdio" and len(entry["args"]) == 1 and Path(entry["args"][0]).samefile(launcher) and "env" not in entry
         command = [entry["command"], *entry["args"]]
+        if (destination / ".codebuddy-plugin/plugin.json").is_file():
+            manifest = json.loads((destination / ".codebuddy-plugin/plugin.json").read_text(encoding="utf-8"))
+            assert manifest["name"] == "superkline" and manifest["mcpServers"] == "./.mcp.json"
+            assert manifest["skills"] == "./skills" and (destination / "skills/superkline/SKILL.md").is_file()
+            servers = json.loads((destination / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+            assert servers == {"ft-kline": {"type": "stdio", "command": "node",
+                                              "args": ["${CODEBUDDY_PLUGIN_ROOT}/scripts/run-workbuddy.mjs"]}}
+            command = [node, servers["ft-kline"]["args"][0].replace("${CODEBUDDY_PLUGIN_ROOT}", str(destination))]
     full_workbuddy = workbuddy and "--workbuddy-runtime" in sys.argv[2:]
     if full_workbuddy and not desktop:
         subprocess.run([*command, "--bootstrap-runtime"], cwd=destination, env=prepared_env,
@@ -92,7 +100,8 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert health["client"] == ("desktop" if desktop else "cli")
         rows = [{"time": 1700000000 + i * 86400, "open": 100 + i, "high": 102 + i,
                  "low": 99 + i, "close": 101 + i, "volume": 1000 + i} for i in range(40)]
-        chart = request("tools/call", {"name": "analyze_kline_rows", "arguments": {"symbol": "TEST.X", "rows": rows, "limit": 30}})
+        chart = request("tools/call", {"name": "analyze_kline_rows", "arguments": {"symbol": "TEST.X", "rows": rows, "limit": 30, "data_source": "ftshare-mcp"}})
+        assert chart["structuredContent"]["source"] == "ftshare-mcp" and chart["structuredContent"]["count"] == 30
         assert not chart.get("isError") and chart["structuredContent"]["chart_ready"] is desktop
         if desktop:
             context_ref = chart["structuredContent"]["context_ref"]
@@ -167,11 +176,20 @@ def main() -> int:
         else:
             with zipfile.ZipFile(archive) as package:
                 package.extractall(destination)
-        for required in ("plugin.json", ".codex-plugin/plugin.json", "mcp.json", ".mcp.json", "codex_server.py", "codex_runtime/state.py"):
+        wb_plugin = "--workbuddy-plugin" in sys.argv[2:]
+        manifests = (".codebuddy-plugin/plugin.json",) if wb_plugin else ("plugin.json", ".codex-plugin/plugin.json", "mcp.json")
+        for required in (*manifests, ".mcp.json", "codex_server.py", "codex_runtime/state.py"):
             if not (destination / required).is_file(): raise SystemExit(f"missing packaged file: {required}")
             if not os.access(destination / required, os.R_OK): raise SystemExit(f"packaged file is not readable: {required}")
         for forbidden in ("chart_service.py", "server.py", "cordis.patch.yml"):
             if (destination / forbidden).exists(): raise SystemExit(f"DSH-only file leaked into Codex package: {forbidden}")
+        if wb_plugin:
+            assert "--workbuddy-runtime" in sys.argv[2:]
+            assert not (destination / ".codex-plugin").exists()
+            for desktop in (False, True):
+                probe_launcher(destination, dict(os.environ), desktop=desktop, workbuddy=True)
+            print("WorkBuddy marketplace plugin smoke passed")
+            return 0
         text = (destination / "mcp.json").read_text(encoding="utf-8")
         if "${PLUGIN_ROOT}/scripts/run-ft-kline.mjs" not in text: raise SystemExit("mcp.json does not use PLUGIN_ROOT")
         env = {key: value for key, value in os.environ.items() if key not in {"FTSHARE_API_KEY", "FTSHARE_API_KEY_FILE", "DSH_KLINE_SETTINGS_KEY_FILE", "DSH_KLINE_HOST_PID", "DSH_KLINE_RUNTIME_DIR", "DSH_KLINE_CACHE_DIR"}}

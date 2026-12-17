@@ -192,6 +192,14 @@ codex plugin add superkline@ftshare
 
 重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
 
+### WorkBuddy Desktop（插件市场）
+
+1. 安装 Node.js 22.19+ 和 Python 3.11+。若已手动配置本项目的 `superkline` 连接器，请先停用它，保留原配置。独立的 FtShare 行情连接器可以继续使用。
+2. 在「专家·技能·连接器 → 技能 → Plugins」点击市场列表右侧的「＋」。测试版请下载并解压本仓库的 `test` 分支，添加包含 `.codebuddy-plugin/marketplace.json` 的仓库根目录。默认分支包含该清单后才可直接添加 `FtShare-Lab/SuperKLine`。
+3. 选择 `ftshare`，安装 `superkline`，详情中应有技能和 `ft-kline` MCP 服务。新建任务说「用 Super K-Line 打开紫金矿业日线 60 根」。首次使用需联网准备依赖。插件与手动入口共用 WorkBuddy 的本机保存设置。
+
+已有 FtShare MCP 或技能返回完整行情时，可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
+
 ### WorkBuddy Desktop（本地自定义连接器）
 
 使用包含 WorkBuddy 入口的源码目录或解压后的 FtShare MCP 插件 ZIP。请保留该目录。DeepSeek Harness 的 npm 包继续用于 Harness。先安装 Node.js 22.19+ 和 Python 3.11+，在目录中执行以下命令。

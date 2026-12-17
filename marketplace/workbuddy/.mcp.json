@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "ft-kline": {
+      "command": "node",
+      "args": [
+        "${CODEBUDDY_PLUGIN_ROOT}/scripts/run-workbuddy.mjs"
+      ],
+      "type": "stdio"
+    }
+  }
+}

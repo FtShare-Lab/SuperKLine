@@ -58,6 +58,7 @@ export async function checkFtshareLinks(root = fileURLToPath(new URL('..', impor
     }
   }
   await walk('docs')
+  await walk('plugins/workbuddy/skills')
   let links = 0
   const issues = []
   for (const file of files) {

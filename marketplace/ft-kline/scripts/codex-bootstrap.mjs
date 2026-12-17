@@ -27,8 +27,8 @@ export function chartResource(workBuddy = false) {
   let html = readText('view/kline.html')
   if (workBuddy) {
     html = html.replace('id="settingsCodexHost">Codex Desktop', 'id="settingsCodexHost">WorkBuddy')
-      .replace('刷新 FtShare 插件源并更新，重新打开 Codex 后生效。', '更新本地插件目录后，在 WorkBuddy 中重新连接自定义连接器。')
-      .replace('Refresh the FtShare plugin source, update the plugin, then reopen Codex.', 'Update the local plugin folder and reconnect the custom connector in WorkBuddy.')
+      .replace('刷新 FtShare 插件源并更新，重新打开 Codex 后生效。', '在 WorkBuddy 插件市场更新插件，或更新手动安装目录并重连。')
+      .replace('Refresh the FtShare plugin source, update the plugin, then reopen Codex.', 'Update in WorkBuddy Plugins, or update the manual installation and reconnect.')
       .replaceAll('Codex 桌面版', 'WorkBuddy 桌面版').replaceAll('Codex Desktop displays', 'WorkBuddy Desktop displays')
       .replaceAll('在 Codex 中', '在 WorkBuddy 中').replaceAll('in Codex;', 'in WorkBuddy;')
       .replaceAll('Codex 模板', 'WorkBuddy 模板').replaceAll('Codex templates', 'WorkBuddy templates')
@@ -55,6 +55,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
     if (!workBuddy) return catalogs[mode].tools
     return catalogs[mode].tools.map(tool => {
       const copy = { ...tool, description: tool.description?.replaceAll('Codex', 'WorkBuddy') }
+      if (tool.name === 'analyze_kline_rows') copy.description = 'Chart existing candles from an authorized FtShare MCP or skill without copying credentials. Pass only ordered time (Unix seconds), open, high, low, close, volume rows with matching symbol, interval and adjustment. Set data_source to ftshare-mcp for FtShare MCP. Never invent missing bars.'
       if (tool.name === 'get_chart_edit_status') copy.description = 'Read status only. WorkBuddy may mount the edited card after the response. If pending, wait for the card to appear and recheck status once. Never reapply.'
       if (tool.name === 'get_chart_context') copy.description += ' For undo or redo after reopening, read drawing_history on the current chart. Use its fresh history_session and matching history_direction only when requested. Never reuse an old session.'
       if (tool.name === 'prepare_chart_edit') copy.description += ' For a user-specified horizontal price use only kind=horizontal_line, action=create, price and optional name. Omit all candidate fields, including user_confirmed_candidate.'

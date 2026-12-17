@@ -9,7 +9,7 @@ const runtime = html.slice(html.indexOf('const FTSHARE_SDK_URL'), html.indexOf('
 
 function api(host, links = []) {
   return runInNewContext(runtime + ';({ftshareReferralUrl,ftshareWebsiteUrl,ftshareAccountUrl,syncFtshareReferralLink,FTSHARE_SDK_URL,FTSHARE_MCP_URL,FTSHARE_DOCS_URL})', {
-    URL, window: { __FT_KLINE_APP__: host === 'codex' }, document: { querySelectorAll: () => links },
+    URL, window: { __FT_KLINE_APP__: host === 'workbuddy' ? { workBuddy:true } : host === 'codex' }, document: { querySelectorAll: () => links },
   })
 }
 function verify(raw, host) {
@@ -21,8 +21,8 @@ function verify(raw, host) {
   return u
 }
 
-test('both hosts tag website, login return, docs, SDK/MCP and static fallback entries', () => {
-  for (const host of ['dsh', 'codex']) {
+test('all three hosts tag website, login return, docs, SDK/MCP and static fallback entries', () => {
+  for (const host of ['dsh', 'codex', 'workbuddy']) {
     const links = [...html.matchAll(/<a\b[^>]*data-ftshare-entry="([^"]+)"[^>]*data-ftshare-destination="([^"]+)"[^>]*>/g)]
       .map(m => ({ dataset: { ftshareEntry: m[1], ftshareDestination: m[2] }, href: '' }))
     assert.ok(links.some(l => l.dataset.ftshareDestination === 'docs'))

@@ -6,7 +6,7 @@ from tools.fetch import FT_CONTRACTS, ftshare_contract_status
 
 
 def test_referral_labels_preserve_queries_and_leave_api_requests_unchanged():
-    for campaign in ["dsh", "codex"]:
+    for campaign in ["dsh", "codex", "workbuddy"]:
         url = urlsplit(ftshare_referral_url("https://ftai.chat/?keep=1&utm_source=old&utm_source=other#plans", campaign=campaign))
         query = parse_qs(url.query)
         assert query["utm_source"] == ["dsh_kline"]
@@ -35,8 +35,8 @@ def test_new_and_retired_human_links_share_current_destinations():
 
 def test_host_diagnostics_tag_only_documentation_without_rewriting_contracts():
     original = {name: spec["doc"] for name, spec in FT_CONTRACTS.items()}
-    for flag, campaign in [("0", "dsh"), ("1", "codex")]:
-        with patch.dict("os.environ", {"FT_KLINE_CODEX_MEMORY_ONLY": flag}):
+    for flag, campaign in [("0", "dsh"), ("1", "codex"), ("1", "workbuddy")]:
+        with patch.dict("os.environ", {"FT_KLINE_CODEX_MEMORY_ONLY": flag, "FT_KLINE_HOST": campaign}):
             status = ftshare_contract_status()
         for name, spec in status.items():
             if "/ftshare-gateway/doc/" in original[name]:

@@ -89,6 +89,10 @@ jobs:
         if: matrix.os == 'macos-latest' && matrix.python == '3.13'
         run: python scripts/smoke-codex-package.py release/ft-kline-v${{ steps.package.outputs.version }}.zip --workbuddy-runtime
 
+      - name: Exercise WorkBuddy marketplace skill and MCP launcher
+        if: matrix.python == '3.13'
+        run: python scripts/smoke-codex-package.py marketplace/workbuddy --workbuddy-plugin --workbuddy-runtime
+
       - name: Exercise standalone GitHub marketplace plugin
         run: python scripts/smoke-codex-package.py marketplace/ft-kline
 

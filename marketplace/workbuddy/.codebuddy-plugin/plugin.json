@@ -1,0 +1,18 @@
+{
+  "name": "superkline",
+  "version": "0.8.2",
+  "description": "免费行情数据 · Super K-Line 交互式 K 线、技术指标与自然语言画线。免费覆盖依公开源和账号权限而定。",
+  "description_en": "Free market data · Super K-Line interactive charts, indicators and natural-language drawing. Free coverage depends on public sources and account access.",
+  "author": {
+    "name": "FtShare-Lab",
+    "url": "https://github.com/FtShare-Lab/SuperKLine"
+  },
+  "keywords": [
+    "Super K-Line",
+    "FtShare",
+    "K线",
+    "charts"
+  ],
+  "mcpServers": "./.mcp.json",
+  "skills": "./skills"
+}

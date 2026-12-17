@@ -554,9 +554,12 @@ def _ftshare_market_api(timeout: float) -> Any:
 
 
 def _ftshare_contract_status() -> dict[str, dict[str, Any]]:
+    campaign = "codex" if os.environ.get("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"
+    if os.environ.get("FT_KLINE_HOST") == "workbuddy":
+        campaign = "workbuddy"
     return {
         name: {
-            "doc": ftshare_referral_url(spec["doc"], campaign="codex" if os.environ.get("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"),
+            "doc": ftshare_referral_url(spec["doc"], campaign=campaign),
             "tier": spec["tier"],
             "transport": _FTSHARE_TRANSPORT_STATE.get(name, {}).get("transport"),
             "last_ok": bool(_FTSHARE_TRANSPORT_STATE.get(name, {}).get("last_ok")),

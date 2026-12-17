@@ -11493,7 +11493,7 @@ function ftshareReferralUrl(value, entry = "settings") {
     const content = /^[a-z0-9][a-z0-9_-]{0,47}$/.test(entry) ? entry : "settings";
     url.searchParams.set("utm_source", "dsh_kline");
     url.searchParams.set("utm_medium", "AI");
-    url.searchParams.set("utm_campaign", window.__FT_KLINE_APP__ ? "codex" : "dsh");
+    url.searchParams.set("utm_campaign", window.__FT_KLINE_APP__?.workBuddy ? "workbuddy" : window.__FT_KLINE_APP__ ? "codex" : "dsh");
     url.searchParams.set("utm_content", content);
     return url.toString();
   } catch { return value; }
