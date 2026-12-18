@@ -258,15 +258,11 @@ def _bridge() -> str:
     if (payload?.symbol) {
       document.title = [...new Set([payload.name, payload.symbol, en ? 'Super K-Line' : '超级K线'].filter(Boolean))].join(' · ');
     }
-    const lines = payload?.chartCommands?.filter(c => c.type === 'DRAW_HORIZONTAL_LINE') || [];
-    const shapes = payload?.chartCommands?.filter(c => ['DRAW_AGENT_TREND_LINE','DRAW_AGENT_CHANNEL'].includes(c.type)) || [];
-    const confirmation = payload && payload === confirmedPayload
-      ? (payload === undoPayload ? (en ? 'Rendered · Undo available' : '已绘制 · 可撤销') : (en ? 'Rendered' : '已渲染'))
-      : payload && payload === pendingPayload ? (en ? 'Confirming' : '确认中') : '';
-    panelStatus.textContent = message || (confirmation ? confirmation + ' · ' : '') + snapshotLabel + (en ? 'Revision ' : '版本 ') + payload?.revision +
-      (lines.length ? ' · ' + lines.map(line => line.price).slice(0,2).join(', ') : '') +
-      (shapes.length ? ' · ' + shapes.length + (en ? ' trends/channels' : ' 条趋势线/通道') : '');
-    panelStatus.title = panelStatus.textContent;
+    const confirming = payload && payload === pendingPayload ? (en ? 'Confirming drawing' : '正在确认画线') : '';
+    const label = message || [snapshotLabel, confirming].filter(Boolean).join(' · ');
+    panelStatus.hidden = !label;
+    if (panelStatus.textContent !== label) panelStatus.textContent = label;
+    panelStatus.title = label;
   };
   // Schedule after each completed read. The shared view defines a global
   // setInterval for changing candle periods, so it is not a browser timer.
@@ -310,19 +306,19 @@ def _bridge() -> str:
         session: current.chart_session,
       });
       if (started !== epoch || !checkActive || document.hidden || current !== window.__DSH_CHART_SESSION__ || window.__DSH_KLINE_DISPOSED__) return;
-      if (!result?.ok) { foldInline(false); showPanelState('会话已断开 / Disconnected'); stopChecks(); return; }
+      const en = hostElement.lang.startsWith('en');
+      if (!result?.ok) { foldInline(false); showPanelState(en ? 'Chart disconnected' : '图表连接已断开'); stopChecks(); return; }
       const next = result.chart_payload;
       if (result.candidate_chart_session && next?.context_ref === current.context_ref) {
         mark('edit_observe_received', next.revision);
       }
-      const en = hostElement.lang.startsWith('en');
-      snapshotLabel = result.snapshot_warning ? (en ? 'Not saved · ' : '未保存 · ') :
-        result.restored_snapshot_at ? (en ? 'Snapshot · ' : '快照 · ') : '';
+      snapshotLabel = result.snapshot_warning ? (en ? 'Chart not saved' : '图表未保存') :
+        result.restored_snapshot_at ? (en ? 'Restored snapshot' : '已恢复快照') : '';
       if (panelButton && summary) {
         const badge = document.getElementById('wb-snapshot');
         if (badge) {
           badge.hidden = !snapshotLabel;
-          badge.textContent = snapshotLabel.replace(/ · $/, '');
+          badge.textContent = snapshotLabel;
           badge.title = result.restored_snapshot_at ? new Date(result.restored_snapshot_at * 1000).toLocaleString() : badge.textContent;
         }
       }
@@ -359,7 +355,13 @@ def _bridge() -> str:
           result.chart_session === window.__DSH_CHART_SESSION__?.chart_session) foldInline(true);
       else if (!result.panel_visible && Date.now() >= launchDeadline) foldInline(false);
       showPanelState();
-    } catch { if (started === epoch) { foldInline(false); showPanelState('同步中断 / Disconnected'); stopChecks(); } }
+    } catch {
+      if (started === epoch) {
+        foldInline(false);
+        showPanelState(hostElement.lang.startsWith('en') ? 'Chart sync interrupted' : '图表同步中断');
+        stopChecks();
+      }
+    }
     finally {
       // A suspended frame can lose an outstanding reply. Only the active
       // generation owns the timer, even if an older read eventually returns.
@@ -432,9 +434,11 @@ def _bridge() -> str:
     if (hostContext.displayMode === 'fullscreen') {
       panelStatus = document.createElement('span');
       panelStatus.className = 'wb-state';
+      panelStatus.hidden = true;
+      panelStatus.setAttribute?.('role', 'status');
       const recover = document.createElement('button');
       recover.type = 'button';
-      recover.className = 'wb-action';
+      recover.className = 'btn icon-btn';
       recover.title = hostElement.lang.startsWith('en') ? 'Recover chart' : '恢复图表';
       recover.setAttribute?.('aria-label', recover.title);
       recover.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7a6 6 0 1 1 1 4M2 2v5h5"/><path d="M5 10l2-2 2 1 2-3"/></svg>';
@@ -478,7 +482,7 @@ def _bridge() -> str:
           }
           if (live.chart_session !== chart.chart_session && confirmedSession !== live.chart_session) {
             confirmedSession = live.chart_session;
-            hint((en ? 'Open latest ' : '打开最新图 ') + live.symbol + ' · v' + live.revision);
+            hint((en ? 'Open latest chart · ' : '打开最新图表 · ') + live.symbol);
             return;
           }
           confirmedSession = null;
@@ -541,7 +545,7 @@ def _bridge() -> str:
       }
     };
   };
-  let confirmedPayload, pendingPayload, undoPayload;
+  let confirmedPayload, pendingPayload;
   const confirmEdit = async (payload, candidate, targets) => {
     if (!candidate || window.__DSH_CHART_SESSION__ !== payload) return;
     if (workBuddy && payload !== confirmedPayload) {
@@ -571,12 +575,15 @@ def _bridge() -> str:
       confirmedPayload = payload;
       if (workBuddy) {
         pendingPayload = null;
-        undoPayload = receipt.history_state === 'available' && receipt.history_session ? payload : null;
         showPanelState();
       }
       window.__DSH_KLINE_RECORD_DRAWING__?.(candidate, payload.drawing_history_event || null, payload.drawing_focus_ids || [], targets);
       if (receipt.drawing_history) window.restoreConfirmedHistory?.(receipt.drawing_history);
     } else {
+      if (workBuddy) {
+        pendingPayload = null;
+        showPanelState();
+      }
       window.drawingInteractionMessage?.(hostElement.lang.startsWith('en')
         ? 'Edit submitted. Reopen this chart and check the original status before editing again.'
         : '修改已提交，界面回执未确认。请重新打开原图并查询原操作状态，不要重复提交。');

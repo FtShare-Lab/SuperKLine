@@ -277,7 +277,7 @@ test('WorkBuddy fresh charts launch after rendering and only fold after the pane
     assert.ok(calls.filter(m=>m!==open).every(m=>!m.params?._meta?.workbuddy))
     live = {context_ref:'test',chart_session:'recent',symbol:'OTHER',revision:3}
     await panel.onclick()
-    assert.match(panel.dataset.hint,/OTHER.*3/)
+    assert.equal(panel.dataset.hint,'打开最新图表 · OTHER')
     const launches = () => calls.filter(m=>m.params?.arguments?.action==='open_panel')
     assert.equal(launches().length,1)
     await panel.onclick()
@@ -315,13 +315,18 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
       rendered.push(result.structuredContent.revision)
     },
     requestAnimationFrame:fn=>fn(),__DSH_KLINE_RENDERED__:()=>true}
-  const document = {readyState:'complete',createElement:()=>({dataset:{}}),querySelector:()=>({before(){}})}
+  const header = []
+  const document = {readyState:'complete',createElement:()=>({dataset:{}}),querySelector:()=>({before(...nodes){header.push(...nodes)}})}
   runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'panel'},console,
     setInterval:()=>assert.fail('the chart owns this name'), setTimeout(fn){timers.set(++serial,fn);return serial},
     clearTimeout:id=>timers.delete(id)})
   await window.__FT_KLINE_APP__.ready
   await window.__FT_KLINE_APP__.mounted()
   await new Promise(resolve=>setImmediate(resolve))
+  const status = header.find(node=>node.className==='wb-state')
+  assert.equal(status.hidden,true)
+  assert.equal(status.title,'')
+  assert.ok(header.some(node=>node.title==='恢复图表'))
   async function tick() {
     assert.equal(timers.size,1)
     const [[id,fn]]=timers
@@ -341,6 +346,7 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
   await tick()
   assert.deepEqual(rendered,[2,3])
   assert.deepEqual(receipts,[2,3])
+  assert.equal(status.hidden,true)
   // The native panel can be remounted with a much older, different stock.
   // Only an explicit current snapshot of this very same context may replace it.
   const restored = [], recovered = []
@@ -363,6 +369,8 @@ test('WorkBuddy native panel follows only committed revisions of its own chart a
     chart_payload:{...next.chart_payload,chart_session:'rotated'}}
   await tick()
   assert.deepEqual(recovered.at(-1),['redo',true])
+  assert.equal(status.hidden,false)
+  assert.equal(status.textContent,'已恢复快照')
   assert.deepEqual(receipts,[2,3])
   listeners.message({source:parent,data:{jsonrpc:'2.0',method:'ui/notifications/tool-result',params:{chart_payload:initial}}})
   assert.equal(window.__DSH_CHART_SESSION__.symbol,'OTHER')
