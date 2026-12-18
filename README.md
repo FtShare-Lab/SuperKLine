@@ -32,7 +32,7 @@
 请安装 superkline@ftshare。如果还没添加 ftshare 市场，先从 FtShare-Lab/SuperKLine 的 main 分支添加。
 ```
 
-已添加市场的用户也可直接选 **Plugins → Super K-Line → Install**。[手动安装说明](docs/guide.md#在-codex-中使用)
+已添加市场的用户也可直接选 **Plugins → Super K-Line → Install**。[桌面版安装指南](docs/guide.md#在-codex-中使用)
 
 ### WorkBuddy Desktop（插件市场）
 
@@ -118,7 +118,6 @@
 | DeepSeek Harness Desktop | 侧栏或工作台 | 自选分组跨对话保留。电脑未休眠且本地服务运行时可检查价格预警。 |
 | Codex 桌面版 | 本机对话与右栏 | 在对话中修改图形。图表和自选保留在当前连接中。 |
 | WorkBuddy 桌面版 | 先显示图卡，再请求右栏 | 回到原任务，可从「查看所有产物」重新打开已保存的图表。 |
-| Codex CLI | 文本和结构化数据 | 支持分析和巡检，无交互画布。 |
 
 ## 常见问题
 
@@ -171,13 +170,7 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 </details>
 
 <details>
-<summary>Codex · 手动安装与右栏排障</summary>
-
-安装 Node.js 22.19+ 和 Python 3.11+ 后，把这一行复制到终端。它会添加 FtShare 市场并从 `main` 安装正式插件。
-
-```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
-```
+<summary>Codex · 桌面版安装与右栏排障</summary>
 
 若已添加 FtShare 市场，可在 Codex 的 **Plugins** 中选择 **Super K-Line → Install**。也可将 `codex://plugins/install/superkline?marketplace=ftshare` 粘贴到浏览器地址栏，打开 Codex 的安装确认页。该地址依赖已添加的市场源。[Codex 安装链接说明](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 

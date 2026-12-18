@@ -44,43 +44,12 @@ Codex 插件目录中的显示名为 **Super K-Line**，安装标识为 `superkl
 
 ### 安装、启动与验证
 
-1. 先安装 Git、Node.js **22.19+**、Python **3.11+** 和支持插件的 Codex。Windows 推荐启用 Python Launcher；不要求 Git Bash 或 WSL。
-2. 在终端粘贴以下一行，添加 `main` 上的公开源并安装插件。
-
-```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
-```
-
-3. 重新打开 Codex，然后说“打开招商银行日 K，显示数据来源”。首次准备期间可先查询“检查 超级K线助手 运行状态”。桌面端可展开图表卡片，搜索、切换标的并使用绘图工作台；CLI 只返回数据和分析。
-
-添加源后，也可在桌面端选择 **FtShare → Super K-Line** 安装，或使用 [README 中的 Codex 安装地址](../README.md#codex)。可用以下命令检查源和插件列表。
-
-```bash
-codex plugin marketplace list
-codex plugin list --marketplace ftshare --available --json
-```
+1. 在 **Codex 桌面版 → 这台电脑** 新建对话，发送[安装请求](../README.md#codex)。已添加来源时，也可以直接选 **Plugins → Super K-Line → Install**。
+2. 新建本机对话，发送「打开招商银行日 K，显示数据来源」。如果右栏没有自动打开，点击图卡上的展开箭头。
 
 ### 更新与旧安装迁移
 
-以后更新时刷新已添加的源，再安装该源的当前版本，最后重新打开 Codex：
-
-```bash
-codex plugin marketplace upgrade ftshare
-codex plugin add superkline@ftshare
-```
-
 如果此前安装的是 `ft-kline@ftshare`、`ft-kline@ftshare-local` 或 ZIP 版 `superkline@ftshare-local`，请在插件页面停用旧安装，再启用 `superkline@ftshare`，避免同时加载两份工具。标识切换与固定旧标签的处理见[迁移说明](superkline-migration.md#codex-插件标识切换)。GitHub 源需要访问 GitHub；首次启动还需要联网下载 Python 依赖。
-
-### 固定版本 ZIP 安装
-
-如需固定在发布版本，也可从 [v0.8.2 发布页](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.2) 下载 `ft-kline-v0.8.2.zip` 和同名 SHA-256 文件，核对后解压到长期保留的目录。将下面路径换成实际解压目录；含空格时保留引号：
-
-```bash
-codex plugin marketplace add "/absolute/path/ft-kline-v0.8.2"
-codex plugin add ft-kline@ftshare-local
-```
-
-重新打开 Codex 后即可使用。ZIP 源标识为 `ftshare-local`，与公开 GitHub 源 `ftshare` 分开维护。DSH 沿用 `dsh-kline-v0.8.2.tgz` 安装包及下文的 DSH 安装方式。
 
 ### 首次准备与运行模式
 
@@ -88,9 +57,7 @@ codex plugin add ft-kline@ftshare-local
 
 从 v0.6.1 升级后重启一次 Codex，以替换此前只包含状态工具的启动快照；然后直接请求“打开招商银行日 K”。已就绪、数据返回和原生画布实际可见分别验证，备用绘图不计为插件原生验收。
 
-Codex 入口默认按宿主声明的 MCP Apps HTML 能力选择模式：具备图表能力时提供交互图表和受控绘图；其他宿主（包括 CLI）只提供行情、指标与结构化分析。未声明图表能力的宿主不会收到无法使用的绘图工具。高级接入可显式设置 `FT_KLINE_CLIENT=desktop` 或 `cli`；普通安装保持默认 `auto` 即可。
-
-自然语言修改当前图使用 `get_chart_context → prepare_chart_edit → apply_chart_edit → get_chart_edit_status`；服务端提交、应用界面回执和实际画布观察分别核对。CLI 不提供交互图表。
+自然语言修改当前图使用 `get_chart_context → prepare_chart_edit → apply_chart_edit → get_chart_edit_status`；服务端提交、应用界面回执和实际画布观察分别核对。
 
 ### 已有 FtShare Key 如何复用
 
@@ -289,7 +256,7 @@ FtShare 只是默认适配器，不是分析引擎的前提。调用方可以把
 
 维护者修改工具参数、注解、资源或 App 桥接代码后，运行 `python scripts/generate-codex-catalog.py` 更新随包目录；`--check` 与回归测试会阻止过期目录进入发布包。
 
-公开 GitHub 源中的 `marketplace/ft-kline/` 由同一 Codex 打包清单生成。修改源码、插件声明或 README 后，运行 `pnpm sync:codex-marketplace` 并提交生成结果；CI 通过 `pnpm verify:codex-marketplace` 检查文件一致性，并独立验证该目录的桌面及 CLI 启动。不要直接修改生成目录，维护说明见 [marketplace/README.md](https://github.com/FtShare-Lab/SuperKLine/blob/main/marketplace/README.md)。
+公开 GitHub 源中的 `marketplace/ft-kline/` 由同一 Codex 打包清单生成。修改源码、插件声明或 README 后，运行 `pnpm sync:codex-marketplace` 并提交生成结果；CI 通过 `pnpm verify:codex-marketplace` 检查文件一致性，并独立验证该目录的桌面启动。不要直接修改生成目录，维护说明见 [marketplace/README.md](https://github.com/FtShare-Lab/SuperKLine/blob/main/marketplace/README.md)。
 
 ### DSH 启动诊断
 

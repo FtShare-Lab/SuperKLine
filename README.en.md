@@ -32,7 +32,7 @@ Open a **local chat on this computer** in Codex and paste this request.
 If the ftshare marketplace is missing, add FtShare-Lab/SuperKLine from the main branch. Then install superkline@ftshare.
 ```
 
-Already added the marketplace? Choose **Plugins → Super K-Line → Install**. [Manual setup](docs/guide.en.md#use-with-codex)
+Already added the marketplace? Choose **Plugins → Super K-Line → Install**. [Desktop setup](docs/guide.en.md#use-with-codex)
 
 ### WorkBuddy Desktop (plugin marketplace)
 
@@ -118,7 +118,6 @@ In DeepSeek Harness, select a group and ask “Show the date, MA60 and RSI for e
 | DeepSeek Harness Desktop | Sidebar or workbench | Watchlist groups persist across chats. Alerts run while the local service is active and the computer is awake. |
 | Codex Desktop | Local chat and right panel | Edit drawings in chat. Charts and watchlists belong to the current connection. |
 | WorkBuddy Desktop | Chat card, then right panel | Reopen a saved chart from **View all artifacts** in the original task. |
-| Codex CLI | Text and structured data | Analyze or scan symbols without an interactive canvas. |
 
 ## FAQ
 
@@ -171,13 +170,7 @@ After installation, click the **candlestick button** or ask “Open China Mercha
 </details>
 
 <details>
-<summary>Codex · Manual setup and chart troubleshooting</summary>
-
-Install Node.js 22.19+ and Python 3.11+, then paste this line into a terminal. It adds the FtShare marketplace and installs the stable plugin from `main`.
-
-```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
-```
+<summary>Codex · Desktop setup and chart troubleshooting</summary>
 
 If you already added the FtShare marketplace, open **Plugins** in Codex and choose **Super K-Line → Install**. You can also paste `codex://plugins/install/superkline?marketplace=ftshare` into your browser's address bar to open the Codex installation flow for the configured marketplace. [Codex install links](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
