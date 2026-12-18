@@ -197,13 +197,13 @@ If you already added the FtShare marketplace, open **Plugins** in Codex and choo
 Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install superkline@ftshare. Update an existing installation; if it still uses ft-kline, follow the repository migration notes and enable only one copy. Preserve existing settings. Tell me when approval or a restart is needed.
 ```
 
-Start a new local Codex chat and ask “Open China Merchants Bank's daily chart.” In stable 0.8.2, select the chart card's expand arrow to open the right panel. The `test` build requests the panel on the first chart and was verified to collapse the inline chart when Codex expands it. Custom MCP connections can set `FT_KLINE_CODEX_SURFACE` to `panel` for automatic requests or `inline` for manual expansion. If you still use `ft-kline`, follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to keep a single active installation.
+Start a new local Codex chat and ask “Open China Merchants Bank's daily chart.” The first chart requests the right panel automatically. When Codex opens the panel, the inline chart collapses. If the panel stays closed, use the chart card’s expand arrow. Custom MCP connections can set `FT_KLINE_CODEX_SURFACE` to `panel` for automatic requests or `inline` for manual expansion. If you still use `ft-kline`, follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to keep a single active installation.
 
 If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer. On `runtime_preparing`, wait for setup and retry the read. Check the status of an uncertain edit before retrying. [Upstream report](https://github.com/openai/codex/issues/68527)
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-**Install from the remote test marketplace.** WorkBuddy 5.13.2 on macOS can use its bundled Node.js and Python. Sign in to WorkBuddy first. The first chart needs an internet connection to prepare dependencies. You can try public quotes before configuring an FtShare key.
+**Install from the FtShare marketplace.** WorkBuddy 5.13.2 on macOS can use its bundled Node.js and Python. Sign in to WorkBuddy first. The first chart needs an internet connection to prepare dependencies. You can try public quotes before configuring an FtShare key.
 
 1. Open **Experts · Skills · Connectors → Skills → Bundles** and select **+** next to the marketplace tabs.
 2. Paste the address below and submit. WorkBuddy downloads the ZIP.
@@ -211,7 +211,7 @@ If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP
 4. The first chart loads in the conversation and folds to one line when it renders in the right sidebar. If WorkBuddy stays on the new tab page, select **Shanghai Composite · 000001.XSHG** under **Artifacts**. The stock name may appear as **上证指数**.
 
 ```text
-https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip
+https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
 ```
 
 If you already have a manual SuperKLine connector, keep its configuration and disable it before enabling the marketplace plugin. Keep any independent FtShare data connector enabled. If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.

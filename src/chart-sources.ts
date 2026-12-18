@@ -32,10 +32,16 @@ function color(raw:any):string {
 function canonicalAI(state:any):any {
   return observationKey({...state,drawings:state.drawings.filter((d:any)=>d.origin==='ai')})
 }
+function sourceIntervalValue(interval:string, value: number | null | undefined) {
+  // Older calendar snapshots omitted the step. The browser reports one bar
+  // per calendar period; only minute charts require an explicit step.
+  return value ?? (INTERVALS.includes(interval) && interval!=='minute' ? 1 : null)
+}
 function sourceKey(state:any):string {
   // A source can have fewer candles than the new view. Its data key must
   // not validate that new view's viewport indices against the old row count.
-  const s=sanitizeChartContext({...state,visible_range:{available:false},selection:null})
+  const s=sanitizeChartContext({...state, interval_value:sourceIntervalValue(state.interval,state.interval_value),
+    visible_range:{available:false},selection:null})
   s.adjust=normalizeAdjustment(s.adjust) ?? s.adjust
   return observationKey({...s,name:'',range_key:'',source_interval:'',ui_interval:'',display_volume_unit:'',active_page:'',
     source_chart_session:null,visible_range:{available:false},selection:null,selection_status:'none',indicators:[],data_status:'',
@@ -273,7 +279,7 @@ export class ChartSources {
       if(!raw)return result('source_snapshot_mismatch')
       const oldMeta=source?.data_meta??{},newMeta=raw.data_meta??{}
       if(source.symbol!==view.state.symbol || source.interval!==view.state.interval
-        || (source.interval_value??null)!==(view.state.interval_value??null)
+        || sourceIntervalValue(source.interval,source.interval_value)!==sourceIntervalValue(view.state.interval,view.state.interval_value)
         || normalizeAdjustment(source.adjust)!==normalizeAdjustment(view.state.adjust)
         || !oldMeta.source || oldMeta.source!==newMeta.source
         || ['volume_unit','volume_adjustment','price_adjustment','timestamp_convention'].some(key=>JSON.stringify(oldMeta[key]??null)!==JSON.stringify(newMeta[key]??null)))throw Error('checkpoint_identity_mismatch')

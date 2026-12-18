@@ -1,7 +1,6 @@
 """One bound drawing task, one guarded application, per-tool outcomes."""
 from __future__ import annotations
 
-import asyncio
 from hashlib import sha256
 import json
 import os
@@ -11,7 +10,7 @@ import chart_service
 from tools.chart_context import read_chart_context
 from tools.chart_functions import run_function
 from tools.chart_edits import ChartEdit, prepare_chart_edit
-from tools.chart_applications import request_chart_apply, read_edit_status
+from tools.chart_applications import request_chart_apply, wait_for_chart_receipt
 from tools.lines import LineError
 
 
@@ -109,13 +108,11 @@ async def draw_many(context_ref, symbol, request_id, drawings, *, wait_ms=5000):
                 chart_service._atomic_runtime_json(path, record)
                 return record["result"]
             raise
-        deadline = asyncio.get_running_loop().time() + wait_ms / 1000
-        while status["apply_status"] in {"queued", "delivered"} and asyncio.get_running_loop().time() < deadline:
-            await asyncio.sleep(.1)
-            status = read_edit_status(context_ref, candidate)
+        status = await wait_for_chart_receipt(context_ref, candidate, status, wait_ms)
         result = {"ok": True, "status": status["apply_status"], "context_ref": context_ref,
                   "candidate_chart_session": candidate, "history_session": status.get("history_session"), "items": record["items"],
                   "chart_modified": status["apply_status"] == "applied", "render_verified": False,
+                  "ui_receipt": status.get("ui_receipt"),
                   "drawing_feedback": status.get("drawing_feedback")}
         if status["apply_status"] in {"delivered", "outcome_unknown"}:
             result.update(chart_modified=None, message="图表是否已修改尚未确认。请核对原操作，不要重发。",

@@ -90,6 +90,19 @@ async function fixture() {
   const v:any={ref,conversation:'A',view:viewId,revision:1,active:true,ambiguous:false,applyCapable:true,state:state()}
   return {runtime,sources,v,original,close:()=>rm(runtime,{recursive:true,force:true,maxRetries:5,retryDelay:50})}
 }
+
+test('calendar snapshots without a step align with the live one-period view, but unknown minute steps do not',async()=>{
+  const f=await fixture()
+  try {
+    const historical=payload('day',daily)
+    delete historical.interval_value
+    await writeFile(join(f.runtime,'sessions',parent+'.json'),JSON.stringify({...f.original,payload:historical}))
+    assert.equal((await f.sources.assess({...f.v,state:state(historical)})).status.reason,'source_matches_view')
+    const minute={...historical,interval:'minute'}
+    await writeFile(join(f.runtime,'sessions',parent+'.json'),JSON.stringify({...f.original,payload:minute}))
+    assert.equal((await f.sources.assess({...f.v,state:state(minute)})).status.reason,'source_snapshot_mismatch')
+  } finally {await f.close()}
+})
 function py(runtime:string,body:string):any {
   const script=`import asyncio,json,server,chart_service
 from tools.chart_edits import ChartEdit
@@ -473,7 +486,7 @@ test('real browser source handoff → Python guarded weekly drawing → receipt 
     assert.equal(rejected.error,'drawing_interval_mismatch')
     const prepared=py(f.runtime,`r=asyncio.run(server.prepare_chart_edit('${latest.context_ref}',${read.revision},'${bound}','TEST.X','weekly-line',ChartEdit(kind='horizontal_line',action='create',price=31,name='周线观察',color='green')));print(json.dumps(r.structuredContent))`)
     assert.equal(prepared.ok,true,JSON.stringify(prepared))
-    const queued=py(f.runtime,`r=asyncio.run(server.apply_chart_edit('${latest.context_ref}','${prepared.chart_session}'));print(json.dumps(r.structuredContent))`)
+    const queued=py(f.runtime,`r=asyncio.run(server.apply_chart_edit('${latest.context_ref}','${prepared.chart_session}',wait_ms=0));print(json.dumps(r.structuredContent))`)
     assert.equal(queued.apply_status,'queued');publisher.notify()
     await until(()=>responses.some(r=>r.receipt?.apply_status==='applied'))
     assert.equal(overlays.get(prepared.object.id).extendData.label,'周线观察');assert.ok(!overlays.has('C'))

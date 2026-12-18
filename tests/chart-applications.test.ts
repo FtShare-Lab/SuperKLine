@@ -51,7 +51,7 @@ function prepare(runtime:string,ref:string,revision:number,source=original,reque
   assert.equal(result.ok,true,JSON.stringify(result));return result
 }
 function queue(runtime:string,ref:string,token:string) {
-  return py(runtime,`r=asyncio.run(server.apply_chart_edit('${ref}','${token}')); print(json.dumps(r.structuredContent))`)
+  return py(runtime,`r=asyncio.run(server.apply_chart_edit('${ref}','${token}',wait_ms=0)); print(json.dumps(r.structuredContent))`)
 }
 function status(runtime:string,ref:string,token:string) {
   return py(runtime,`r=asyncio.run(server.get_chart_edit_status('${ref}','${token}')); print(json.dumps(r.structuredContent))`)

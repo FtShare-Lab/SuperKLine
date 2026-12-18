@@ -75,7 +75,7 @@ class ChartApplicationTests(unittest.TestCase):
         app["status"] = "delivered"
         chart_service._atomic_runtime_json(self.record_path(), app)
         self.f.record.update(active=False); self.f.save_context()
-        response = asyncio.run(server.apply_chart_edit(self.f.ref, self.candidate))
+        response = asyncio.run(server.apply_chart_edit(self.f.ref, self.candidate, wait_ms=0))
         self.assertEqual(response.structuredContent["apply_status"], "delivered")
         self.assertIn("不要重复提交", response.content[0].text)
 
@@ -296,12 +296,25 @@ class ChartApplicationTests(unittest.TestCase):
             self.f.assert_code("invalid_chart_application", lambda: read_application(self.f.ref, self.candidate))
 
     def test_public_apply_returns_queued_and_keeps_original_snapshot_immutable(self):
-        result = asyncio.run(server.apply_chart_edit(self.f.ref, self.candidate))
+        result = asyncio.run(server.apply_chart_edit(self.f.ref, self.candidate, wait_ms=0))
         self.assertEqual(result.structuredContent["apply_status"], "queued")
+        self.assertEqual(result.structuredContent["ui_receipt"], "pending")
         self.assertIsNone(result.structuredContent["history_session"])
         self.assertEqual(result.structuredContent["history_state"], "awaiting_confirmation")
         self.assertEqual(chart_service.read_chart_snapshot(self.f.token), self.f.payload)
         self.assertEqual(application_status(read_application(self.f.ref, self.candidate))["apply_status"], "queued")
+
+    def test_public_apply_waits_for_the_original_browser_receipt(self):
+        async def acknowledge(_delay):
+            app = read_application(self.f.ref, self.candidate)
+            app.update(status="applied", confirmed_chart_session=self.candidate)
+            chart_service._atomic_runtime_json(self.record_path(), app)
+
+        with patch("tools.chart_applications.asyncio.sleep", side_effect=acknowledge):
+            result = asyncio.run(server.apply_chart_edit(self.f.ref, self.candidate)).structuredContent
+        self.assertEqual(result["ui_receipt"], "confirmed")
+        self.assertEqual(result["history_session"], self.candidate)
+        self.assertFalse(result["render_verified"])
 
 
 if __name__ == "__main__": unittest.main()

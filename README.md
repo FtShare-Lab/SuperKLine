@@ -197,13 +197,13 @@ codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin a
 请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 superkline@ftshare。已有则更新；若仍是旧标识 ft-kline，先按仓库迁移说明切换，仅启用一份并保留现有配置。需要授权或重启时提示我。
 ```
 
-在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。正式版 0.8.2 可点击图卡的展开箭头。当前 `test` 候选版首次开图会自动请求右栏，已在 Codex 桌面验收展开后内嵌图卡会收起。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
+在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。首次开图会自动请求右栏，展开后内嵌图卡会收起。若未展开，可点击图卡的展开箭头。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
 
 在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到本机 Codex 检查 MCP 工具目录。返回 `runtime_preparing` 时，等待依赖就绪后重试只读请求。绘图结果未知时先查状态。[上游反馈](https://github.com/openai/codex/issues/68527)
 
 ### WorkBuddy Desktop（插件市场）
 
-**当前可从远程测试市场安装。** macOS WorkBuddy 5.13.2 可使用宿主自带的 Node.js 和 Python。登录 WorkBuddy 后即可安装，首次开图联网准备依赖。用公开行情体验无需先配置 FtShare Key。
+**可从 FtShare 市场安装。** macOS WorkBuddy 5.13.2 可使用宿主自带的 Node.js 和 Python。登录 WorkBuddy 后即可安装，首次开图联网准备依赖。用公开行情体验无需先配置 FtShare Key。
 
 1. 打开 **专家·技能·连接器 → 技能 → 套件**，点市场标签右侧的 **＋**。
 2. 粘贴下方的地址并提交。WorkBuddy 会直接下载 ZIP。
@@ -211,7 +211,7 @@ codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin a
 4. 第一次开图会先在对话内加载，右栏图表渲染后，原图卡收为一行。若宿主仍停在「新标签页」，在该页的 **产物** 下选 **上证指数 · 000001.XSHG**。
 
 ```text
-https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/test.zip
+https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
 ```
 
 已有手动 SuperKLine 连接器时，先保留原配置并停用该连接器，避免加载两份。独立的 FtShare 行情连接器可以照常使用。若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
