@@ -725,6 +725,12 @@ if not IS_CLI:
                 state = STORE._state(ref, app_instance=app_instance)
                 if arguments.get("chart_session") != state.chart_session or arguments.get("revision") != state.revision:
                     raise LineError("chart_context_revision_conflict", "图表已变化，请从最新图表打开右侧栏。")
+                if arguments.get("automatic") is True and (
+                    state.panel_launch_revision != state.revision
+                    or time.monotonic() >= state.panel_launch_until
+                ):
+                    return result({"ok": False, "error": "panel_launch_expired"}, "panel_launch_expired", error=True)
+                state.panel_launch_until = 0.0
                 data = {"ok": True, "chart_payload": STORE.chart_payload(ref, app_instance=app_instance)}
             elif action == "observe":
                 state = STORE._state(str(arguments.get("context_ref") or ""), app_instance=app_instance, claim=True)
@@ -766,11 +772,14 @@ if not IS_CLI:
                     if arguments.get("panel") is True and arguments.get("include_tabs") is True:
                         data["inactive_charts"] = list(state.inactive_charts.values())
                 # Some hosts ignore launchSurface on model-originated calls.
-                # Consume the preference once, even if already in the panel.
+                # WorkBuddy can remount an inline card before it becomes visible.
+                # Consume its grant only when the matching panel request arrives.
                 if arguments.get("mount_session") == state.chart_session and state.panel_launch_until:
-                    if state.revision == state.panel_launch_revision and time.monotonic() < state.panel_launch_until:
+                    launch_fresh = state.revision == state.panel_launch_revision and time.monotonic() < state.panel_launch_until
+                    if launch_fresh:
                         data["launch_panel"] = True
-                    state.panel_launch_until = 0.0
+                    if not WORKBUDDY or not launch_fresh:
+                        state.panel_launch_until = 0.0
                 if not WORKBUDDY and arguments.get("check_edit") is True:
                     current = _current_commit(state)
                     if (current and arguments.get("symbol") == state.payload.get("symbol")

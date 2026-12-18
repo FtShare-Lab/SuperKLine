@@ -200,9 +200,9 @@ test('WorkBuddy fresh charts launch after rendering and only fold after the pane
   const { chartResource } = await import('../scripts/codex-bootstrap.mjs')
   const { runInNewContext } = await import('node:vm')
   const source = chartResource(true).match(/<script>\s*(\(\(\) => \{\s*const workBuddy = true;[\s\S]*?)<\/script>/)[1]
-  for (const [applied, rendered, fullscreen, firstChart] of [
+  for (const [applied, rendered, fullscreen, firstChart, delayedVisibility] of [
     [true,true,true,false], [true,false,false,false], [false,true,false,false],
-    [true,true,true,true], [true,false,false,true],
+    [true,true,true,true], [true,false,false,true], [true,true,false,true,true],
   ]) {
     const calls = [], history = []
     let live = {context_ref:"test",chart_session:"new",revision:2,launch_panel:applied}
@@ -210,6 +210,7 @@ test('WorkBuddy fresh charts launch after rendering and only fold after the pane
     const buttons = []
     let summary, folded
     let receive
+    const observers = []
     const timers = []
     const parent = {postMessage(message) {
       calls.push(message)
@@ -223,18 +224,30 @@ test('WorkBuddy fresh charts launch after rendering and only fold after the pane
         : {structuredContent:{ok:true, ui_receipt:'rendered', ...(message.params.arguments?.action==='observe'?live:{})}}
       queueMicrotask(()=>receive({source:parent,data:{jsonrpc:'2.0',id:message.id,result}}))
     }}
-    const document = {readyState:'complete', createElement:tag=>tag==='button'?{click(){this.clicks=(this.clicks||0)+1},style:{},dataset:{},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]}}:{dataset:{}},
-      querySelector:selector=>selector==='#productBrand'?{append(el){buttons.push(el)}}:{before(){}}, getElementById:()=>({scrollHeight:900})}
-    document.body = {prepend(el){summary=el}}
+    const document = {readyState:'complete', createElement:()=>({style:{},dataset:{},children:[],
+      append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]}}),
+      querySelector:()=>({before(){}}), getElementById:()=>({scrollHeight:900})}
+    document.body = {prepend(el){assert.equal(el.className,'wb-card-header'); this.header=el; summary=el.children[1]; buttons.push(el.children[2]);}}
+    document.addEventListener = ()=>{}
+    document.removeEventListener = ()=>{}
     document.documentElement = {classList:{toggle(name,value){if(name==='wb-folded') folded=value}}}
     const window = {parent, fetch(){}, addEventListener(name,fn){if (name==='message') receive=fn}, requestAnimationFrame:fn=>fn(),
       recalcChartHeight(){}, __DSH_KLINE_RENDERED__:()=>rendered, __DSH_KLINE_RECORD_DRAWING__:id=>history.push(id)}
+    if (delayedVisibility) window.IntersectionObserver = class {
+      constructor(callback) { observers.push(callback) }
+      observe() {}
+    }
     runInNewContext(source,{window,document,navigator:{language:'zh'},crypto:{randomUUID:()=> 'instance'},console,Response,
       setTimeout(fn, ms){if (ms === 3500) timers.push(fn); return 1},clearTimeout(){}})
     const app = window.__FT_KLINE_APP__
     await app.ready
     assert.equal(history.length,0)
     await app.mounted()
+    if (delayedVisibility) {
+      assert.equal(calls.some(m=>m.params?.arguments?.action==='open_panel'),false)
+      observers[0]([{isIntersecting:true,intersectionRatio:1}])
+    }
+    await new Promise(setImmediate)
     const receipts = calls.filter(m=>m.params?.arguments?.action==='ack_render')
     assert.equal(receipts.length,Number(!firstChart && applied && rendered))
     assert.equal(history.length,receipts.length)
@@ -250,13 +263,15 @@ test('WorkBuddy fresh charts launch after rendering and only fold after the pane
     await settings({api_key:'',clear_source:'workbuddy_store'})
     assert.equal(calls.at(-1).params.arguments.action,'clear_session_key')
     assert.equal(calls.at(-1).params.arguments.arguments.clear_source,'workbuddy_store')
-    const [panel,button] = buttons
-    assert.equal(panel.clicks || 0,Number(applied && rendered))
+    const panel = buttons[0]
+    const button = document.body.header.children[3]
+    const opened = calls.filter(m=>m.params?.arguments?.action==='open_panel')
+    assert.equal(opened.length, Number(applied && rendered))
     assert.equal(panel['aria-label'],'展开到右侧栏')
-    assert.equal(panel.dataset.label,'右侧展开')
+    assert.equal(panel.dataset.label,undefined)
     assert.match(panel.innerHTML, /<svg.*currentColor/)
     assert.equal(button.title,'聚焦内嵌图表')
-    await panel.onclick()
+    if (!opened.length) await panel.onclick()
     assert.equal(summary.hidden,true)
     assert.equal(folded === true,false)
     live = {...live, panel_visible:true}

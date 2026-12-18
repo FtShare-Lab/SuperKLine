@@ -136,6 +136,7 @@ def _bridge() -> str:
     const observer = new window.IntersectionObserver(([entry]) => {
       inViewport = entry.isIntersecting && entry.intersectionRatio > 0;
       update();
+      if (workBuddy && mounted) launchFreshPanel();
     });
     observer.observe(el);
     document.addEventListener('visibilitychange', update);
@@ -230,7 +231,17 @@ def _bridge() -> str:
     await refreshObservation().catch(console.warn);
     await confirmEdit(payload, candidate, targets);
   };
-  let historySession, launchDeadline = 0, panelButton, tabsLoaded = false, summary, keepInline = false, snapshotLabel = '';
+  let historySession, launchDeadline = 0, launchWhenReady, openPanel, panelButton, tabsLoaded = false, summary, keepInline = false, snapshotLabel = '';
+  const launchFreshPanel = () => {
+    const chart = launchWhenReady;
+    if (!chart || document.hidden || window.__DSH_KLINE_DISPOSED__ ||
+        hostContext.displayMode !== 'inline') return;
+    if (chart !== window.__DSH_CHART_SESSION__) { launchWhenReady = null; return; }
+    if (window.IntersectionObserver && inViewport !== true) return;
+    if (!window.__DSH_KLINE_RENDERED__?.(chart)) return;
+    launchWhenReady = null;
+    void openPanel?.(true);
+  };
   const foldInline = collapsed => {
     if (!summary || summary.hidden === !collapsed) return;
     const chart = window.__DSH_CHART_SESSION__;
@@ -351,9 +362,13 @@ def _bridge() -> str:
         if (result.drawing_history || reset) window.restoreWorkBuddyHistory?.(result.drawing_history, reset);
         if (result.drawing_history || !result.candidate_chart_session) historySession = displayed.chart_session;
       }
-      if (result.panel_visible && !keepInline && result.context_ref === current.context_ref &&
-          result.chart_session === window.__DSH_CHART_SESSION__?.chart_session) foldInline(true);
+      if (result.panel_visible && result.context_ref === current.context_ref &&
+          result.chart_session === window.__DSH_CHART_SESSION__?.chart_session) {
+        launchWhenReady = null;
+        if (!keepInline) foldInline(true);
+      }
       else if (!result.panel_visible && Date.now() >= launchDeadline) foldInline(false);
+      launchFreshPanel();
       showPanelState();
     } catch {
       if (started === epoch) {
@@ -394,8 +409,13 @@ def _bridge() -> str:
     style.textContent = `
       html.wb-folded, html.wb-folded body { min-height:0!important; height:38px!important; overflow:hidden }
       .wb-folded #viewShell { display:none!important }
-      .wb-summary:not([hidden]) { display:flex; align-items:center; gap:8px; height:38px; width:100%;
-        padding:0 12px; border:0; border-radius:6px; background:var(--bg-soft); color:var(--text-soft);
+      .wb-card-header { position:relative; display:flex; align-items:center; gap:4px; flex:none;
+        height:38px; padding:0 12px; color:var(--text-soft); border-bottom:1px solid var(--border);
+        box-sizing:border-box }
+      .wb-card-header ~ #viewShell { height:calc(100dvh - 38px) }
+      .wb-folded .wb-card-title, .wb-folded .wb-focus { display:none }
+      .wb-summary:not([hidden]) { display:flex; align-items:center; gap:8px; height:100%; min-width:0;
+        padding:0 4px 0 0; border:0; border-radius:6px; background:transparent; color:var(--text-soft);
         font:inherit; cursor:pointer; text-align:left }
       .wb-summary::before { content:'›'; font-size:19px; line-height:1 }
       .wb-summary:hover { color:var(--text) }
@@ -417,10 +437,7 @@ def _bridge() -> str:
         background:color-mix(in srgb,var(--text) 7%,transparent); color:var(--text) }
       .wb-action:focus-visible { outline:2px solid var(--accent); outline-offset:1px }
       .wb-action[aria-busy=true], .wb-action:disabled { opacity:.55; cursor:progress }
-      .wb-panel { display:inline-flex; width:auto; gap:3px; padding:0 6px; color:var(--accent); font:600 12px system-ui; white-space:nowrap }
-      .wb-panel::after { content:attr(data-label) }
-      .wb-panel[data-hint]::after { white-space:normal }
-      .wb-focus { margin-left:-6px; width:22px }
+      .wb-focus { width:22px }
       .wb-focus[aria-pressed=true] svg { transform:rotate(180deg) }
       .wb-action[data-hint]::after { content:attr(data-hint); position:absolute; top:42px; left:8px;
         z-index:100; padding:7px 10px; border-radius:7px; background:var(--bg); border:1px solid var(--border);
@@ -447,7 +464,7 @@ def _bridge() -> str:
       showPanelState();
       return;
     }
-    const brand = document.querySelector('#productBrand');
+    let controls;
     const icon = (path, size) => `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
     if (hostContext.displayMode === 'inline') {
       const panel = document.createElement('button');
@@ -455,7 +472,6 @@ def _bridge() -> str:
       panel.className = 'wb-action wb-panel';
       panel.innerHTML = icon('M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9', 16);
       const en = hostElement.lang.startsWith('en');
-      panel.dataset.label = en ? 'Expand' : '右侧展开';
       const title = en ? 'Open in right panel' : '展开到右侧栏';
       let confirmedSession;
       const hint = message => {
@@ -467,9 +483,10 @@ def _bridge() -> str:
       hint();
       panel.onblur = () => { confirmedSession = null; hint(); };
       panel.onkeydown = event => { if (event.key === 'Escape') panel.onblur(); };
-      panel.onclick = async () => {
+      openPanel = async (automatic = false) => {
         const chart = window.__DSH_CHART_SESSION__;
-        if (panel.getAttribute('aria-busy') === 'true') return;
+        if (!chart?.context_ref || panel.getAttribute('aria-busy') === 'true') return;
+        launchWhenReady = null;
         panel.setAttribute('aria-busy', 'true');
         try {
           // A historical card may outlive its task or show a different stock.
@@ -480,6 +497,8 @@ def _bridge() -> str:
             hint(en ? 'Session ended' : '会话已结束');
             throw Error(live?.message || (en ? 'Reopen the chart in this task.' : '请在本任务重新打开图表。'));
           }
+          if (automatic && (document.hidden || (window.IntersectionObserver && inViewport !== true) ||
+              live.chart_session !== chart.chart_session || live.revision !== chart.revision)) return;
           if (live.chart_session !== chart.chart_session && confirmedSession !== live.chart_session) {
             confirmedSession = live.chart_session;
             hint((en ? 'Open latest chart · ' : '打开最新图表 · ') + live.symbol);
@@ -495,7 +514,8 @@ def _bridge() -> str:
             launchDeadline = Date.now() + 8000;
             startChecks();
           }
-          const result = await action('open_panel', {context_ref: chart.context_ref, chart_session: live.chart_session, revision: live.revision});
+          const result = await action('open_panel', {context_ref: chart.context_ref,
+            chart_session: live.chart_session, revision: live.revision, automatic});
           if (!result?.ok) throw Error(result?.message || 'Chart unavailable');
         } catch (error) {
           launchDeadline = 0;
@@ -504,7 +524,7 @@ def _bridge() -> str:
         }
         finally { panel.setAttribute('aria-busy', 'false'); }
       };
-      brand.append(panel);
+      panel.onclick = () => openPanel();
       panelButton = panel;
       if (document.body) {
         const badge = document.createElement('span');
@@ -517,14 +537,21 @@ def _bridge() -> str:
         summary.className = 'wb-summary';
         summary.hidden = true;
         summary.onclick = () => { launchDeadline = 0; keepInline = true; foldInline(false); panel.focus(); };
-        document.body.prepend(summary);
+        const label = document.createElement('span');
+        label.className = 'wb-card-title';
+        label.textContent = 'Super K-Line';
+        controls = document.createElement('div');
+        controls.className = 'wb-card-header';
+        controls.append(label, summary, panel);
+        document.body.prepend(controls);
       }
     }
+    if (!controls) return;
     expandButton = document.createElement('button');
     expandButton.type = 'button';
     expandButton.className = 'wb-action wb-focus';
     expandButton.innerHTML = icon('M3.5 6 8 10.5 12.5 6', 14);
-    brand.append(expandButton);
+    controls.append(expandButton);
     updateExpand();
     expandButton.onclick = async () => {
       const full = hostContext.displayMode === 'fullscreen';
@@ -711,12 +738,12 @@ def _bridge() -> str:
       watchDisplay();
       const live = await refreshObservation(true).catch(console.warn);
       if (window.__DSH_KLINE_DISPOSED__) return;
-      if (!initialEdit && live?.launch_panel && !document.hidden &&
+      if (!initialEdit && live?.launch_panel && (workBuddy || !document.hidden) &&
           !window.__DSH_KLINE_DISPOSED__ && hostContext.displayMode === 'inline' &&
           window.__DSH_CHART_SESSION__ === chart &&
           live.context_ref === chart.context_ref && live.chart_session === chart.chart_session) {
         if (workBuddy) {
-          if (live.revision === chart.revision && window.__DSH_KLINE_RENDERED__?.(chart)) panelButton?.click();
+          if (live.revision === chart.revision) launchWhenReady = chart;
         }
         else if (hostContext.availableDisplayModes?.includes('fullscreen')) {
           // Codex owns both the panel and inline collapse. Leave the native
@@ -734,11 +761,11 @@ def _bridge() -> str:
         await confirmEdit(edit.payload, edit.candidate);
         // Only a fresh, single-use launch for the same confirmed revision.
         // A read, a hidden card or a failed render cannot claim the panel.
-        if (workBuddy && live?.launch_panel && !document.hidden && !window.__DSH_KLINE_DISPOSED__ &&
+        if (workBuddy && live?.launch_panel && !window.__DSH_KLINE_DISPOSED__ &&
             hostContext.displayMode === 'inline' && confirmedPayload === chart &&
             window.__DSH_CHART_SESSION__ === chart && live.context_ref === chart.context_ref &&
             live.revision === chart.revision && live.chart_session === chart.chart_session) {
-          panelButton?.click();
+          launchWhenReady = chart;
         }
       }
       if (!workBuddy) watchVisibleChart();
@@ -802,6 +829,7 @@ def _bridge() -> str:
           window.removeEventListener?.('pageshow', show);
         };
         attach('mount');
+        launchFreshPanel();
       }
     } };
   window.__DSH_KLINE_SYNC_CONTEXT__ = refreshObservation;

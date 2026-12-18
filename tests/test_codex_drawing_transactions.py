@@ -250,6 +250,13 @@ def test_panel_launch_is_fresh_and_single_use(monkeypatch, workbuddy):
     chart = new_chart()
     assert not mount(chart, "wrong").get("launch_panel")
     assert mount(chart)["launch_panel"]
+    if workbuddy:
+        assert mount(chart)["launch_panel"]  # First frame can remount before it is visible.
+        args = {key: chart[key] for key in ("context_ref", "chart_session", "revision")}
+        opened = asyncio.run(server.ft_kline_app_action("open_panel", {**args, "automatic": True}, "panel-launch-test-instance"))
+        assert opened.structuredContent["ok"]
+        repeated = asyncio.run(server.ft_kline_app_action("open_panel", {**args, "automatic": True}, "panel-launch-test-instance"))
+        assert repeated.structuredContent["error"] == "panel_launch_expired"
     assert not mount(chart).get("launch_panel")
     expired = new_chart()
     store._state(expired["context_ref"]).panel_launch_until = -1

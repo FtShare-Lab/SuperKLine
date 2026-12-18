@@ -434,6 +434,11 @@ def test_workbuddy_only_unmounted_analysis_can_pass_launch_to_first_edit(tmp_pat
             state.panel_launch_until = time.monotonic() - 1
         token = add_line(store, state)
         assert bool(mount(state).get("launch_panel")) is not claimed
+        if not claimed:
+            args = {"context_ref": state.context_ref, "chart_session": state.chart_session,
+                    "revision": state.revision, "automatic": True}
+            opened = asyncio.run(server.ft_kline_app_action("open_panel", args, "wb-edit-card"))
+            assert opened.structuredContent["ok"]
         store.apply(state.context_ref, token)
         assert not mount(state).get("launch_panel")
         confirm(store, state, token)
