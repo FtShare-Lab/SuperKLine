@@ -102,6 +102,8 @@ Credential priority is: **plugin-process `FTSHARE_API_KEY` → explicitly config
 
 Local saving is checked by default. Codex stores the verified key in `~/.config/superkline-codex/ftshare.json` as plaintext under the current OS user. Chats, restarts and upgrades reuse it until cleared in settings.
 
+A temporary key is tested in the current chart. Pass that chart's `context_ref` to `analyze_kline` to use it. Standalone `data_source_status` and `fetch_candles` use plugin-level credentials. If they report no key, check the original chart's **Settings → Data source** for its temporary key status.
+
 The explicitly selected file is reread before provider requests and is never modified or deleted by the plugin. Use JSON `{"version":1,"api_key":"your key"}`. macOS/Linux require owner-only permissions (`chmod 600`); symbolic links are rejected. Status reports only `environment`, `external_file`, `session`, `codex_store` or `none`, never the key or path. Codex does not discover DSH credentials or scan `.env`, shell profiles, keychains or other apps; sharing a file requires explicitly configuring its path.
 
 Without a key, supported A-share, HK and US daily-history and index fallbacks remain available. Chart state, results, watchlists and temporary App keys stay in connection memory until the last view closes, disconnect, or 30 idle minutes. User-managed environment/file credentials are not deleted when a chart closes. DSH persistent watchlists are not inherited.
