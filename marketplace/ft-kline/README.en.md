@@ -2,13 +2,13 @@
 
 # Super K-Line
 
-**Free market data.** Open daily charts, compare stocks, and ask AI to draw or undo in DeepSeek Harness, Codex, and WorkBuddy. You can try supported historical daily charts without a key. Free coverage depends on public sources and account access.
+**Free market data.** View daily charts, compare stocks on one chart, and ask AI to draw support levels and trend lines you can edit or undo. Available in DeepSeek Harness, Codex, and WorkBuddy. Basic daily charts work without a key where public sources are available. Free coverage depends on those sources and account access.
 
 English · [简体中文](README.md) · [Latest release](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen)
 
 ## Install with AI
 
-Send one line in your desktop app:
+Copy the line for your desktop app.
 
 | App | Paste into chat |
 | --- | --- |
@@ -16,22 +16,22 @@ Send one line in your desktop app:
 | DeepSeek Harness | Install the `superkline` plugin for me. |
 | WorkBuddy | Install `superkline` from the FtShare marketplace. |
 
-In DeepSeek Harness, you can also enter `superkline` under **Plugins → Add plugin**. Once it’s installed, ask “Open the Shanghai Composite daily chart.”
+In DeepSeek Harness, you can also enter `superkline` under **Plugins → Add plugin**.
 
 <details>
-<summary>Can’t find the plugin? See standard installation</summary>
+<summary>Can’t find the plugin? See manual setup</summary>
 
 ### DeepSeek Harness Desktop
 
-Open **Plugins → Add plugin**, enter `superkline`, then choose **Enable now**. For an older package or a workbench bundle, update through its existing entry. See the [migration guide](docs/superkline-migration.md).
+After installing, choose **Enable now**. For an older package or bundle, update from its existing entry. [Migration guide](docs/superkline-migration.md)
 
 ### Codex
 
-If Codex can’t find `superkline@ftshare`, ask it to add the FtShare-Lab/SuperKLine marketplace first, then install `superkline@ftshare`. If you already added the marketplace, you can also choose **Plugins → Super K-Line → Install**. [Manual setup](docs/guide.en.md#use-with-codex)
+Ask Codex to add the **FtShare-Lab/SuperKLine** marketplace, then choose **Plugins → Super K-Line → Install**. [Manual setup](docs/guide.en.md#use-with-codex)
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-If you haven’t added FtShare, go to **Experts · Skills · Connectors → Skills → Bundles**. Select **+**, paste the URL, and install `superkline` from **ftshare**.
+Open **Experts · Skills · Connectors → Skills → Bundles**, select **+**, paste the URL, and install `superkline`.
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
@@ -41,11 +41,11 @@ The older Bundles page may show an S icon and the name `superkline`.
 
 </details>
 
-## Try it
+## Try it after installing
 
 - “Open the Shanghai Composite daily chart and show the data source.”
 - “Compare JPMorgan Chase and Bank of America over the past month.”
-- “Mark recent support on this chart, then undo the drawing.”
+- “Mark recent support on this chart.”
 
 [![Super K-Line daily chart](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
