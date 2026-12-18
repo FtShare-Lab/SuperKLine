@@ -22,11 +22,11 @@
 
 ### DeepSeek Harness Desktop（推荐）
 
-确认有 Python 3.11+ 后，打开 **插件 → 添加插件**，输入 `superkline`。安装完成后点击 **立即启用**。
+打开 **插件 → 添加插件**，输入 `superkline`。安装完成后点击 **立即启用**。
 
 ### Codex
 
-准备好 Git、Node.js 22.19+ 和 Python 3.11+，在 **Codex → 这台电脑** 新建对话，发送下面这句话。
+在 **Codex → 这台电脑** 新建对话，发送下面这句话。
 
 ```text
 请安装 superkline@ftshare。如果还没添加 ftshare 市场，先从 FtShare-Lab/SuperKLine 的 main 分支添加。
@@ -190,7 +190,7 @@ codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin a
 <details>
 <summary>WorkBuddy · 导入已有行情与手动连接器</summary>
 
-已有手动 SuperKLine 连接器时，先保留原配置并停用该连接器，避免加载两份。独立的 FtShare 行情连接器可以照常使用。若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
+若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
 
 普通开图时，WorkBuddy 技能优先使用同任务内匹配且足够新的行情，或通过宿主可用的已授权 FtShare MCP 查询。也可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
 

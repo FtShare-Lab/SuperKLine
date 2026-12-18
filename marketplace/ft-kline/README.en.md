@@ -22,11 +22,11 @@ Choose your desktop app below. Already using `@ftshare-lab/dsh-kline` or FT Fina
 
 ### DeepSeek Harness Desktop (recommended)
 
-With Python 3.11+ installed, open **Plugins → Add plugin**, enter `superkline`, then select **Enable now** after installation.
+Open **Plugins → Add plugin**, enter `superkline`, then select **Enable now** after installation.
 
 ### Codex
 
-Make sure Git, Node.js 22.19+ and Python 3.11+ are installed. Open a **local chat on this computer** in Codex and paste this request.
+Open a **local chat on this computer** in Codex and paste this request.
 
 ```text
 If the ftshare marketplace is missing, add FtShare-Lab/SuperKLine from the main branch. Then install superkline@ftshare.
@@ -190,7 +190,7 @@ If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP
 <details>
 <summary>WorkBuddy · Import candles and configure a manual connector</summary>
 
-If you already have a manual SuperKLine connector, keep its configuration and disable it before enabling the marketplace plugin. Keep any independent FtShare data connector enabled. If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.
+If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.
 
 WorkBuddy prefers matching fresh bars in the current task or a query through an authorized FtShare MCP when available. If only the skill appears, restart WorkBuddy and open a new task. For example, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
 

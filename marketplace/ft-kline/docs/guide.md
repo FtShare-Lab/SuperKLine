@@ -6,7 +6,7 @@
 
 ## WorkBuddy
 
-[安装方式](../README.md#workbuddy-desktop插件市场)从 `main` 分支的远程 ZIP 市场开始。在 WorkBuddy 的套件页添加该地址，再点 **ftshare → superkline → 安装**。已有手动连接器的用户可保留配置并停用连接器，再启用市场插件。
+在 WorkBuddy 的 **套件** 页添加[安装地址](../README.md#workbuddy-desktop插件市场)，找到 **superkline**，点 **安装**。
 
 - **使用已有行情**。可直接说「用 FtShare 看招商银行最近的日线，帮我画一条支撑线」。WorkBuddy 可以把已授权的 FtShare MCP 行情传给 SuperKLine。连接器保管自己的凭据。导入图代表当时的快照，图内刷新走插件直连。直连显示「未检测」不影响已导入的行情。
 - **保存一次 Key**。使用插件直连时，可在任一宿主的 SuperKLine 设置中保存。其他宿主开图发现本机配置后，点「查看来源」，选择来源并确认。每个接收方独立授权，共用来源账号额度。「设置 → 数据源」可撤销。临时 Key 和第三方插件配置不参加发现。
