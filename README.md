@@ -6,38 +6,28 @@
 
 简体中文 · [English](README.en.md) · [最新版本](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen)
 
-## AI 一键安装
-
-复制一句到对应的桌面对话。
-
-| 应用 | 复制到对话 |
-| --- | --- |
-| Codex | 帮我安装 `superkline@ftshare`。 |
-| DeepSeek Harness | 帮我安装 `superkline` 插件。 |
-| WorkBuddy | 帮我从 FtShare 市场安装 `superkline`。 |
-
-DeepSeek Harness 也可以在 **插件 → 添加插件** 输入 `superkline`。
-
-<details>
-<summary>找不到插件？查看手动安装</summary>
-
-### DeepSeek Harness Desktop
-
-安装后点 **立即启用**。已有旧包或组合包时，从原入口更新。 [迁移指引](docs/superkline-migration.md)
+## 安装
 
 ### Codex
 
-先让 Codex 添加 **FtShare-Lab/SuperKLine** 市场，再到 **Plugins → Super K-Line → Install**。 [手动配置](docs/guide.md#在-codex-中使用)
+在 **Plugins** 搜 **Super K-Line**，找到后点 **Install**。也可以在对话里发「帮我安装 `superkline@ftshare`」。搜不到时，再按[指引添加 FtShare 市场](docs/guide.md#在-codex-中使用)。
+
+### DeepSeek Harness Desktop
+
+打开 **插件 → 添加插件**，输入 `superkline`。也可以在对话里发「帮我安装 `superkline` 插件」。
 
 ### WorkBuddy Desktop（插件市场）
 
-在 **专家·技能·连接器 → 技能 → 套件** 点 **＋**，添加下方地址，再安装 `superkline`。
+打开 **技能 → 套件 → ftshare**，找到 `superkline` 并安装。
+
+<details>
+<summary>套件页没有 ftshare？展开市场地址</summary>
+
+在套件页点 **＋**，粘贴下面的地址。添加后回到 **ftshare** 安装。
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
 ```
-
-旧套件卡可能显示字母 S 和 `superkline`。
 
 </details>
 

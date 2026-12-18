@@ -117,7 +117,7 @@ v0.6.5 为宿主开发者提供可选的图表面板挂载接口，支持外部�
 
 ### 1. 安装并启用
 
-Desktop 打开「插件 → 添加插件」，输入 `superkline`，安装并启用。也可[复制 README 中的 AI 安装提示](../README.md#ai-一键安装)让 Agent 代装。旧包或组合包用户通过原入口升级，避免另装第二份；见[迁移说明](superkline-migration.md)。
+Desktop 打开「插件 → 添加插件」，输入 `superkline`，安装并启用。也可[使用 README 中的安装短句](../README.md#安装)让 Agent 代装。旧包或组合包用户通过原入口升级，避免另装第二份；见[迁移说明](superkline-migration.md)。
 
 以下命令仅用于独立 DSH Web：
 
