@@ -173,14 +173,13 @@ Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS
 
 ### WorkBuddy Desktop（插件市场）
 
-1. 打开 **专家·技能·连接器 → 技能 → 套件**，点击 **＋**。
-2. 粘贴以下地址并确认。
+1. 打开 **专家·技能·连接器 → 技能 → 套件**，点 **＋**，粘贴以下地址并确认。
 
    ```text
    https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
    ```
 
-3. 在新出现的 **ftshare** 标签下，点击 **superkline → 安装**。
+2. 找到 **superkline**，点 **安装**。
 
 ### 打开第一张图
 
@@ -189,6 +188,89 @@ Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS
 [![在 DSH Desktop 工作台标签中打开上证指数日 K](docs/images/superkline/workbench.png)](docs/images/superkline/workbench.png)
 
 [配置与更新](docs/guide.md) · [安装排障](docs/installation-troubleshooting.md)
+
+<details>
+<summary>DeepSeek Harness · 对话安装与旧版升级</summary>
+
+#### 让 Agent 安装（复制提示）
+
+也可以把下面这段话复制到 DSH 对话，让 Agent 帮你安装：
+
+```text
+请在当前 DSH Desktop 安装并启用 npm 插件 superkline；已安装则更新，保留自选、分组和配置，不卸载。若已有旧包 @ftshare-lab/dsh-kline 或金融工作台组合包，先检查迁移或升级入口，避免重复安装。需要授权或重启时提示我。
+```
+
+Agent 需具备插件管理或终端权限；安装确认和重启按宿主提示完成。
+
+**旧包用户：** 已安装 `@ftshare-lab/dsh-kline` 或金融工作台组合包的用户，请通过原条目或组合包更新，不要另装第二份。见[升级指引](docs/superkline-migration.md)。
+
+安装后，点击右侧**蜡烛图按钮**，或发送「打开招商银行日 K」。也可从右侧工作台 **＋ → 超级K线助手** 打开，默认入口可在 **设置 → 图表界面** 调整。已经从宿主市场安装的用户可在 **插件市场 → 已安装** 查看更新。
+
+</details>
+
+<details>
+<summary>Codex · 手动安装与右栏排障</summary>
+
+安装 Node.js 22.19+ 和 Python 3.11+ 后，把这一行复制到终端。它会添加 FtShare 市场并从 `main` 安装正式插件。
+
+```bash
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
+```
+
+若已添加 FtShare 市场，可在 Codex 的 **Plugins** 中选择 **Super K-Line → Install**。也可将 `codex://plugins/install/superkline?marketplace=ftshare` 粘贴到浏览器地址栏，打开 Codex 的安装确认页。该地址依赖已添加的市场源。[Codex 安装链接说明](https://learn.chatgpt.com/docs/app/commands#plugin-install)
+
+在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。首次开图会自动请求右栏，展开后内嵌图卡会收起。若未展开，可点击图卡的展开箭头。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
+
+在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到本机 Codex 检查 MCP 工具目录。返回 `runtime_preparing` 时，等待依赖就绪后重试只读请求。绘图结果未知时先查状态。[上游反馈](https://github.com/openai/codex/issues/68527)
+
+</details>
+
+<details>
+<summary>WorkBuddy · 更新、行情导入与图表恢复</summary>
+
+已有手动 SuperKLine 连接器时，先保留原配置并停用该连接器，避免加载两份。独立的 FtShare 行情连接器可以照常使用。若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
+
+市场安装从 WorkBuddy 已安装插件页管理。托管独立安装可在图表的 **设置 → 版本与更新** 准备升级，下次重连启用新版。[安装来源与升级说明](docs/guide.md)
+
+导入已有行情时，`analyze_kline_rows` 的 `time` 支持 Unix 秒，非分钟线也支持 `YYYY-MM-DD`（按东八区零点解析）。使用 `compact=true` 保留图表并返回根数、末收和来源，跳过未指定的指标与计算。
+
+开图时若发现其他宿主保存的 SuperKLine Key，可点「查看来源」选择并授权复用。只需保存一次，接收方分别授权。也可在「设置 → 数据源」撤销。
+
+普通开图时，WorkBuddy 技能优先使用同任务内匹配且足够新的行情，或通过宿主可用的已授权 FtShare MCP 查询。也可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
+
+### WorkBuddy Desktop（本地自定义连接器）
+
+使用包含 WorkBuddy 入口的源码目录或解压后的 FtShare MCP 插件 ZIP。请保留该目录。DeepSeek Harness 的 npm 包继续用于 Harness。先安装 Node.js 22.19+ 和 Python 3.11+，在目录中执行以下命令。
+
+```bash
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
+
+在 WorkBuddy 5.13.2 桌面端可先用基础行情，或在图表设置中配置 FtShare Key。可试「用 Super K-Line 打开 600519 日线 60 根」。新图会尝试自动展开到原生右栏，未展开时可点图卡箭头。画线后以图表的渲染回执为准，等待确认时可查询状态。未声明 MCP Apps 的客户端提供行情、分析和巡检。
+
+**主题与恢复：** WorkBuddy 5.13.2 会通知图表浅色或深色模式，图表按对应的内置色板显示。重启后若右栏没有打开，在原任务的「查看所有产物」中选原图，有效快照会恢复行情和画线。[桌面验收记录](https://github.com/FtShare-Lab/SuperKLine/blob/test/docs/workbuddy-acceptance.md)
+
+WorkBuddy 切回任务后若只剩空白标签，点右栏「＋」打开新标签页，从列表重新选择对应图表（如 `reopen_chart`）。如果仍然空白或重启后找不到条目，在原任务里说「用 superkline 重新打开原图，保留画线」。插件通过 `reopen_chart` 恢复本机有效快照中的行情与已确认画线，不更新行情。需要原图引用，无法仅凭股票代码恢复。
+
+返回原任务或重启后，若 WorkBuddy 重新加载原图，可凭原图引用恢复本地快照。快照为历史行情，含已确认的画线，不含 FtShare Key 和自选。新版快照在大小允许时为每个股票标签保留最近一次已确认绘图的撤销或重做。旧快照无法补回历史。若未自动显示，可先打开原任务右侧栏或点击原卡片箭头，要求读取原图核对标的、日期和画线。引用丢失或失效时需重新开图，不能按股票代码找回。默认在 `~/.cache/superkline-workbuddy/charts` 加密保存最多 64 张图，单图上限 8 MiB，保存后 7 天过期。用 `node scripts/run-workbuddy.mjs --config --inline` 可选择手动打开右栏，添加 `--no-restore` 可停用快照读写。更新连接后重连并新建任务。
+
+**在图表设置中保存 FtShare Key**  默认勾选「跨对话共享，重启后保留」。点击「配置并测试」，通过后，本机同一系统用户下的 WorkBuddy 对话都可使用这份 Key 和账号额度。切换 WorkBuddy 账号不会自动隔离。取消勾选可仅在当前图表临时使用，不覆盖已保存的 Key。清除临时 Key 后会恢复使用共享配置。清除共享 Key 后，其他对话下次请求也会停用它。旧版临时 Key 不会自动迁移。
+
+共享 Key 单独存放在 `~/.config/superkline-workbuddy/ftshare.json`，本地明文文件，macOS/Linux 目录权限 700、文件权限 600。请勿分享该文件。图表快照不包含 Key，`--no-restore` 仅控制快照。环境变量 `FTSHARE_API_KEY` 和通过 `node scripts/run-workbuddy.mjs --config --key-file /完整路径/ftshare.json` 明确指定的外部文件优先，图表设置不会更改它们。外部文件需为私有普通 JSON 文件，含整数 `version`（值为 1）和字符串 `api_key`。
+
+</details>
+
+<details>
+<summary>运行环境与版本兼容</summary>
+
+支持 macOS、Linux 和原生 Windows。运行需要 **Python 3.11+**，已有 3.12／3.13 可直接使用；插件不会安装 Python 本体，首次会自动准备插件依赖，可能需要几分钟。独立 Web 和 Codex 还需 **Node.js 22.19+**，并满足宿主自身的版本要求。遇到问题见[安装排障](docs/installation-troubleshooting.md)。
+
+DSH `0.3.0-rc.1` 用户请使用 `0.8.1` 或后续版本；`0.8.0` 会被宿主的版本声明检查拦截。见[兼容验证](docs/dsh-0.3-compatibility.md)。
+
+</details>
 
 <details>
 <summary>独立 DSH Web 安装命令（不用于 Desktop）</summary>
