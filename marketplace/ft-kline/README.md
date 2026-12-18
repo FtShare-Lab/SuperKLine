@@ -18,7 +18,7 @@
 | --- | --- |
 | DeepSeek Harness | 打开 **插件 → 添加插件**，输入 `superkline` |
 | Codex | 在本机对话里发「帮我安装 superkline@ftshare」 |
-| WorkBuddy | [添加 FtShare 市场并安装 superkline](#workbuddy-desktop插件市场) |
+| WorkBuddy | [在套件页粘贴地址安装](#workbuddy-desktop插件市场) |
 
 [![开发版中的上证指数日 K 与指标](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
@@ -173,14 +173,14 @@ Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS
 
 ### WorkBuddy Desktop（插件市场）
 
-1. 在左侧打开 **专家·技能·连接器**，选择 **技能 → 套件**。
-2. 点击市场列表右侧的 **＋**，粘贴下面的地址，确认添加 FtShare 市场。已有 `ftshare` 可跳到第 3 步。
+1. 打开 **专家·技能·连接器 → 技能 → 套件**，点击 **＋**。
+2. 粘贴以下地址并确认。
 
    ```text
    https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
    ```
 
-3. 选择 **ftshare**，找到 **superkline**，点击 **安装**。
+3. 在新出现的 **ftshare** 标签下，点击 **superkline → 安装**。
 
 ### 打开第一张图
 

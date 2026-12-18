@@ -18,7 +18,7 @@ Already using `@ftshare-lab/dsh-kline` or FT Financial Workbench? [Update your e
 | --- | --- |
 | DeepSeek Harness | **Plugins → Add plugin** → enter `superkline` |
 | Codex | Ask in a local chat “Install superkline@ftshare for me.” |
-| WorkBuddy | [Add the FtShare marketplace and install superkline](#workbuddy-desktop-plugin-marketplace) |
+| WorkBuddy | [Install from a URL in Bundles](#workbuddy-desktop-plugin-marketplace) |
 
 [![Shanghai Composite daily candles and indicators in Super K-Line](docs/images/superkline/en/chart.png)](docs/images/superkline/en/chart.png)
 
@@ -173,14 +173,14 @@ If Codex cannot find `ftshare`, [add the FtShare marketplace](docs/guide.en.md#u
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-1. Open **Experts · Skills · Connectors** in the sidebar and select **Skills → Bundles**.
-2. Select **+** beside the marketplace tabs, paste the URL below, and confirm. If you already see `ftshare`, skip to step 3.
+1. Open **Experts · Skills · Connectors → Skills → Bundles** and select **+**.
+2. Paste the URL below and confirm.
 
    ```text
    https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
    ```
 
-3. Select **ftshare**, find **superkline**, and click **Install**.
+3. In the new **ftshare** tab, select **superkline → Install**.
 
 ### Open your first chart
 
