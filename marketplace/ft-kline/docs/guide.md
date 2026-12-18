@@ -6,7 +6,7 @@
 
 ## WorkBuddy
 
-[安装方式](../README.md#workbuddy-desktop插件市场)从 `test` 分支的远程 ZIP 市场开始。在 WorkBuddy 的套件页添加该地址，再点 **ftshare → superkline → 安装**。已有手动连接器的用户可保留配置并停用连接器，再启用市场插件。
+[安装方式](../README.md#workbuddy-desktop插件市场)从 `main` 分支的远程 ZIP 市场开始。在 WorkBuddy 的套件页添加该地址，再点 **ftshare → superkline → 安装**。已有手动连接器的用户可保留配置并停用连接器，再启用市场插件。
 
 - **使用已有行情**。可直接说「用 FtShare 看招商银行最近的日线，帮我画一条支撑线」。WorkBuddy 可以把已授权的 FtShare MCP 行情传给 SuperKLine。连接器保管自己的凭据。导入图代表当时的快照，图内刷新走插件直连。直连显示「未检测」不影响已导入的行情。
 - **保存一次 Key**。使用插件直连时，可在任一宿主的 SuperKLine 设置中保存。其他宿主开图发现本机配置后，点「查看来源」，选择来源并确认。每个接收方独立授权，共用来源账号额度。「设置 → 数据源」可撤销。临时 Key 和第三方插件配置不参加发现。
@@ -14,6 +14,17 @@
 - **主题**。WorkBuddy 5.13.2 会通知图表浅色或深色模式，Super K-Line 使用内置对应色板。图表设置可手动选主题。
 - **更新**。打开「设置 → 版本与更新」。市场版从 WorkBuddy 的已安装插件页更新，设置内有宿主指引链接。独立受管版发现新版后点一次「升级」，完成后重连并核对实际运行版本。
 - **反馈**。打开「设置 → 反馈 → 预览诊断草稿」，补充复现步骤、预期和实际结果，再复制到 GitHub。草稿只带宿主与插件版本、安装来源和更新检查状态。
+
+### 手动安装连接器
+
+无法使用市场时，可以解压 FtShare MCP ZIP 并保留目录。环境需有 Node.js 22.19+ 和 Python 3.11+。在解压目录运行：
+
+```sh
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+在 WorkBuddy 的 **专家·技能·连接器 → 连接器 → 自定义连接器** 中加入输出的 `mcpServers.superkline`，保留其他连接器，并核对路径后再启用。运行时准备过程中请等待，再重试开图。
 
 ### 独立安装的应用内升级
 
@@ -106,7 +117,7 @@ v0.6.5 为宿主开发者提供可选的图表面板挂载接口，支持外部�
 
 ### 1. 安装并启用
 
-Desktop 打开「插件 → 添加插件」，输入 `superkline`，安装并启用。也可[复制 README 中的 AI 安装提示](../README.md#安装)让 Agent 代装。旧包或组合包用户通过原入口升级，避免另装第二份；见[迁移说明](superkline-migration.md)。
+Desktop 打开「插件 → 添加插件」，输入 `superkline`，安装并启用。也可[复制 README 中的 AI 安装提示](../README.md#ai-一键安装)让 Agent 代装。旧包或组合包用户通过原入口升级，避免另装第二份；见[迁移说明](superkline-migration.md)。
 
 以下命令仅用于独立 DSH Web：
 

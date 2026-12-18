@@ -141,7 +141,7 @@ pnpm test
 python scripts/build-host-bundle.py release/local-check.zip
 ```
 
-外层 ZIP 仅作分发。解压后，DeepSeek Harness 使用 DeepSeek-Harness.tgz。Codex 与 WorkBuddy 使用 MCP.zip 中的同一套服务和视图。Codex 沿用原清单和启动入口，WorkBuddy 通过自定义连接器调用 scripts/run-workbuddy.mjs。不要将外层包或 Harness 包直接导入 WorkBuddy。依赖准备及本地配置见 [README](../README.md#workbuddy-desktop本地自定义连接器)。
+外层 ZIP 仅作分发。解压后，DeepSeek Harness 使用 DeepSeek-Harness.tgz。Codex 与 WorkBuddy 使用 MCP.zip 中的同一套服务和视图。Codex 沿用原清单和启动入口，WorkBuddy 通过自定义连接器调用 scripts/run-workbuddy.mjs。不要将外层包或 Harness 包直接导入 WorkBuddy。依赖准备及本地配置见 [WorkBuddy 安装指南](guide.md#workbuddy)。
 
 本地安装验收从解压后的外层目录选取对应文件。将以下路径换为实际解压目录。
 
