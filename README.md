@@ -18,20 +18,12 @@
 
 ### WorkBuddy Desktop（插件市场）
 
-可以把这句话发给 WorkBuddy：
-
-> 帮我添加 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip 为套件市场，再安装 `superkline@ftshare`。
-
-<details>
-<summary>WorkBuddy 无法代装？展开手动步骤</summary>
-
-打开 **技能 → 套件**。已有 **ftshare** 就直接安装 `superkline`。没有时点 **＋** 添加下面的地址。
+1. 打开 **技能 → 套件**。如果没有 **ftshare**，点 **＋** 并粘贴市场地址。
+2. 在 **ftshare** 里找到 `superkline`，点 **安装**，按桌面提示确认。
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
 ```
-
-</details>
 
 ## 装好后试一句
 

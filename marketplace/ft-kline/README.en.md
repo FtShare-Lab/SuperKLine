@@ -18,20 +18,12 @@ Open **Plugins → Add plugin** and enter `superkline`. You can also ask your ag
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-You can ask WorkBuddy:
-
-> Add https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip as a bundle marketplace, then install `superkline@ftshare`.
-
-<details>
-<summary>WorkBuddy couldn’t install it? See manual steps</summary>
-
-Open **Skills → Bundles**. If **ftshare** is already listed, install `superkline` there. Otherwise, select **+** and paste this URL.
+1. Open **Skills → Bundles**. If **ftshare** is missing, select **+** and paste the marketplace URL.
+2. Find `superkline` in **ftshare**, select **Install**, and follow the desktop prompts.
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
 ```
-
-</details>
 
 ## Try it after installing
 

@@ -22,6 +22,8 @@ macOS 上若 `python3 --version` 仍是 3.9，可以从 [Python 官网](https://
 
 ## 先确认发生在哪一层
 
+如果在 ChatGPT Work 里能 @Super K-Line，但插件工具列表为空，请在 **Codex → 这台电脑** 新建对话使用。工具已出现、调用返回 `runtime_preparing` 时，等运行环境就绪后再试一次只读请求。[上游问题](https://github.com/openai/codex/issues/68527)
+
 插件市场负责调用宿主安装器。安装器在同一 profile 中处理多个插件的依赖；更新 K-Line 时，也可能因另一个插件的锁文件记录损坏而失败。`ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY` 或 `Broken lockfile: no entry for ...` 表示依赖记录缺失。后面出现 `ERR_PNPM_RESOLUTION_POLICY_VIOLATIONS_UNHANDLED`，不应覆盖前面的锁文件错误，也不能仅凭这个策略错误断定等待 24 小时就会恢复。
 
 K-Line 新版不能直接修复宿主 profile 的锁文件。不要反复卸载插件、删除整个 profile，或全局关闭供应链安全检查。
