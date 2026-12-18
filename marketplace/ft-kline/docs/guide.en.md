@@ -6,7 +6,7 @@
 
 ## WorkBuddy
 
-[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts by adding the remote ZIP marketplace from the `main` branch in WorkBuddy's Bundles tab. Then choose **ftshare → superkline → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
+In WorkBuddy’s **Bundles** tab, add the [ZIP URL](../README.en.md#workbuddy-desktop-plugin-marketplace), find **superkline** and select **Install**.
 
 - **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
 - **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.
@@ -44,51 +44,18 @@ The plugin displays as **Super K-Line**. The installation ID is `superkline` in 
 
 ### Install and verify
 
-1. Install Git, Node.js **22.19+**, Python **3.11+**, and a Codex client supporting plugins. Enable Python Launcher on Windows; Git Bash and WSL are unnecessary.
-2. Paste this line into a terminal to add the public marketplace from `main` and install the plugin.
-
-```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
-```
-
-3. Reopen Codex and ask for a daily chart and its data source. During first-time preparation, ask to check Super K-Line runtime status. Desktop users can expand the chart card, search symbols and use the drawing workbench; CLI returns data and analysis.
-
-After adding the source, select **FtShare → Super K-Line** in the desktop Plugins page or use the [Codex install address in the README](../README.en.md#codex). Inspect the source and available plugins with these commands.
-
-```bash
-codex plugin marketplace list
-codex plugin list --marketplace ftshare --available --json
-```
+1. Open a local chat in Codex Desktop and send the [installation request](../README.en.md#codex). If the source is already available, choose **Plugins → Super K-Line → Install**.
+2. Start a new local chat and ask “Open China Merchants Bank’s daily chart and show the data source.” If the right panel stays closed, select the expand arrow on the chart.
 
 ### Updates and migration
 
-Refresh the existing source, install its current plugin version, then reopen Codex:
-
-```bash
-codex plugin marketplace upgrade ftshare
-codex plugin add superkline@ftshare
-```
-
 If you previously installed `ft-kline@ftshare`, `ft-kline@ftshare-local`, or the ZIP-based `superkline@ftshare-local`, disable that installation in the Plugins page before enabling `superkline@ftshare`, so two sources do not expose duplicate tools. See the [migration notes](superkline-migration.md#codex-plugin-id-transition) for the identity change and pinned old tags. The GitHub source needs access to GitHub; first launch also downloads Python dependencies.
-
-### Install a fixed release ZIP
-
-To stay on a fixed release, download `ft-kline-v0.8.2.zip` and its SHA-256 from the [v0.8.2 release](https://github.com/FtShare-Lab/SuperKLine/releases/tag/v0.8.2), verify the hash, and extract to a permanent folder. Replace the quoted path below with that absolute folder path:
-
-```bash
-codex plugin marketplace add "/absolute/path/ft-kline-v0.8.2"
-codex plugin add ft-kline@ftshare-local
-```
-
-Reopen Codex to use it. The ZIP source is `ftshare-local`, separate from the public GitHub source `ftshare`. DSH retains its `dsh-kline-v0.8.2.tgz` package and the installation method below.
 
 ### First launch and runtime modes
 
 First use finds Python and installs dependencies automatically, which can take several minutes. The Node entry completes the handshake and exposes the **complete catalog on the first tools/list**, plus preloadable chart resources. It does not depend on catalog-change notifications. Check `ft_kline_runtime_status` while preparing. Ordinary calls wait briefly, then return `runtime_preparing` if necessary; rejected edits never execute later. Once ready, retry the original request without refreshing tools or reopening the chat. Logs are in `~/.cache/ft-kline/bootstrap.log` or `%LOCALAPPDATA%\ft-kline\bootstrap.log` on Windows.
 
 Restart Codex once after upgrading from v0.6.1 to replace its previous status-only startup snapshot. Then request a daily chart directly. Runtime readiness, data delivery and a visibly rendered native chart are separate acceptance checks; a fallback visualization does not satisfy native-plugin acceptance.
-
-Default `auto` mode checks the host's declared MCP Apps HTML capability. Supporting hosts get interactive charts and guarded edits; other hosts, including CLI, get structured data and analysis without chart resources or drawing writes. Advanced integrations can explicitly set `FT_KLINE_CLIENT=desktop` or `cli`.
 
 Chart edits follow `get_chart_context → prepare_chart_edit → apply_chart_edit → get_chart_edit_status`. Server commits, UI receipts and visual verification remain separate.
 
@@ -274,7 +241,7 @@ See [Releases](https://github.com/FtShare-Lab/SuperKLine/releases) for version h
 
 Maintainers changing tools, annotations, resources or the App bridge must regenerate the packaged catalog with `python scripts/generate-codex-catalog.py`; `--check` and regression tests detect stale catalogs.
 
-The public `marketplace/ft-kline/` snapshot is generated from the same Codex package allowlist. After editing source, plugin manifests or README files, run `pnpm sync:codex-marketplace` and commit the generated files. CI runs `pnpm verify:codex-marketplace` and independently starts the directory in Desktop and CLI modes. Do not edit generated files directly; see [marketplace maintenance](https://github.com/FtShare-Lab/SuperKLine/blob/main/marketplace/README.md).
+The public `marketplace/ft-kline/` snapshot is generated from the same Codex package allowlist. After editing source, plugin manifests or README files, run `pnpm sync:codex-marketplace` and commit the generated files. CI runs `pnpm verify:codex-marketplace` and independently starts the directory in Desktop mode. Do not edit generated files directly; see [marketplace maintenance](https://github.com/FtShare-Lab/SuperKLine/blob/main/marketplace/README.md).
 
 ### DSH startup diagnostics
 
