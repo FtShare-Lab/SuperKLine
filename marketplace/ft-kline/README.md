@@ -10,7 +10,7 @@
 
 ### Codex
 
-在 **Plugins** 搜 **Super K-Line**，找到后点 **Install**。也可以在对话里发「帮我安装 `superkline@ftshare`」。搜不到时，再按[指引添加 FtShare 市场](docs/guide.md#在-codex-中使用)。
+在 Codex 对话里发「帮我安装 `superkline@ftshare`」。如果 Codex 提示找不到 FtShare 来源，按[指引添加 FtShare 市场](docs/guide.md#在-codex-中使用)。
 
 ### DeepSeek Harness Desktop
 
@@ -18,12 +18,14 @@
 
 ### WorkBuddy Desktop（插件市场）
 
-打开 **技能 → 套件 → ftshare**，找到 `superkline` 并安装。
+可以把这句话发给 WorkBuddy：
+
+> 帮我添加 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip 为套件市场，再安装 `superkline@ftshare`。
 
 <details>
-<summary>套件页没有 ftshare？展开市场地址</summary>
+<summary>WorkBuddy 无法代装？展开手动步骤</summary>
 
-在套件页点 **＋**，粘贴下面的地址。添加后回到 **ftshare** 安装。
+打开 **技能 → 套件**。已有 **ftshare** 就直接安装 `superkline`。没有时点 **＋** 添加下面的地址。
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
