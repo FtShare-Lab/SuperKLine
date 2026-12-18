@@ -10,7 +10,7 @@ English · [简体中文](README.md) · [Latest release](https://github.com/FtSh
 
 ### Codex
 
-Search **Plugins** for **Super K-Line** and choose **Install** when it appears. You can also ask Codex to install `superkline@ftshare`. If you can’t find it, [add the FtShare marketplace](docs/guide.en.md#use-with-codex).
+Ask Codex: “Install `superkline@ftshare` for me.” If Codex can’t find the FtShare source, [add the FtShare marketplace](docs/guide.en.md#use-with-codex).
 
 ### DeepSeek Harness Desktop
 
@@ -18,12 +18,14 @@ Open **Plugins → Add plugin** and enter `superkline`. You can also ask your ag
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-Open **Skills → Bundles → ftshare** and install `superkline`.
+You can ask WorkBuddy:
+
+> Add https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip as a bundle marketplace, then install `superkline@ftshare`.
 
 <details>
-<summary>Don’t see ftshare? Show the marketplace URL</summary>
+<summary>WorkBuddy couldn’t install it? See manual steps</summary>
 
-Select **+** on the Bundles page and paste this URL. Then install the plugin from **ftshare**.
+Open **Skills → Bundles**. If **ftshare** is already listed, install `superkline` there. Otherwise, select **+** and paste this URL.
 
 ```text
 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
