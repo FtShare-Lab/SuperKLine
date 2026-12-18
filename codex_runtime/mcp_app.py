@@ -232,6 +232,9 @@ def _bridge() -> str:
     await confirmEdit(payload, candidate, targets);
   };
   let historySession, launchDeadline = 0, launchWhenReady, openPanel, panelButton, tabsLoaded = false, summary, keepInline = false, snapshotLabel = '';
+  // WorkBuddy 5.13.2 ignores reports below 40px and clamps the inline
+  // container to at least 160px. Report that floor while only showing the header.
+  const workBuddyFoldedHeight = 160;
   const launchFreshPanel = () => {
     const chart = launchWhenReady;
     if (!chart || document.hidden || window.__DSH_KLINE_DISPOSED__ ||
@@ -248,7 +251,7 @@ def _bridge() -> str:
     summary.textContent = [...new Set([chart?.name, chart?.symbol, hostElement.lang.startsWith('en') ? 'Show chart' : '展开图表'].filter(Boolean))].join(' · ');
     summary.hidden = !collapsed;
     document.documentElement.classList.toggle('wb-folded', collapsed);
-    post({method:'ui/notifications/size-changed',params:{height:collapsed ? 38 : enlarged ? 760 : 540}});
+    post({method:'ui/notifications/size-changed',params:{height:collapsed ? workBuddyFoldedHeight : enlarged ? 760 : 540}});
     if (!collapsed) window.recalcChartHeight?.();
   };
   // Per-frame, bounded diagnostics. Never persist task or chart identifiers.
