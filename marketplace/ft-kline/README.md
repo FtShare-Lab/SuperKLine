@@ -36,15 +36,13 @@
 
 ### WorkBuddy Desktop（插件市场）
 
-已手动配置 Super K-Line 连接器的用户，请先停用该连接器并保留配置。独立的 FtShare 行情连接器可以继续使用。
-
 1. 打开 **专家·技能·连接器 → 技能 → 套件**，点 **＋**，粘贴以下地址并确认。
 
    ```text
    https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
    ```
 
-2. 在 **ftshare** 市场找到 **superkline**，点 **安装**。
+2. 在刚添加的来源中找到 **superkline**，点 **安装**。
 
 ### 打开第一张图
 

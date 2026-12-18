@@ -36,15 +36,13 @@ Already added the marketplace? Choose **Plugins → Super K-Line → Install**. 
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-If you set up Super K-Line manually, disable that connector first and keep its configuration. You can leave the separate FtShare data connector enabled.
-
 1. Open **Experts · Skills · Connectors → Skills → Bundles**, select **+**, paste the URL below and confirm.
 
    ```text
    https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
    ```
 
-2. Select **ftshare → superkline → Install**.
+2. Find **superkline** in the newly added source and select **Install**.
 
 ### Open your first chart
 
