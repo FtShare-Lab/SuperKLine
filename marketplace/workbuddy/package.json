@@ -1,6 +1,6 @@
 {
   "name": "superkline",
-  "version": "0.9.1",
+  "version": "0.9.0",
   "description": "免费行情数据 / Free market data. 在 DeepSeek Harness 侧栏看日 K、比较股票，让 AI 画线，随时撤销。 View daily charts, compare stocks, draw and undo with AI in DeepSeek Harness. 免费覆盖依公开源与账号权限而定。 Free coverage depends on public sources and account access.",
   "license": "MIT",
   "type": "module",
@@ -116,8 +116,7 @@
     "examples/watchlist-reader.mjs",
     "docs/release-notes-v0.8.2.md",
     "docs/release-acceptance-v0.8.2.md",
-    "docs/release-notes-v0.9.0.md",
-    "docs/release-notes-v0.9.1.md"
+    "docs/release-notes-v0.9.0.md"
   ],
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -190,9 +189,9 @@
   },
   "scripts": {
     "bootstrap": "node ./scripts/run-dsh-kline.mjs --prepare-project",
-    "pack:release": "node ./scripts/build-release-package.mjs ./release/dsh-kline-v0.9.1.tgz",
-    "pack:codex": "node ./scripts/build-codex-package.mjs ./release/ft-kline-v0.9.1.zip && node ./scripts/verify-codex-package.mjs ./release/ft-kline-v0.9.1.zip",
-    "smoke:codex-package": "python ./scripts/smoke-codex-package.py ./release/ft-kline-v0.9.1.zip",
+    "pack:release": "node ./scripts/build-release-package.mjs ./release/dsh-kline-v0.9.0.tgz",
+    "pack:codex": "node ./scripts/build-codex-package.mjs ./release/ft-kline-v0.9.0.zip && node ./scripts/verify-codex-package.mjs ./release/ft-kline-v0.9.0.zip",
+    "smoke:codex-package": "python ./scripts/smoke-codex-package.py ./release/ft-kline-v0.9.0.zip",
     "generate:client-view": "node ./scripts/generate-client-view.mjs",
     "build:sidebar": "pnpm generate:client-view && tsc -p tsconfig.json && tsdown --config tsdown.config.ts && pnpm verify:package",
     "verify:package": "node ./scripts/verify-package.mjs",
