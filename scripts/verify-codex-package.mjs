@@ -30,7 +30,7 @@ function readStoredEntry(name) {
   const length = data.readUInt16LE(entry.offset + 26), extra = data.readUInt16LE(entry.offset + 28)
   return data.subarray(entry.offset + 30 + length + extra, entry.offset + 30 + length + extra + entry.size)
 }
-for (const required of ['plugin.json', '.codex-plugin/plugin.json', 'mcp.json', '.mcp.json', 'codex_server.py', 'codex_runtime/state.py', 'scripts/run-ft-kline.mjs', 'scripts/codex-bootstrap.mjs', '.agents/plugins/marketplace.json', 'tools/baostock_source.py', 'tools/draw.py', 'tools/chart_indicators.py', 'view/kline.html', 'assets/ft-kline.svg', 'docs/release-notes-v0.6.0.md', 'docs/release-acceptance-v0.6.0.md']) {
+for (const required of ['plugin.json', '.codex-plugin/plugin.json', 'mcp.json', '.mcp.json', 'codex_server.py', 'codex_runtime/state.py', 'scripts/run-ft-kline.mjs', 'scripts/run-workbuddy.mjs', 'scripts/codex-bootstrap.mjs', '.agents/plugins/marketplace.json', 'tools/baostock_source.py', 'tools/draw.py', 'tools/chart_indicators.py', 'view/kline.html', 'assets/ft-kline.svg', 'docs/release-notes-v0.6.0.md', 'docs/release-acceptance-v0.6.0.md']) {
   if (!names.has(required)) throw new Error(`Codex package missing ${required}`)
 }
 if ([...entries.values()].some(entry => entry.mode !== 0o100644)) throw new Error('Codex package entries must extract as readable regular files')
@@ -54,8 +54,16 @@ if (marketplace.name !== 'ftshare-local' || marketplace.plugins?.[0]?.name !== '
   throw new Error('Codex archive must include a usable local marketplace at its root')
 }
 const pluginManifests = ['plugin.json', '.codex-plugin/plugin.json'].map(name => JSON.parse(readStoredEntry(name)))
+readStoredEntry(packageManifest.icon.replace(/^\.\//, ''))
+if (!readStoredEntry('assets/dsh-kline-icon.svg').equals(readStoredEntry('assets/ft-kline.svg'))) {
+  throw new Error('Legacy Codex SVG differs from the vector source')
+}
 for (const manifest of pluginManifests) {
   if (manifest.name !== 'superkline' || manifest.version !== packageManifest.version) throw new Error('Codex plugin ID/version is not synchronized')
+  const display = manifest.interface ?? manifest.extensions?.['com.openai']?.interface
+  if (display?.logo !== packageManifest.icon || display.composerIcon !== packageManifest.icon) {
+    throw new Error('Codex market and composer icons must use the same mark as the chart')
+  }
 }
 const resourceUri = pluginManifests[0]?.extensions?.['com.openai']?.mcpApps?.resourceUri
 if (resourceUri !== 'ui://ft-kline/chart-v8' || !readStoredEntry('codex_runtime/state.py').toString('utf8').includes(`APP_RESOURCE_URI = "${resourceUri}"`)) {

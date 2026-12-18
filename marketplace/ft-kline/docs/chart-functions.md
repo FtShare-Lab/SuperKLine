@@ -1,5 +1,18 @@
 # 图表函数：确定性计算与受保护绘图
 
+## 版本与宿主
+
+| 入口 | pivot_candidates、regression_channel、conditional_annotation |
+| --- | --- |
+| DeepSeek Harness 图表 | 从 v0.5.0 起提供 |
+| Codex 本地交互图表 | v0.8.2 未提供，本地开发版已加入，尚无已发布最低版本 |
+| WorkBuddy 交互图表 | 本地开发版已加入，尚未发布 |
+| 纯文本 MCP 连接 | 不提供依赖当前图表的函数 |
+
+在插件管理页核对安装版本。手动安装时查看实际启动目录的 `package.json` 或 `.codex-plugin/plugin.json`。开发包可能沿用已发布版本号，连接后用 `health` 核对交互能力，再用 `list_chart_functions` 查看当前目录和参数。前两项仅供分析，条件标注只在命中时准备编辑。不要向未列出函数的旧连接发送调用。
+
+服务端已提交但 `ui_receipt=not_reported` 时，打开原图表，用原 `context_ref` 和 `candidate_chart_session` 查询 `get_chart_edit_status`。等待期间不重发。只有收到 `history_session` 才能请求撤销。若连接失效，先核对图表和对象清单，不能将旧候选套用于新图。
+
 ## 分页读行情、关图与通道显示
 
 - `get_chart_context(context_ref, detail="ohlcv", page_size=50)` 从最早一根已加载 K 线开始，列序为时间、开、高、低、收、量。时间单位为 Unix 秒，交易所时区随表返回。后续调用 `read_data_result(data_result_ref, path="rows", offset=50, limit=50)` 读取同一快照，无需再拉行情。数据引用有时效，只用于读取。绘图前重新读取当前版本。

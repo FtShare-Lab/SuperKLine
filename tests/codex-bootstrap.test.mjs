@@ -52,6 +52,8 @@ test('a client caching its first catalog can call analyze_kline without refreshi
     f.ready()
     assert.equal(f.forwarded.at(-1).id, 3, 'dispatch the original call once ready')
     assert.ok(!f.replies.some(r => r.method === 'notifications/tools/list_changed'))
+    f.send({id:5, method:'tools/call', params:{name:'ft_kline_runtime_status', arguments:{}}})
+    assert.equal(f.replies.at(-1).result.structuredContent.plugin_version, f.replies[0].result.serverInfo.version)
     f.send({ id: 4, method: 'tools/list' })
     assert.deepEqual(f.replies.at(-1).result.tools, initial)
   } finally { f.close() }
@@ -119,4 +121,68 @@ test('spawn failure leaves a stable catalog and a clear failure status', () => {
     f.send({ id: 4, method: 'tools/call', params: { name: 'analyze_kline', arguments: {} } })
     assert.equal(f.replies.at(-1).result.structuredContent.error, 'runtime_unavailable')
   } finally { f.close() }
+})
+
+test('WorkBuddy mounts chart opens inline before the optional frame-driven panel request', () => {
+  for (const [host, surface, params, enabled] of [
+    ['workbuddy', 'panel', desktop, true], ['workbuddy', 'inline', desktop, true],
+    ['workbuddy', 'panel', {}, false], ['codex', 'panel', desktop, false],
+  ]) {
+    const f = fixture({ env: { FT_KLINE_HOST:host, FT_KLINE_WORKBUDDY_SURFACE:surface } })
+    try {
+      f.initialize(params)
+      f.send({id:2, method:'tools/list'})
+      const tools = f.replies.at(-1).result.tools
+      const launches = tools.filter(t => t._meta?.workbuddy?.ui?.launchSurface)
+      assert.deepEqual(launches.map(t=>t.name).sort(), enabled ? ['analyze_kline','analyze_kline_rows','reopen_chart'] : [])
+      for (const t of launches) {
+        assert.equal(t._meta.workbuddy.ui.launchSurface, 'inline')
+        assert.equal(t._meta.ui.resourceUri, 'ui://ft-kline/chart-v8')
+      }
+      const chart = tools.find(t => t.name === 'analyze_kline')
+      const title = host === 'workbuddy' && params === desktop ? '行情图表 · Market chart' : undefined
+      assert.equal(chart.title, title)
+      assert.equal(chart.annotations?.title, title)
+    } finally { f.close() }
+  }
+})
+
+test('WorkBuddy optionally shares only an explicit key file path', async t => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, writeFileSync, chmodSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = mkdtempSync(join(tmpdir(), 'wb-test-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file = join(dir, 'test key.json')
+  const config = (...args)=>spawnSync(process.execPath, ['scripts/run-workbuddy.mjs','--config', ...args], {encoding:'utf8'})
+  assert.equal(JSON.parse(config().stdout).mcpServers.superkline.env,undefined)
+  assert.deepEqual(JSON.parse(config().stdout).mcpServers.superkline.args.slice(1), [])
+  assert.deepEqual(JSON.parse(config('--panel').stdout).mcpServers.superkline.args.slice(1), ['--panel'])
+  assert.notEqual(config('--key-file',file).status,0)
+  writeFileSync(file, JSON.stringify({version:1,api_key:'fake-only'}), {mode:0o600})
+  const out = config('--inline','--no-restore','--key-file',file)
+  assert.equal(out.status,0)
+  assert.ok(!out.stdout.includes('fake-only'))
+  const server = JSON.parse(out.stdout).mcpServers.superkline
+  assert.deepEqual(server.env,{FTSHARE_API_KEY_FILE:file})
+  assert.deepEqual(server.args.slice(1),['--inline','--no-restore'])
+  if(process.platform!=='win32'){
+    chmodSync(file,0o644)
+    assert.notEqual(config('--key-file',file).status,0)
+  }
+})
+
+test('only WorkBuddy prioritizes matching FtShare MCP bars in ordinary requests', () => {
+  for (const host of ['codex','workbuddy']) {
+    const f = fixture({env:{FT_KLINE_HOST:host}})
+    try {
+      f.initialize()
+      assert.equal(f.replies[0].result.instructions.includes('prefer fresh matching complete candles'),host==='workbuddy')
+      f.send({id:2,method:'tools/list'})
+      const {tools}=f.replies.at(-1).result
+      assert.equal(tools.some(t=>t.name==='share_ftshare'),false)
+      assert.equal(tools.find(t=>t.name==='analyze_kline').description.includes('first reuse matching'),host==='workbuddy')
+    } finally { f.close() }
+  }
 })

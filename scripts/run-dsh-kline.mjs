@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { createWriteStream } from 'node:fs'
-import { access, appendFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { access, appendFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, dirname, join, posix, resolve, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -90,13 +90,30 @@ export function venvBaseCandidates(config, platform = process.platform) {
     .filter(path => path && paths.isAbsolute(path)).map(command => ({ command, args: [] }))
 }
 
+export async function workBuddyPythonCandidates(env = process.env, platform = process.platform, userHome = homedir()) {
+  if (env.FT_KLINE_HOST !== 'workbuddy') return []
+  const paths = platform === 'win32' ? win32 : posix
+  const directory = paths.join(userHome, '.workbuddy', 'binaries', 'python', 'versions')
+  const versions = (await readdir(directory, { withFileTypes: true }).catch(() => []))
+    .filter(entry => entry.isDirectory() && /^\d+\.\d+\.\d+$/.test(entry.name))
+    .map(entry => entry.name)
+    .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+  return versions.slice(0, 3).flatMap(version => {
+    const base = paths.join(directory, version)
+    const commands = platform === 'win32'
+      ? [paths.join(base, 'python.exe'), paths.join(base, 'bin', 'python.exe')]
+      : [paths.join(base, 'bin', 'python3')]
+    return commands.map(command => ({ command, args: [] }))
+  })
+}
+
 async function bootstrapCandidates(venvDirectory, preferred = '') {
   // An explicit interpreter is authoritative; do not fall back to another one.
   if (String(process.env.DSH_KLINE_PYTHON || '').trim()) return pythonCandidates()
   let config = ''
   try { config = await readFile(join(venvDirectory, 'pyvenv.cfg'), 'utf8') } catch {}
   return [...(preferred ? [{ command: preferred, args: [] }] : []),
-    ...venvBaseCandidates(config), ...desktopPythonCandidates(), ...pythonCandidates()]
+    ...venvBaseCandidates(config), ...desktopPythonCandidates(), ...await workBuddyPythonCandidates(), ...pythonCandidates()]
 }
 
 export async function bootstrapEnvironmentFingerprint(venvDirectory) {

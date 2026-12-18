@@ -24,7 +24,7 @@ const scopedStyle = style
   .replace(/\bhtml\b/g, ':host')
   .replaceAll('__DSH_KLINE_DOCUMENT_ROOTS__', ':host, .dsh-kline-view-body')
 
-const iconData = 'data:image/svg+xml;base64,' + (await readFile(`${root}/assets/dsh-kline-icon.svg`)).toString('base64')
+const iconData = 'data:image/png;base64,' + (await readFile(`${root}/assets/superkline-market.png`)).toString('base64')
 const markup = body
   .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '')
   .replaceAll('__KLINE_ICON_DATA__', iconData)

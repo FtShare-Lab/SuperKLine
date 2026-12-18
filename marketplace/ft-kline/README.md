@@ -1,18 +1,24 @@
-# 超级K线助手
+<img src="assets/superkline-market.png" alt="超级K线助手图标" width="64" height="64" />
 
-用**免费行情数据**看日 K，无需先申请 Key。在 DeepSeek Harness 或 Codex 中与 **AI Agent 交互**，用一句话打开行情、画通道，或只改折线上的一个点。**自选管理**支持自定义分组和排序，**批量管理**可以一次导入多个代码或打开多张图表。
+# 超级K线助手 · Super K-Line
 
-免 Key 行情覆盖部分 A 股、港美股历史日 K 和指数行情，具体取决于公开源。可在 [FtShare 官网免费申请 Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=readme-zh) 并接入插件，数据范围、周期和额度以所用接口及账号权限为准。
+用**免费行情数据**打开日 K，在 DeepSeek Harness、Codex 或 WorkBuddy 里边聊边看图。对比股票，让 AI 标出支撑位或画出趋势通道，再按需修改或撤销。也可以批量巡检一组标的。
+
+部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)。
 
 简体中文 · [English](README.en.md)
 
-[![跨平台测试](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh) [![npm 月下载量](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-zh) [![最新发布](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-zh) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
+[![跨平台测试](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![npm 月下载量](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![最新发布](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
 
 [自选巡检](#自选巡检) · [绘图清单](#支持哪些绘图) · [Agent 画线实测](#自然语言绘图实测) · [绘图工作台](#绘图工作台与价格形态) · [大盘与对比](#大盘与主图对比) · [安装](#安装) · [社群](#交流与反馈) · [文档](#文档)
 
 **npm 安装名为 `superkline`，最新正式版本见上方 npm 与 Release 徽章。** 公开市场迁移仍待上线，已经安装 `@ftshare-lab/dsh-kline` 的用户请保留原插件，等待原条目的迁移提示，不要安装第二份。可查看[旧用户迁移说明与验收步骤](docs/superkline-migration.md)。
 
-**快速安装：** 在 DSH Desktop 的插件页输入 `superkline`。也可[复制 AI 安装提示](#安装)。
+| 桌面宿主 | 最短安装路径 |
+| --- | --- |
+| DeepSeek Harness | [在插件页添加 `superkline`](#deepseek-harness-desktop推荐) |
+| Codex | [复制一条命令，添加 FtShare 市场并安装](#codex) |
+| WorkBuddy | [添加远程测试市场，再点安装](#workbuddy-desktop插件市场) |
 
 [![开发版中的上证指数日 K 与指标](docs/images/superkline/chart.png)](docs/images/superkline/chart.png)
 
@@ -53,9 +59,15 @@
 
 ## 设置与连接
 
-设置按使用与连接、界面偏好、帮助与更新分组，简介和帮助使用简短说明，明确区分 **DeepSeek Harness** 与 **Codex**。Codex 显示会话 Key 与数据保留方式，切换中英文后提示仍保持准确；DeepSeek Harness 保留运行环境检测及本机 Key 保存选项。
+DeepSeek Harness 首次使用时在侧栏显示「查看指南」，点击后才打开欢迎页。也可在设置中重新查看。
 
-修复首次安装准备依赖期间刷新会跳过欢迎页的问题。免费行情数据覆盖依公开源、接口与账号权限而定。详见 [v0.7.1 发布说明](docs/release-notes-v0.7.1.md)与[启动排障](docs/installation-troubleshooting.md)。
+**复用本机 FtShare Key**（开发版）。打开「设置 → 数据源」，选择检测到的 SuperKLine 来源并确认。仅引用同一系统用户下三个插件自己保存的本机文件，后续更新同步生效。撤销仅取消当前宿主的授权，不删除来源。独立配置优先，授权可能暂时不生效。不会发现第三方凭据或 Harness 设置服务。
+
+**独立配置 FtShare Key**（开发版）。在图表「设置 → 数据源」保留默认勾选的本机保存选项，点击「配置并测试」。DeepSeek Harness、Codex 和 WorkBuddy 各自保存，使用同一个系统用户和配置目录时，新对话、重启和插件更新后可复用。切换同一宿主内的账号不会隔离用量。取消勾选可临时使用，旧版临时 Key 不会自动保存。可在原宿主清除已保存的 Key。
+
+Codex 使用本机明文文件 `~/.config/superkline-codex/ftshare.json`（macOS/Linux 目录权限 700，文件权限 600）。环境变量、指定文件和图表临时 Key 优先于本机保存的 Key。请勿把 Key 粘贴到对话中。
+
+免费行情数据覆盖依公开源、接口与账号权限而定。详见 [v0.7.1 发布说明](docs/release-notes-v0.7.1.md)与[启动排障](docs/installation-troubleshooting.md)。
 
 ## 绘图交互（v0.6.12 起）
 
@@ -147,13 +159,13 @@
 
 ### DeepSeek Harness Desktop（推荐）
 
-打开 **插件 → 添加插件**，输入下面的包名，安装并启用，按提示重启：
+打开 **插件 → 添加插件**，粘贴下面的 npm 包名。安装完成后点击 **立即启用**。宿主提示重启时再重启。
 
 ```text
 superkline
 ```
 
-#### AI 一键安装（复制提示）
+#### 让 Agent 安装（复制提示）
 
 也可以把下面这段话复制到 DSH 对话，让 Agent 帮你安装：
 
@@ -165,18 +177,19 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 
 **旧包用户：** 已安装 `@ftshare-lab/dsh-kline` 或金融工作台组合包的用户，请通过原条目或组合包更新，不要另装第二份。见[升级指引](docs/superkline-migration.md)。
 
-安装后，点击右侧**蜡烛图按钮**，或发送「打开招商银行日 K」。也可从右侧工作台 **＋ → 超级K线助手** 打开；默认方式可在 **设置 → 图表界面** 调整。
+安装后，点击右侧**蜡烛图按钮**，或发送「打开招商银行日 K」。也可从右侧工作台 **＋ → 超级K线助手** 打开，默认入口可在 **设置 → 图表界面** 调整。已经从宿主市场安装的用户可在 **插件市场 → 已安装** 查看更新。
 
 [![在 DSH Desktop 工作台标签中打开上证指数日 K](docs/images/superkline/workbench.png)](docs/images/superkline/workbench.png)
 
 ### Codex
 
-在终端添加插件源并安装：
+安装 Node.js 22.19+ 和 Python 3.11+ 后，把这一行复制到终端。它会添加 FtShare 市场并从 `main` 安装正式插件。
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
+
+若已添加 FtShare 市场，可在 Codex 的 **Plugins** 中选择 **Super K-Line → Install**。也可将 `codex://plugins/install/superkline?marketplace=ftshare` 粘贴到浏览器地址栏，打开 Codex 的安装确认页。该地址依赖已添加的市场源。[Codex 安装链接说明](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
 **让 Agent 代装：** 也可复制以下提示到支持插件管理的 Codex：
 
@@ -184,7 +197,55 @@ codex plugin add superkline@ftshare
 请为当前 Codex 添加插件源 FtShare-Lab/SuperKLine（main 分支），安装 superkline@ftshare。已有则更新；若仍是旧标识 ft-kline，先按仓库迁移说明切换，仅启用一份并保留现有配置。需要授权或重启时提示我。
 ```
 
-重新打开 Codex，请求「打开招商银行日 K」。**Codex 插件标识统一为 `superkline@ftshare`；DeepSeek Harness 的 npm 安装名为 `superkline`。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。**
+在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。首次开图会自动请求右栏，展开后内嵌图卡会收起。若未展开，可点击图卡的展开箭头。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
+
+在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到本机 Codex 检查 MCP 工具目录。返回 `runtime_preparing` 时，等待依赖就绪后重试只读请求。绘图结果未知时先查状态。[上游反馈](https://github.com/openai/codex/issues/68527)
+
+### WorkBuddy Desktop（插件市场）
+
+**可从 FtShare 市场安装。** macOS WorkBuddy 5.13.2 可使用宿主自带的 Node.js 和 Python。登录 WorkBuddy 后即可安装，首次开图联网准备依赖。用公开行情体验无需先配置 FtShare Key。
+
+1. 打开 **专家·技能·连接器 → 技能 → 套件**，点市场标签右侧的 **＋**。
+2. 粘贴下方的地址并提交。WorkBuddy 会直接下载 ZIP。
+3. 选 **ftshare → superkline → 安装**。新建任务，发送「用 SuperKLine 打开上证指数日 K」。
+4. 第一次开图会先在对话内加载，右栏图表渲染后，原图卡收为一行。若宿主仍停在「新标签页」，在该页的 **产物** 下选 **上证指数 · 000001.XSHG**。
+
+```text
+https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
+```
+
+已有手动 SuperKLine 连接器时，先保留原配置并停用该连接器，避免加载两份。独立的 FtShare 行情连接器可以照常使用。若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
+
+市场安装从 WorkBuddy 已安装插件页管理。托管独立安装可在图表的 **设置 → 版本与更新** 准备升级，下次重连启用新版。[安装来源与升级说明](docs/guide.md)
+
+导入已有行情时，`analyze_kline_rows` 的 `time` 支持 Unix 秒，非分钟线也支持 `YYYY-MM-DD`（按东八区零点解析）。使用 `compact=true` 保留图表并返回根数、末收和来源，跳过未指定的指标与计算。
+
+开图时若发现其他宿主保存的 SuperKLine Key，可点「查看来源」选择并授权复用。只需保存一次，接收方分别授权。也可在「设置 → 数据源」撤销。
+
+普通开图时，WorkBuddy 技能优先使用同任务内匹配且足够新的行情，或通过宿主可用的已授权 FtShare MCP 查询。也可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
+
+### WorkBuddy Desktop（本地自定义连接器）
+
+使用包含 WorkBuddy 入口的源码目录或解压后的 FtShare MCP 插件 ZIP。请保留该目录。DeepSeek Harness 的 npm 包继续用于 Harness。先安装 Node.js 22.19+ 和 Python 3.11+，在目录中执行以下命令。
+
+```bash
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
+
+在 WorkBuddy 5.13.2 桌面端可先用基础行情，或在图表设置中配置 FtShare Key。可试「用 Super K-Line 打开 600519 日线 60 根」。新图会尝试自动展开到原生右栏，未展开时可点图卡箭头。画线后以图表的渲染回执为准，等待确认时可查询状态。未声明 MCP Apps 的客户端提供行情、分析和巡检。
+
+**主题与恢复：** WorkBuddy 5.13.2 会通知图表浅色或深色模式，图表按对应的内置色板显示。重启后若右栏没有打开，在原任务的「查看所有产物」中选原图，有效快照会恢复行情和画线。[桌面验收记录](https://github.com/FtShare-Lab/SuperKLine/blob/test/docs/workbuddy-acceptance.md)
+
+WorkBuddy 切回任务后若只剩空白标签，点右栏「＋」打开新标签页，从列表重新选择对应图表（如 `reopen_chart`）。如果仍然空白或重启后找不到条目，在原任务里说「用 superkline 重新打开原图，保留画线」。插件通过 `reopen_chart` 恢复本机有效快照中的行情与已确认画线，不更新行情。需要原图引用，无法仅凭股票代码恢复。
+
+返回原任务或重启后，若 WorkBuddy 重新加载原图，可凭原图引用恢复本地快照。快照为历史行情，含已确认的画线，不含 FtShare Key 和自选。新版快照在大小允许时为每个股票标签保留最近一次已确认绘图的撤销或重做。旧快照无法补回历史。若未自动显示，可先打开原任务右侧栏或点击原卡片箭头，要求读取原图核对标的、日期和画线。引用丢失或失效时需重新开图，不能按股票代码找回。默认在 `~/.cache/superkline-workbuddy/charts` 加密保存最多 64 张图，单图上限 8 MiB，保存后 7 天过期。用 `node scripts/run-workbuddy.mjs --config --inline` 可选择手动打开右栏，添加 `--no-restore` 可停用快照读写。更新连接后重连并新建任务。
+
+**在图表设置中保存 FtShare Key**  默认勾选「跨对话共享，重启后保留」。点击「配置并测试」，通过后，本机同一系统用户下的 WorkBuddy 对话都可使用这份 Key 和账号额度。切换 WorkBuddy 账号不会自动隔离。取消勾选可仅在当前图表临时使用，不覆盖已保存的 Key。清除临时 Key 后会恢复使用共享配置。清除共享 Key 后，其他对话下次请求也会停用它。旧版临时 Key 不会自动迁移。
+
+共享 Key 单独存放在 `~/.config/superkline-workbuddy/ftshare.json`，本地明文文件，macOS/Linux 目录权限 700、文件权限 600。请勿分享该文件。图表快照不包含 Key，`--no-restore` 仅控制快照。环境变量 `FTSHARE_API_KEY` 和通过 `node scripts/run-workbuddy.mjs --config --key-file /完整路径/ftshare.json` 明确指定的外部文件优先，图表设置不会更改它们。外部文件需为私有普通 JSON 文件，含整数 `version`（值为 1）和字符串 `api_key`。
 
 ### 运行环境与其他安装方式
 
@@ -207,19 +268,20 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 </details>
 
-**组合包：** [FT 金融工作台](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem&utm_content=readme-bundle-zh)已集成本插件；使用组合包时，按其说明管理组件。
+**组合包：** [FT 金融工作台](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem)已集成本插件；使用组合包时，按其说明管理组件。
 
 | 宿主 | 交互图表与手动绘图 | 自然语言绘图 | 行情与结构化分析 |
 | --- | --- | --- | --- |
 | DSH Desktop / Web | 支持 | 支持 | 支持 |
-| Codex 桌面版 | 在应用卡片内使用 | 支持 | 支持 |
+| Codex 桌面版 | 对话图卡和原生右栏 | 支持 | 支持 |
 | Codex CLI | 不提供画布 | 不落图 | 支持 |
+| WorkBuddy 桌面版 | 对话图卡和原生右栏 | 支持，按回执确认 | 支持 |
 
 更多用法见[完整指南](docs/guide.md)。
 
 ## 数据与适用范围
 
-- **行情来源：** 可在 [FtShare 官网免费申请 Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=readme-zh)，也可点击图表顶部「FtShare」进入官网；在「设置 → FtShare 配置」注册／登录、获取 Key，再粘贴并测试连接。无 Key 时可尝试部分 A 股、港美股历史日 K 和指数备用行情，覆盖与可用性取决于公开源。
+- **行情来源：** 可在 [FtShare 官网免费申请 Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)，也可点击图表顶部「FtShare」进入官网；在「设置 → FtShare 配置」注册／登录、获取 Key，再粘贴并测试连接。无 Key 时可尝试部分 A 股、港美股历史日 K 和指数备用行情，覆盖与可用性取决于公开源。
 - **权限与周期：** 分钟线、新闻和公司资料取决于来源与权限。自动绘图、价格形态与九转当前使用已加载的 A／港／美股已收盘日线。
 - **修改边界：** 绘图使用当前图真实 K 线。数据来源不明、结果过期或活动视图存在歧义时，会停止修改并说明原因；普通几何图形支持选中、拖动和撤销；价格形态、九转及计算序列保留其计算结构，不提供任意拖改锚点。
 - **保存范围：** DSH 自选与分组跨对话保留。Codex 图表、自选及应用内临时 Key 保存在当前连接内存中，不继承 DSH 配置；绘图不保证跨服务重启恢复。
@@ -228,7 +290,7 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 ## 交流与反馈
 
-**微信群：DSH 金融工作台插件讨论三群。** 交流 K-Line 绘图、金融工作台安装与使用体验；问题追踪和功能建议请提交 [GitHub Issues](https://github.com/FtShare-Lab/SuperKLine/issues?utm_source=dsh_kline&utm_medium=github&utm_campaign=community&utm_content=readme-issues-zh)。
+**微信群：DSH 金融工作台插件讨论三群。** 交流 K-Line 绘图、金融工作台安装与使用体验；问题追踪和功能建议请提交 [GitHub Issues](https://github.com/FtShare-Lab/SuperKLine/issues?utm_source=dsh_kline&utm_medium=github&utm_campaign=community)。
 
 二维码提供方说明有效期至 **2026-12-21**，实际入群与有效期以微信提示为准。过期或无法入群时，请通过 Issues 提醒更新。点击二维码可查看原图。
 
@@ -247,4 +309,4 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 | 官网入口与渠道统计 | [UTM 说明](docs/utm-attribution.md) |
 | 版本与验收 | [更新日志](CHANGELOG.md) · [v0.7.1 发布说明](docs/release-notes-v0.7.1.md) · [验收记录](docs/release-acceptance-v0.7.1.md) |
 
-[MIT License](LICENSE) · [前端来源](PROVENANCE.md) · [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-zh)
+[MIT License](LICENSE) · [前端来源](PROVENANCE.md) · [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen)

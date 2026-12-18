@@ -123,6 +123,7 @@ CHART_API_ACTIONS = frozenset(
         "symbol_directory",
         "data_source_status",
         "configure_ftshare",
+        "share_ftshare",
         "test_ftshare_connection",
     }
 )
@@ -387,6 +388,9 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
         return _http_analyze_kline(args)
     if name == "symbol_directory":
         return symbol_directory(force_refresh=bool(args.get("refresh") or args.get("force_refresh")))
+    from tools import credential_sharing
+    if name == "share_ftshare":
+        return credential_sharing.change("dsh", args)
     if name == "data_source_status":
         ftshare = ftshare_status()
         providers: dict[str, Any] = {
@@ -409,7 +413,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             providers["builtin_free"] = _builtin_free_status()
         except Exception:  # noqa: BLE001
             providers["builtin_free"] = {"available": False, "source": "builtin_free"}
-        return {"ok": True, "external_rows": True, "providers": providers, "capability_contract": data_source_capability_contract()}
+        return {"ok": True, "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
     if name == "configure_ftshare":
         return configure_ftshare_api_key(
             args.get("api_key"),

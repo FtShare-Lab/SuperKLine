@@ -99,6 +99,12 @@ try {
   assert.equal(catalog.result?.isError ?? false, false)
   assert.equal(catalog.result?.structuredContent?.total_catalog, 201)
   console.log('PASS pinned TA-Lib catalog: 201 functions')
+  const functions = await request('tools/call', {name:'list_chart_functions', arguments:{}})
+  const supported = new Set(functions.result.structuredContent.functions.map(item => item.name))
+  for (const name of ['pivot_candidates', 'regression_channel', 'conditional_annotation', 'nine_count']) {
+    assert.ok(supported.has(name), 'Missing packed function: ' + name)
+  }
+  console.log('PASS packed chart catalog with analysis and conditional annotations')
   const sources = await request('tools/call', {name:'data_source_status', arguments:{}})
   assert.equal(sources.result?.structuredContent?.providers?.ftshare?.configured, false,
     'The anonymous smoke must not discover a host or saved credential')

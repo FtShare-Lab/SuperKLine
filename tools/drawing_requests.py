@@ -75,7 +75,7 @@ def analysis_for(request):
     if tool in {"rectangle", "box_levels"}:
         return "range_candidates", {"closed_daily_only": True, "max_candidates": 5}, "rectangle"
     if tool == "nine_count":
-        return "nine_count", {"display_bars": 30}, "nine_count"
+        return "nine_count", {"display_bars": min(request.lookback_bars, 240)}, "nine_count"
     return "price_pattern_candidates", {"pattern_types": [tool], "lookback_bars": request.lookback_bars,
                                         "max_candidates": 5}, "price_pattern"
 
@@ -83,7 +83,7 @@ def analysis_for(request):
 def request_edits(request, result, kind):
     summary = result["summary"]
     candidates = summary.get("candidates", [])
-    if not (bool(summary.get("marks")) if kind == "nine_count" else len(candidates) >= request.candidate_number):
+    if not ((summary.get("returned_marks", 0) > 0 or bool(summary.get("marks"))) if kind == "nine_count" else len(candidates) >= request.candidate_number):
         return []
     edit = {"kind": kind, "action": "create"}
     if kind == "nine_count": edit["result_ref"] = result["result_ref"]

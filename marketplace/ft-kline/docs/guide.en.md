@@ -2,7 +2,30 @@
 
 [Back to overview](../README.en.md)
 
-[Codex](#use-with-codex) · [DSH](#get-started-with-dsh) · [Charts](#using-the-chart) · [Sources](#quotes-and-data-sources) · [FAQ](#frequently-asked-questions) · [Development](#for-ai-and-developers)
+[WorkBuddy](#workbuddy) · [Codex](#use-with-codex) · [DSH](#get-started-with-dsh) · [Charts](#using-the-chart) · [Sources](#quotes-and-data-sources) · [FAQ](#frequently-asked-questions) · [Development](#for-ai-and-developers)
+
+## WorkBuddy
+
+[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts by adding the remote ZIP marketplace from the `test` branch in WorkBuddy's Bundles tab. Then choose **ftshare → superkline → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
+
+- **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
+- **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.
+- **Keep chatting while you draw.** The chart loads in the conversation and requests the right panel. Once the panel renders, the chat card folds to a single line. Click the arrow if needed. If the panel is blank or the tab stays closed after restarting, select the chart in **View all artifacts** in the original task. A valid snapshot restores the candles and confirmed drawings.
+- **Theme.** WorkBuddy 5.13.2 reports light or dark mode, and Super K-Line uses its corresponding built-in palette. You can also pick a theme in chart settings.
+- **Updates.** Open Settings → Version and updates. For a marketplace install, use WorkBuddy’s Installed plugins page. Settings links to the host’s update guide. For a managed standalone install, click Upgrade once, reconnect, and check the running version.
+- **Feedback.** Open Settings → Feedback → Preview diagnostic draft. Fill in the steps, expected result and actual result. Review and copy the draft before posting on GitHub. The draft includes only host and plugin versions, installation source and release check status.
+
+### In-app updates for standalone installs
+
+For a custom WorkBuddy or Codex MCP connection, extract a published MCP ZIP that includes the updater and run this from the extracted directory.
+
+```sh
+python3 -m codex_runtime.managed_update install --host workbuddy
+```
+
+For a Codex custom connection, use `--host codex`. Replace the existing custom connection’s launch configuration with the output and keep your settings. Continue using the original marketplace for marketplace installs. Manually extracted folders remain unmanaged.
+
+Upgrade downloads the stable GitHub release, verifies the SHA‑256 published for the same ZIP and stages it after a startup check. Reconnect to run the new version. Failed checks leave the current release active. If runtime initialization fails after reconnecting, the updater selects the previous version for the next reconnect. Keys, watchlists, drawings and host settings live outside the version directory.
 
 ## Use with Codex
 
@@ -11,16 +34,15 @@ The plugin displays as **Super K-Line**. The installation ID is `superkline` in 
 ### Install and verify
 
 1. Install Git, Node.js **22.19+**, Python **3.11+**, and a Codex client supporting plugins. Enable Python Launcher on Windows; Git Bash and WSL are unnecessary.
-2. Run these commands. The first adds the source and follows CI-validated `main`; the second installs and enables the plugin:
+2. Paste this line into a terminal to add the public marketplace from `main` and install the plugin.
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
 
 3. Reopen Codex and ask for a daily chart and its data source. During first-time preparation, ask to check Super K-Line runtime status. Desktop users can expand the chart card, search symbols and use the drawing workbench; CLI returns data and analysis.
 
-After adding the source, you can also reopen the desktop app and select **FtShare → Super K-Line** in the Plugins page. Inspect the source and available plugins with:
+After adding the source, select **FtShare → Super K-Line** in the desktop Plugins page or use the [Codex install address in the README](../README.en.md#codex). Inspect the source and available plugins with these commands.
 
 ```bash
 codex plugin marketplace list
@@ -61,15 +83,17 @@ Chart edits follow `get_chart_context → prepare_chart_edit → apply_chart_edi
 
 ### Reuse an FtShare key
 
-Use “FtShare” in the chart header to open the website. On first launch, choose “Register for free / Sign in”, then get a key from API Key management. Existing users can choose “Have a key? Configure”, paste their key, and test the connection. You can also try basic key-less daily charts first. Free market data coverage depends on the endpoint and account access. Signing in to the website does not automatically authenticate the plugin.
+Use “FtShare” in the chart header to open the website. Open Quick guide in the sidebar and choose “Register for free / Sign in”, then get a key from API Key management. Existing users can choose “Have a key? Configure”, paste their key, and test the connection. You can also try basic key-less daily charts first. Free market data coverage depends on the endpoint and account access. Signing in to the website does not automatically authenticate the plugin.
 
 Symbol discovery and quote access are separate. v0.6.7 adds a keyless Tencent HK/US daily fallback: HK supports unadjusted, forward and backward adjustment; US supports unadjusted and forward adjustment. Volumes remain historical session shares. Public-source coverage is bounded; see the [data contract](free-foreign-daily.md). See the [key-less capability and evaluation notes](anonymous-market-support.md); fixed release archives retain their release's behavior.
 
-Credential priority is: **plugin-process `FTSHARE_API_KEY` → explicitly configured `FTSHARE_API_KEY_FILE` → temporary App-session key**. An export in an unrelated terminal is not automatically visible to the desktop app.
+Credential priority is: **plugin-process `FTSHARE_API_KEY` → explicitly configured `FTSHARE_API_KEY_FILE` → temporary App-session key → saved Codex key**. An export in an unrelated terminal is not automatically visible to the desktop app.
 
-The selected file is reread before provider requests and is never modified or deleted by the plugin. Use JSON `{"version":1,"api_key":"your key"}`. macOS/Linux require owner-only permissions (`chmod 600`); symbolic links are rejected. Status reports only `environment`, `external_file`, `session` or `none`, never the key or path. Codex does not discover DSH credentials or scan `.env`, shell profiles, keychains or other apps; sharing a file requires explicitly configuring its path.
+Local saving is checked by default. Codex stores the verified key in `~/.config/superkline-codex/ftshare.json` as plaintext under the current OS user. Chats, restarts and upgrades reuse it until cleared in settings.
 
-Without a key, supported A-share, HK and US daily-history and index fallbacks remain available. Chart state, results, watchlists and App-entered keys stay in connection memory until the last view closes, disconnect, or 30 idle minutes. User-managed environment/file credentials are not deleted when a chart closes. DSH persistent watchlists are not inherited.
+The explicitly selected file is reread before provider requests and is never modified or deleted by the plugin. Use JSON `{"version":1,"api_key":"your key"}`. macOS/Linux require owner-only permissions (`chmod 600`); symbolic links are rejected. Status reports only `environment`, `external_file`, `session`, `codex_store` or `none`, never the key or path. Codex does not discover DSH credentials or scan `.env`, shell profiles, keychains or other apps; sharing a file requires explicitly configuring its path.
+
+Without a key, supported A-share, HK and US daily-history and index fallbacks remain available. Chart state, results, watchlists and temporary App keys stay in connection memory until the last view closes, disconnect, or 30 idle minutes. User-managed environment/file credentials are not deleted when a chart closes. DSH persistent watchlists are not inherited.
 
 For v0.6.12, see [release notes](release-notes-v0.6.12.md), [acceptance](release-acceptance-v0.6.12.md), and [npm preparation](npm-release.md).
 
@@ -150,7 +174,7 @@ For safety, the plugin never scans `.env` files, shell configuration, keychains,
 
 Theme and language follow the DSH host by default. **Settings → Theme/Language** also offers manual choices and a way back to **Follow host (default)**.
 
-[FtShare's free-plan endpoints](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=guide-en-docs) still require a registered API key. Without a key, some historical daily A-share bars can use BaoStock, HK/US daily bars can use Tencent, and selected broad-market indices have separate free fallbacks. Intraday bars, news and other capabilities still depend on source coverage and permissions. Existing valid OHLCV data, including rows supplied by the host, can still drive local indicators and drawing. The UI reports the applicable source or error when data is rate-limited, unavailable, or outside the account's entitlement.
+[FtShare's free-plan endpoints](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) still require a registered API key. Without a key, some historical daily A-share bars can use BaoStock, HK/US daily bars can use Tencent, and selected broad-market indices have separate free fallbacks. Intraday bars, news and other capabilities still depend on source coverage and permissions. Existing valid OHLCV data, including rows supplied by the host, can still drive local indicators and drawing. The UI reports the applicable source or error when data is rate-limited, unavailable, or outside the account's entitlement.
 
 ## Frequently asked questions
 
@@ -249,7 +273,7 @@ Dependency logs remain in `bootstrap.log`; backend stderr is persisted to `logs/
 
 ## FtShare referral links
 
-The website entry points to `https://ftai.chat/`; API key management and login returns point to `https://ftai.chat/api-keys`, following the FT financial-workbench UTM convention with `utm_source=dsh_kline` and `utm_medium=AI`. DSH uses `utm_campaign=dsh`; the Codex App uses `utm_campaign=codex`. `utm_content` identifies `settings`, `help`, `readme-zh`, or `readme-en`. README links retain the `dsh` campaign as the DSH product entry.
+The website entry points to `https://ftai.chat/`; API key management and login returns point to `https://ftai.chat/api-keys`, following the FT financial-workbench UTM convention with `utm_source=dsh_kline` and `utm_medium=AI`. DSH uses `utm_campaign=dsh`; the Codex App uses `utm_campaign=codex`, and WorkBuddy uses `utm_campaign=workbuddy`. README links retain the `dsh` campaign as the DSH product entry.
 
 Parameters travel only when a user opens the website link. They contain no API key, symbol, conversation, or user identifier, and add no background analytics requests. Access/signup attribution depends on FtShare's website analytics and report permissions. These links do not measure npm install sources or unique installations.
 

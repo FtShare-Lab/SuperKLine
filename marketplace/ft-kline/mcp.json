@@ -7,6 +7,7 @@
       "args": ["${PLUGIN_ROOT}/scripts/run-ft-kline.mjs"],
       "env": {
         "FT_KLINE_CLIENT": "auto",
+        "FT_KLINE_CODEX_SURFACE": "panel",
         "FT_KLINE_CODEX_MEMORY_ONLY": "1"
       }
     }

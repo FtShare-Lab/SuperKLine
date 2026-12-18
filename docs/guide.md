@@ -2,7 +2,30 @@
 
 [返回首页](../README.md)
 
-[Codex 安装与配置](#在-codex-中使用) · [DSH 安装](#开始使用-dsh-版) · [绘图](#绘图对话与工作台共用一个对象流程) · [数据源](#行情与数据源) · [常见问题](#常见问题) · [开发与诊断](#给-ai-与开发者)
+[WorkBuddy](#workbuddy) · [Codex 安装与配置](#在-codex-中使用) · [DSH 安装](#开始使用-dsh-版) · [绘图](#绘图对话与工作台共用一个对象流程) · [数据源](#行情与数据源) · [常见问题](#常见问题) · [开发与诊断](#给-ai-与开发者)
+
+## WorkBuddy
+
+[安装方式](../README.md#workbuddy-desktop插件市场)从 `test` 分支的远程 ZIP 市场开始。在 WorkBuddy 的套件页添加该地址，再点 **ftshare → superkline → 安装**。已有手动连接器的用户可保留配置并停用连接器，再启用市场插件。
+
+- **使用已有行情**。可直接说「用 FtShare 看招商银行最近的日线，帮我画一条支撑线」。WorkBuddy 可以把已授权的 FtShare MCP 行情传给 SuperKLine。连接器保管自己的凭据。导入图代表当时的快照，图内刷新走插件直连。直连显示「未检测」不影响已导入的行情。
+- **保存一次 Key**。使用插件直连时，可在任一宿主的 SuperKLine 设置中保存。其他宿主开图发现本机配置后，点「查看来源」，选择来源并确认。每个接收方独立授权，共用来源账号额度。「设置 → 数据源」可撤销。临时 Key 和第三方插件配置不参加发现。
+- **边聊边画**。开图时先加载对话图卡，再请求展开右栏。右栏渲染后，图卡收为一行。未自动展开时可点图卡箭头。若返回任务后右栏空白，或重启后原标签未打开，从原任务的「查看所有产物」重选图表。有效快照会恢复已有行情和确认过的画线。
+- **主题**。WorkBuddy 5.13.2 会通知图表浅色或深色模式，Super K-Line 使用内置对应色板。图表设置可手动选主题。
+- **更新**。打开「设置 → 版本与更新」。市场版从 WorkBuddy 的已安装插件页更新，设置内有宿主指引链接。独立受管版发现新版后点一次「升级」，完成后重连并核对实际运行版本。
+- **反馈**。打开「设置 → 反馈 → 预览诊断草稿」，补充复现步骤、预期和实际结果，再复制到 GitHub。草稿只带宿主与插件版本、安装来源和更新检查状态。
+
+### 独立安装的应用内升级
+
+此方式适用于独立 WorkBuddy 或 Codex 自定义 MCP 连接。从支持此功能的已发布 MCP ZIP 解压，在解压目录运行：
+
+```sh
+python3 -m codex_runtime.managed_update install --host workbuddy
+```
+
+Codex 自定义 MCP 将宿主参数换成 `codex`。用输出配置替换原自定义连接器的启动配置，保留原有设置。市场安装仍通过原市场更新。手动解压目录不会自动纳入维护。
+
+「升级」从 GitHub 稳定版下载 ZIP 并核对同版本 SHA‑256，试启动通过后切换独立安装的版本记录。重连会启动新版。失败的候选不会替换当前版本，重连时若新版运行时初始化失败，更新器会恢复上一版，下一次重连可用。Key、自选、画线和宿主配置存放在版本目录外。
 
 ## 在 Codex 中使用
 
@@ -11,16 +34,15 @@ Codex 插件目录中的显示名为 **Super K-Line**，安装标识为 `superkl
 ### 安装、启动与验证
 
 1. 先安装 Git、Node.js **22.19+**、Python **3.11+** 和支持插件的 Codex。Windows 推荐启用 Python Launcher；不要求 Git Bash 或 WSL。
-2. 在终端执行下面两条命令。第一条添加公开源并跟随经过 CI 验证的 `main`；第二条安装并启用插件：
+2. 在终端粘贴以下一行，添加 `main` 上的公开源并安装插件。
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
 
 3. 重新打开 Codex，然后说“打开招商银行日 K，显示数据来源”。首次准备期间可先查询“检查 超级K线助手 运行状态”。桌面端可展开图表卡片，搜索、切换标的并使用绘图工作台；CLI 只返回数据和分析。
 
-添加源后，也可以重新打开桌面应用，在插件页面选择 **FtShare → Super K-Line** 安装。可用下面的命令检查源和插件列表：
+添加源后，也可在桌面端选择 **FtShare → Super K-Line** 安装，或使用 [README 中的 Codex 安装地址](../README.md#codex)。可用以下命令检查源和插件列表。
 
 ```bash
 codex plugin marketplace list
@@ -68,8 +90,9 @@ Codex 依次使用：
 1. **启动插件的进程环境**中的 `FTSHARE_API_KEY`；仅在另一个终端执行过 `export`，不代表桌面应用也能继承。
 2. 用户明确指定的 `FTSHARE_API_KEY_FILE`，每次取数前重新读取；文件由用户管理，插件不修改、不清除。JSON 格式为 `{"version":1,"api_key":"你的 Key"}`；macOS/Linux 必须限制为仅当前用户可读写（`chmod 600`），不接受符号链接。
 3. 图表“设置 → 数据源”输入的临时 Key，仅当前 App 会话使用。
+4. 默认勾选本机保存后，验证通过的 Key 存放在当前系统用户的明文文件 `~/.config/superkline-codex/ftshare.json`。同一配置目录下的 Codex 对话、重启及插件更新均可复用。在原宿主清除后，新请求停用这份配置。
 
-没有 Key 仍可尝试 A 股、港股、美股历史日 K 和免费指数备用源；公开源失败不代表 Key 无效。Codex **不自动扫描** DSH、`.env`、shell、钥匙串或其他应用的配置；如需共享已有文件，必须明确设置上述文件路径。状态只显示 `environment`、`external_file`、`session` 或 `none`，不回显 Key 或路径。
+没有 Key 仍可尝试 A 股、港股、美股历史日 K 和免费指数备用源；公开源失败不代表 Key 无效。Codex **不自动扫描** DSH、`.env`、shell、钥匙串或其他应用的配置；如需共享已有文件，必须明确设置上述文件路径。状态只显示 `environment`、`external_file`、`session`、`codex_store` 或 `none`，不回显 Key 或路径。
 
 图表、函数结果、自选和应用内临时 Key 保存在当前连接内存中；最后一个图表视图关闭、连接结束或空闲 30 分钟后清除。Codex 不继承 DSH 的持久化自选。环境变量和显式文件由用户管理，不会随图表关闭而被插件删除。
 
@@ -189,7 +212,7 @@ DSH 绘图范围见[v0.5.0 验收说明](release-acceptance-v0.5.0.md)，当前�
 
 ## 行情与数据源
 
-图表顶部的「FtShare」直接打开官网。首次打开可选择「免费注册 / 登录」前往官网，在 API Key 管理页获取 Key；已有 Key 可选择「已有 Key，去配置」，粘贴并测试连接。不配置 Key 也可先尝试基础日 K；免费行情数据覆盖依接口与账号权限而定。官网登录状态不会自动替代插件的 API Key。
+图表顶部的「FtShare」直接打开官网。点击侧栏「查看指南」后可选择「免费注册 / 登录」前往官网，在 API Key 管理页获取 Key；已有 Key 可选择「已有 Key，去配置」，粘贴并测试连接。不配置 Key 也可先尝试基础日 K；免费行情数据覆盖依接口与账号权限而定。官网登录状态不会自动替代插件的 API Key。
 
 默认可接入 FtShare。配置 API Key 后，插件会根据你的账户权限提供相应的行情、分钟线、新闻和公司资料能力；不同市场和套餐的可用范围可能不同。
 
@@ -204,7 +227,7 @@ DSH 中安装了 FtShare 设置插件时，宿主会把设置里的 Key 发布�
 
 主题和语言默认跟随 dsh 宿主，可在 **设置 → 主题/语言** 中改为手动选择；随时可切回“跟随宿主（默认）”。
 
-[FtShare 的“免费版”接口](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=guide-zh-docs)仍需注册并配置 API Key。完全不配置 Key 时，部分 A 股历史日 K 可尝试 BaoStock 备用源，港美股日 K 可尝试腾讯，部分大盘指数也有独立免费备用行情；分钟线、新闻等能力仍取决于来源与权限。已有的合规 K 线数据（包括宿主提供的标准 OHLCV）仍可用于本地指标计算与绘图。遇到限流、权限不足或上游暂不可用，界面会说明实际原因和数据来源。
+[FtShare 的“免费版”接口](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)仍需注册并配置 API Key。完全不配置 Key 时，部分 A 股历史日 K 可尝试 BaoStock 备用源，港美股日 K 可尝试腾讯，部分大盘指数也有独立免费备用行情；分钟线、新闻等能力仍取决于来源与权限。已有的合规 K 线数据（包括宿主提供的标准 OHLCV）仍可用于本地指标计算与绘图。遇到限流、权限不足或上游暂不可用，界面会说明实际原因和数据来源。
 
 ## 插件更新失败
 
@@ -265,7 +288,7 @@ FtShare 只是默认适配器，不是分析引擎的前提。调用方可以把
 
 ## FtShare 官网来源归因
 
-官网入口为 `https://ftai.chat/`，API Key 管理与登录回跳统一进入 `https://ftai.chat/api-keys`，沿用 FT 金融工作台的 UTM 约定：`utm_source=dsh_kline`、`utm_medium=AI`。DSH 界面使用 `utm_campaign=dsh`，Codex App 使用 `utm_campaign=codex`；`utm_content` 区分 `settings`、`help`、`readme-zh` 与 `readme-en`。README 作为 DSH 产品入口保留 `dsh` campaign。
+官网入口为 `https://ftai.chat/`，API Key 管理与登录回跳统一进入 `https://ftai.chat/api-keys`，沿用 FT 金融工作台的 UTM 约定：`utm_source=dsh_kline`、`utm_medium=AI`。DSH 界面使用 `utm_campaign=dsh`，Codex App 使用 `utm_campaign=codex`，WorkBuddy 使用 `utm_campaign=workbuddy`。README 作为 DSH 产品入口保留 `dsh` campaign。
 
 这些参数随用户主动打开官网的链接发送，不包括 Key、标的、对话或用户标识，也不发起后台统计请求。是否展示访问或注册归因，取决于 FtShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
 

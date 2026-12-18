@@ -300,8 +300,16 @@ class ProviderNeutralTests(unittest.TestCase):
             def stock_candlesticks(self, **kwargs):
                 raise RuntimeError("HTTP 401: API Key 格式非法")
 
-        fake_ftshare = SimpleNamespace(market_api=lambda **kwargs: FakeMarket())
-        with patch.dict("os.environ", {"FTSHARE_API_KEY": "bad-key"}, clear=False), patch(
+        # Model an explicit process credential independently of prior tests
+        # that loaded the same dummy value from a since-deleted settings file.
+        def client(**kwargs):
+            self.assertTrue(kwargs.get("headers", {}).get("FTSHARE_API_KEY"))
+            return FakeMarket()
+
+        fake_ftshare = SimpleNamespace(market_api=client)
+        with patch("tools.fetch._FTSHARE_RUNTIME_CREDENTIAL_SOURCE", "environment"), patch.dict(
+            "os.environ", {"FTSHARE_API_KEY": "bad-key"}, clear=False
+        ), patch(
             "tools.fetch.ftshare_available", return_value=True
         ), patch.dict("sys.modules", {"ftshare": fake_ftshare}):
             result = run_ftshare_connection()

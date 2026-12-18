@@ -1,18 +1,24 @@
+<img src="assets/superkline-market.png" alt="Super K-Line logo" width="64" height="64" />
+
 # Super K-Line
 
-**Free market data** for candlestick charts in DeepSeek Harness and Codex. Ask your **AI agent** to open a chart, draw a channel, or move a named point. **Watchlist management** includes custom groups and **batch operations** to import symbols or open several charts at once.
+Open daily charts with **free market data** in DeepSeek Harness, Codex or WorkBuddy. Compare stocks, ask AI to mark support or draw a trend channel, and edit or undo the drawing. You can also scan a list of symbols in one request.
 
-Without a key, public sources cover selected A-share, Hong Kong and US historical daily charts and index quotes, depending on the public source. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=readme-en) to connect the plugin; coverage, periods and quotas depend on the API and account permissions.
+Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
 
 [简体中文](README.md) · English
 
-[![Cross-platform tests](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) [![npm monthly downloads](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-npm-badge-en) [![Latest release](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-en) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
+[![Cross-platform tests](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![npm monthly downloads](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![Latest release](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
 
 [Watchlist scans](#watchlist-scans) · [Drawing tools](#supported-drawing-tools) · [Agent drawing examples](#natural-language-drawing-in-action) · [Drawing workbench](#drawing-workbench-and-price-patterns) · [Market and comparison](#market-overview-and-chart-comparison) · [Install](#install) · [Community](#community-and-feedback) · [Documentation](#documentation)
 
 **Install from npm as `superkline`; the npm and Release badges above show the latest published version.** Public market migration is pending rollout. Existing `@ftshare-lab/dsh-kline` users should keep their installation and wait for the migration offer, without adding a second copy. See the [upgrade procedure and test coverage](docs/superkline-migration.md#english).
 
-**Quick install:** Enter `superkline` on the DSH Desktop plugin page, or [copy the AI installation prompt](#install).
+| Desktop host | Quickest install |
+| --- | --- |
+| DeepSeek Harness | [Add `superkline` on the Plugins page](#deepseek-harness-desktop-recommended) |
+| Codex | [Copy one command to add the FtShare marketplace and install](#codex) |
+| WorkBuddy | [Add the remote test marketplace, then select Install](#workbuddy-desktop-plugin-marketplace) |
 
 [![Shanghai Composite daily candles and indicators in Super K-Line](docs/images/superkline/en/chart.png)](docs/images/superkline/en/chart.png)
 
@@ -51,11 +57,17 @@ Inspect a watchlist group as a dated MA/RSI table without changing the chart. Sa
 
 See [workflow and upgrade boundaries](docs/watchlist-workflows.md). See also the [0.8.0 release notes](docs/release-notes-v0.8.0.md#english).
 
-## Stable v0.7.1 settings
+## Settings and connections
 
-Settings are grouped into getting started, appearance, and help & updates. Shorter guidance distinguishes **DeepSeek Harness** from **Codex**. Codex shows session-only key and data-retention guidance that stays correct after language changes; DeepSeek Harness keeps runtime checks and optional local key storage.
+On first use, DeepSeek Harness shows a Quick guide link in the sidebar. Open it when ready, or revisit the welcome page in Settings.
 
-Refreshing while first-run dependencies are preparing no longer skips the welcome page. Free market data coverage depends on public sources, endpoints and account access. See [v0.7.1 release notes](docs/release-notes-v0.7.1.md) and [Startup help](docs/installation-troubleshooting.en.md).
+**Save once and reuse your FtShare Key.** Choose Review source when a chart finds a saved SuperKLine key, or open Settings → Data source. Confirm a local SuperKLine source to follow its saved key and future changes. Local overrides take precedence. Revoke in the receiving host without deleting the original. Third-party and Harness settings services are excluded.
+
+**Save an independent FtShare key** (development build). In chart settings under Data source, keep local saving checked and select Configure and test. DeepSeek Harness, Codex and WorkBuddy save keys separately. New chats, restarts and plugin upgrades reuse the saved key under the same OS user and configuration directory. Switching accounts within a host does not isolate usage. Uncheck for temporary use. Existing temporary keys are never migrated automatically. Clear a saved key in its original host.
+
+Codex stores a local plaintext file at `~/.config/superkline-codex/ftshare.json` (directory mode 700, file mode 600 on macOS/Linux). Environment, explicit file and temporary chart credentials take precedence. Keep keys out of chat.
+
+Free market data coverage depends on public sources, endpoints and account access. See [v0.7.1 release notes](docs/release-notes-v0.7.1.md) and [Startup help](docs/installation-troubleshooting.en.md).
 
 ## Drawing interactions (since v0.6.12)
 
@@ -147,7 +159,7 @@ Market values reflect the local DSH Desktop session at capture time.
 
 ### DeepSeek Harness Desktop (recommended)
 
-Open **Plugins → Add plugin**, enter the package name below, install and enable it, then restart when prompted:
+Open **Plugins → Add plugin**, paste the npm package name below, and confirm the installation. Select **Enable now** after installation, and restart if prompted.
 
 ```text
 superkline
@@ -165,18 +177,19 @@ The agent needs plugin-management or terminal access. Complete installation conf
 
 **Existing users:** If you use `@ftshare-lab/dsh-kline` or the financial-workbench bundle, update through its existing entry or bundle rather than adding a second copy. See the [upgrade guide](docs/superkline-migration.md).
 
-After installation, click the **candlestick button** or ask “Open China Merchants Bank's daily chart.” The right sidebar's **+ → Super K-Line** also opens the chart; choose your preferred entry under **Settings → Chart interface**.
+After installation, click the **candlestick button** or ask “Open China Merchants Bank's daily chart.” The right sidebar's **+ → Super K-Line** also opens the chart. Choose your preferred entry under **Settings → Chart interface**. For a marketplace installation, check **Plugin Market → Installed** for updates.
 
 [![Super K-Line with the Shanghai Composite open in a DSH Desktop workspace tab](docs/images/superkline/en/workbench.png)](docs/images/superkline/en/workbench.png)
 
 ### Codex
 
-Add the plugin source and install from a terminal:
+Install Node.js 22.19+ and Python 3.11+, then paste this line into a terminal. It adds the FtShare marketplace and installs the stable plugin from `main`.
 
 ```bash
-codex plugin marketplace add FtShare-Lab/SuperKLine --ref main
-codex plugin add superkline@ftshare
+codex plugin marketplace add FtShare-Lab/SuperKLine --ref main && codex plugin add superkline@ftshare
 ```
+
+If you already added the FtShare marketplace, open **Plugins** in Codex and choose **Super K-Line → Install**. You can also paste `codex://plugins/install/superkline?marketplace=ftshare` into your browser's address bar to open the Codex installation flow for the configured marketplace. [Codex install links](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
 **Ask your agent to install it:** Paste this into a Codex session with plugin-management access:
 
@@ -184,7 +197,53 @@ codex plugin add superkline@ftshare
 Add the FtShare-Lab/SuperKLine plugin source (main branch) to this Codex and install superkline@ftshare. Update an existing installation; if it still uses ft-kline, follow the repository migration notes and enable only one copy. Preserve existing settings. Tell me when approval or a restart is needed.
 ```
 
-Reopen Codex and ask “Open China Merchants Bank's daily chart.” **The Codex plugin ID is `superkline@ftshare`; the DeepSeek Harness npm name is `superkline`. Existing `ft-kline` users should follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to avoid enabling both installations.**
+Start a new local Codex chat and ask “Open China Merchants Bank's daily chart.” The first chart requests the right panel automatically. When Codex opens the panel, the inline chart collapses. If the panel stays closed, use the chart card’s expand arrow. Custom MCP connections can set `FT_KLINE_CODEX_SURFACE` to `panel` for automatic requests or `inline` for manual expansion. If you still use `ft-kline`, follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to keep a single active installation.
+
+If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer. On `runtime_preparing`, wait for setup and retry the read. Check the status of an uncertain edit before retrying. [Upstream report](https://github.com/openai/codex/issues/68527)
+
+### WorkBuddy Desktop (plugin marketplace)
+
+**Install from the FtShare marketplace.** WorkBuddy 5.13.2 on macOS can use its bundled Node.js and Python. Sign in to WorkBuddy first. The first chart needs an internet connection to prepare dependencies. You can try public quotes before configuring an FtShare key.
+
+1. Open **Experts · Skills · Connectors → Skills → Bundles** and select **+** next to the marketplace tabs.
+2. Paste the address below and submit. WorkBuddy downloads the ZIP.
+3. Choose **ftshare → superkline → Install**. Start a new task and ask “Use SuperKLine to open the Shanghai Composite daily chart.”
+4. The first chart loads in the conversation and folds to one line when it renders in the right sidebar. If WorkBuddy stays on the new tab page, select **Shanghai Composite · 000001.XSHG** under **Artifacts**. The stock name may appear as **上证指数**.
+
+```text
+https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
+```
+
+If you already have a manual SuperKLine connector, keep its configuration and disable it before enabling the marketplace plugin. Keep any independent FtShare data connector enabled. If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.
+
+Manage marketplace installations from WorkBuddy's Installed plugins page. Managed standalone installations can stage an update under **Settings → Version & updates** and load it on reconnect. [Installation sources and updates](docs/guide.en.md)
+
+For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-minute bars also accept `YYYY-MM-DD` at midnight UTC+08:00. Set `compact=true` to keep the chart, count, last close and source while skipping default indicators and metrics.
+
+WorkBuddy prefers matching fresh bars in the current task or a query through an authorized FtShare MCP when available. If only the skill appears, restart WorkBuddy and open a new task. For example, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
+
+### WorkBuddy Desktop (local custom connector)
+
+Keep the source folder or extracted FtShare MCP ZIP containing the WorkBuddy launcher. The npm package is for DeepSeek Harness. Install Node.js 22.19+ and Python 3.11+, then run these commands in the folder.
+
+```bash
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
+
+On WorkBuddy Desktop 5.13.2, start with basic quotes or configure an FtShare key in chart settings. Try “Open 60 daily bars for 600519 with Super K-Line.” New charts request the right panel automatically. You can also select the arrow on the inline chart. Check the chart receipt before confirming a drawing rendered. Clients without MCP Apps provide quotes, analysis and scans.
+
+**Theme and recovery.** WorkBuddy 5.13.2 reports light or dark mode, and the chart selects its built-in palette for that mode. If the panel stays closed after restarting, select the original chart in **View all artifacts** in the original task. A valid snapshot restores the candles and drawings. [Desktop acceptance record](https://github.com/FtShare-Lab/SuperKLine/blob/test/docs/workbuddy-acceptance.md)
+
+If a chart tab is blank after switching WorkBuddy tasks, click **+** in the right panel and select the chart entry (such as `reopen_chart`) from the new tab. If the panel stays blank or the entry is missing after a restart, ask in the original task, “Use superkline to reopen the original chart with my drawings.” With the original chart reference and a valid local snapshot, `reopen_chart` restores saved prices and confirmed drawings without refreshing quotes. A ticker alone cannot identify the chart.
+
+When WorkBuddy reloads the original chart after a task switch or restart, its reference can restore historical candles and confirmed drawings. Reopen the task’s panel or use the original card’s arrows and check the symbol, dates and drawings. A missing or expired reference cannot be recovered by symbol. Encrypted snapshots in `~/.cache/superkline-workbuddy/charts` expire seven days after saving, with a limit of 64 charts and 8 MiB per chart. They exclude FtShare keys and watchlists. New snapshots retain one confirmed undo or redo per symbol when size permits. Older snapshots have no history. Use `node scripts/run-workbuddy.mjs --config --inline` to expand manually. Add `--no-restore` to disable snapshot reads and writes. Reconnect and start a new task.
+
+**Save an FtShare Key in chart settings**  “Share across chats and keep after restart” is checked by default. After a successful connection test, WorkBuddy chats under the same OS user share this key and quota, including after switching WorkBuddy accounts. Uncheck to override the saved key for this chart only. Clearing a temporary override reactivates the saved key. Clearing the shared key takes effect on the next request in other chats. Old temporary keys are never migrated.
+
+WorkBuddy stores the key separately in a local plaintext file at `~/.config/superkline-workbuddy/ftshare.json` (directory mode 700, file mode 600 on macOS/Linux). Keep this file private. Chart snapshots exclude the key and `--no-restore` applies only to snapshots. The environment variable `FTSHARE_API_KEY` and an external file selected with `node scripts/run-workbuddy.mjs --config --key-file /absolute/path/ftshare.json` take priority. Chart settings cannot change them. The external file must be a private regular JSON file with integer `version` set to 1 and a string `api_key`.
 
 ### Requirements and other installation methods
 
@@ -207,19 +266,20 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 </details>
 
-**Bundle:** [FT Financial Workbench](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem&utm_content=readme-bundle-en) includes this plugin. Follow its component-management instructions if you use the bundle.
+**Bundle:** [FT Financial Workbench](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle?utm_source=dsh_kline&utm_medium=github&utm_campaign=ftshare-ecosystem) includes this plugin. Follow its component-management instructions if you use the bundle.
 
 | Host | Interactive chart and manual drawing | Chat-driven drawing | Quotes and structured analysis |
 | --- | --- | --- | --- |
 | DSH Desktop / Web | Yes | Yes | Yes |
-| Codex Desktop | Inside an App card | Yes | Yes |
+| Codex Desktop | Inline chart card and native right panel | Yes | Yes |
 | Codex CLI | No canvas | No chart writes | Yes |
+| WorkBuddy Desktop | Inline chart card and native right panel | Yes, with rendering receipt | Yes |
 
 See the [full guide](docs/guide.en.md) for more options.
 
 ## Data and scope
 
-- **Sources:** [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=readme-en), or open the website from “FtShare” in the chart header. Under Settings → FtShare configuration, sign in or register, obtain a key, then paste it and test the connection. Without a key, selected A-share, Hong Kong, US, and index historical daily sources may be available; coverage depends on the public provider.
+- **Sources:** [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh), or open the website from “FtShare” in the chart header. Under Settings → FtShare configuration, sign in or register, obtain a key, then paste it and test the connection. Without a key, selected A-share, Hong Kong, US, and index historical daily sources may be available; coverage depends on the public provider.
 - **Permissions and periods:** minute bars, news, and company information depend on the source and permissions. Automatic drawing, patterns, and Nine Count currently use loaded, closed daily bars for A-share, Hong Kong, and US stocks.
 - **Editing:** drawings use real candles in the current chart. Unknown sources, expired results, or ambiguous active views stop edits with an explanation. Ordinary geometry supports selection, dragging, and undo. Recognized patterns, Nine Count, and calculated series retain their computed structure and do not expose arbitrary anchor dragging.
 - **Retention:** DSH watchlists and groups persist across conversations. Codex charts, watchlists, and temporary App keys remain in the current connection's memory and do not inherit DSH settings. Drawing recovery across service restarts is not guaranteed.
@@ -228,7 +288,7 @@ Market data may be delayed. Patterns and counts support research and review, wit
 
 ## Community and feedback
 
-**WeChat group: DSH 金融工作台插件讨论三群** (Chinese-language). Discuss K-Line drawing and financial-workbench setup and usage. Track bugs and feature requests through [GitHub Issues](https://github.com/FtShare-Lab/SuperKLine/issues?utm_source=dsh_kline&utm_medium=github&utm_campaign=community&utm_content=readme-issues-en).
+**WeChat group: DSH 金融工作台插件讨论三群** (Chinese-language). Discuss K-Line drawing and financial-workbench setup and usage. Track bugs and feature requests through [GitHub Issues](https://github.com/FtShare-Lab/SuperKLine/issues?utm_source=dsh_kline&utm_medium=github&utm_campaign=community).
 
 According to the contributor, this invitation is valid until **2026-12-21**; WeChat's prompt takes precedence. If it expires or joining fails, request an updated code through Issues. Click the image for its original resolution.
 
@@ -247,4 +307,4 @@ According to the contributor, this invitation is valid until **2026-12-21**; WeC
 | Website links and attribution | [UTM details](docs/utm-attribution.md) |
 | Releases and acceptance | [Changelog](CHANGELOG.md) · [v0.7.1 release notes](docs/release-notes-v0.7.1.md) · [Acceptance](docs/release-acceptance-v0.7.1.md) |
 
-[MIT License](LICENSE) · [Frontend provenance](PROVENANCE.md) · [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen&utm_content=readme-release-badge-en)
+[MIT License](LICENSE) · [Frontend provenance](PROVENANCE.md) · [GitHub Releases](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen)

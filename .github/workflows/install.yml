@@ -67,6 +67,14 @@ jobs:
           DSH_KLINE_TEST_PYTHON: python
         run: pnpm test
 
+      - name: Exercise WorkBuddy frame lifecycle in Chrome
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/canvas" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+          export SUPERKLINE_TEST_PLAYWRIGHT="$RUNNER_TEMP/canvas/node_modules/playwright-core/index.mjs"
+          export SUPERKLINE_TEST_CHROME="$(command -v google-chrome)"
+          node scripts/smoke-workbuddy-lifecycle.mjs
+
       - name: Create the release package
         run: |
           pnpm pack:release
@@ -85,6 +93,14 @@ jobs:
       - name: Exercise isolated Codex package paths
         run: python scripts/smoke-codex-package.py release/ft-kline-v${{ steps.package.outputs.version }}.zip
 
+      - name: Exercise WorkBuddy runtime and guarded chart edits with an isolated home
+        if: matrix.os == 'macos-latest' && matrix.python == '3.13'
+        run: python scripts/smoke-codex-package.py release/ft-kline-v${{ steps.package.outputs.version }}.zip --workbuddy-runtime
+
+      - name: Exercise WorkBuddy marketplace skill and MCP launcher
+        if: matrix.python == '3.13'
+        run: python scripts/smoke-codex-package.py marketplace/workbuddy --workbuddy-plugin --workbuddy-runtime
+
       - name: Exercise standalone GitHub marketplace plugin
         run: python scripts/smoke-codex-package.py marketplace/ft-kline
 
@@ -94,9 +110,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.2.2-rc.5', '0.2.3-alpha.3', '0.3.0-rc.1']
+        dsh: ['0.2.2-rc.5', '0.2.3-alpha.3', '0.3.0-rc.1', '0.3.0-rc.4']
         include:
           - dsh: '0.3.0-rc.1'
+            node: '24.22.3'
+          - dsh: '0.3.0-rc.4'
             node: '24.22.3'
     steps:
       - uses: actions/checkout@v7

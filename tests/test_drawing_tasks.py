@@ -30,6 +30,18 @@ class DrawingTaskTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(apply.call_count, 1)
             self.assertEqual(analyze.call_count, 2)
 
+    async def test_nine_uses_compact_summary_and_requested_window(self):
+        compact = {"result_ref": "d" * 64, "summary": {"returned_marks": 9}}
+        prepared = {"chart_session": "e" * 32, "object": {"objects": [{"id": "nine"}]}}
+        with patch("tools.drawing_tasks.run_function", return_value=compact) as analyze, \
+             patch("tools.drawing_tasks.prepare_chart_edit", return_value=prepared) as prepare, \
+             patch("tools.drawing_tasks.request_chart_apply", return_value={"apply_status": "applied"}):
+            result = await draw_many(self.f.ref, self.f.payload["symbol"], "nine", [
+                {"tool": "nine_count", "lookback_bars": 120}])
+            self.assertEqual(result["status"], "applied")
+            self.assertEqual(analyze.call_args.kwargs["parameters"], {"display_bars": 120})
+            self.assertEqual(prepare.call_args.kwargs["edit"].edits[0]["result_ref"], compact["result_ref"])
+
     async def test_absent_candidate_does_not_prevent_other_tool_or_force_geometry(self):
         analyses = [{"result_ref": "d" * 64, "summary": {"candidates": []}},
                     {"result_ref": "f" * 64, "summary": {"candidates": [{}]}}]

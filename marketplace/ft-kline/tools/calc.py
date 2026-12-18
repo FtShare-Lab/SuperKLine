@@ -18,8 +18,9 @@ def run_calc_metrics(
     atr_period: int = 14,
     volume_ma: int = 20,
     ma_periods: list[int] | None = None,
+    public_input: bool = False,
 ) -> dict[str, Any]:
-    normalized = validate_rows(rows, min_len=2)
+    normalized = validate_rows(rows, min_len=2, public_metrics=public_input)
     result = _calc_metrics(
         normalized,
         metrics=metrics,

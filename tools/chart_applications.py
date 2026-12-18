@@ -1,6 +1,7 @@
 """Explicit application requests and historical state receipts; never a pixel receipt."""
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -12,6 +13,17 @@ from tools.lines import LineError
 from tools.drawing_feedback import sanitize_drawing_feedback
 
 STATUSES = {"queued", "delivered", "applied", "rejected", "failed", "outcome_unknown"}
+
+
+async def wait_for_chart_receipt(context_ref: str, candidate: str, status: dict, wait_ms: int) -> dict:
+    deadline = asyncio.get_running_loop().time() + wait_ms / 1000
+    while status["apply_status"] in {"queued", "delivered"} and status.get("next_action") != "return_to_original_conversation":
+        remaining = deadline - asyncio.get_running_loop().time()
+        if remaining <= 0:
+            break
+        await asyncio.sleep(min(0.1, remaining))
+        status = read_edit_status(context_ref, candidate)
+    return status
 
 
 def application_path(context_ref: str, candidate: str):
@@ -110,7 +122,7 @@ def read_edit_status(context_ref: str, candidate: str) -> dict:
             **{key: result[key] for key in ("context_ref", "expected_revision", "conversation_id", "view_id", "request_id")},
             "candidate_chart_session": candidate, "parent_chart_session": result["parent_chart_session"],
             "application_record_present": False, "record_is_historical": True,
-            "confirmation_scope": "not_confirmed", "render_verified": False,
+            "confirmation_scope": "not_confirmed", "ui_receipt": "not_requested", "render_verified": False,
             "current_view_verified": False, "edit_authorized": False}
 
 
@@ -131,7 +143,10 @@ def application_status(data: dict) -> dict:
         except (KeyError, TypeError, AttributeError): feedback = sanitize_drawing_feedback({"report_status": "invalid"}, [])
     else: feedback = sanitize_drawing_feedback(None, [])
     expired = isinstance(expires, (int, float)) and time.time() * 1000 > expires
+    pending = data["status"] in {"queued", "delivered"}
+    confirmed = data["status"] == "applied" and data.get("confirmed_chart_session") == data["candidate_chart_session"]
     result.update(ok=True, apply_status=data["status"], render_verified=False,
+                  ui_receipt="confirmed" if confirmed else "pending" if pending else "not_confirmed",
                   history_session=data.get("candidate_chart_session") if data["status"] == "applied" else None,
                   history_state="available" if data["status"] == "applied" else "awaiting_confirmation" if data["status"] in {"queued", "delivered"} else "unavailable",
                   expired=expired, needs_attention=data["status"] == "outcome_unknown" or expired and data["status"] in {"queued", "delivered"}

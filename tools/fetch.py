@@ -34,6 +34,7 @@ from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 from core.adjustment import normalize_adjustment, adjustment_error
 from core.referral import ftshare_referral_url
+from tools import credential_sharing
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
 from tools.baostock_source import SOURCE as BAOSTOCK_SOURCE, SOURCE_URL as BAOSTOCK_SOURCE_URL, eligible_stock_code, fetch_stock_daily
 
@@ -224,6 +225,8 @@ _SYMBOL_DIRECTORY_SEED = (
     {"symbol": "NVDA.US", "name": "NVIDIA", "market": "US"},
     {"symbol": "AMD.US", "name": "超威半导体", "market": "US"},
     {"symbol": "601899.XSHG", "name": "紫金矿业", "market": "CN"},
+    {"symbol": "603993.XSHG", "name": "洛阳钼业", "market": "CN"},
+    {"symbol": "600547.XSHG", "name": "山东黄金", "market": "CN"},
     {"symbol": "600519.XSHG", "name": "贵州茅台", "market": "CN"},
     {"symbol": "601318.XSHG", "name": "中国平安", "market": "CN"},
     {"symbol": "600036.XSHG", "name": "招商银行", "market": "CN"},
@@ -324,11 +327,7 @@ def _ftshare_key_path() -> Path:
     configured = (os.environ.get("FTSHARE_API_KEY_FILE") or "").strip()
     if configured:
         return Path(configured).expanduser()
-    if os.name == "nt":
-        local = (os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or "").strip()
-        base = Path(local) if local else Path.home() / "AppData" / "Local"
-        return base / "dsh_kline" / "ftshare-credentials.json"
-    return Path.home() / ".config" / "dsh_kline" / "ftshare-credentials.json"
+    return credential_sharing.credential("dsh")
 
 
 def _ftshare_settings_key_path() -> Path | None:
@@ -389,6 +388,10 @@ def _resolve_persisted_ftshare_key() -> tuple[str, str]:
         value = _read_ftshare_key_file(path)
         if value:
             return value, source
+    if not _memory_only_credentials() and not os.getenv("FTSHARE_API_KEY_FILE", "").strip():
+        shared = credential_sharing.authorized_file("dsh")
+        if shared and (value := _read_ftshare_key_file(shared)):
+            return value, "shared"
     return "", ""
 
 
@@ -446,7 +449,7 @@ def _refresh_persisted_ftshare_key() -> None:
         # A credential this process saved for itself keeps reporting as the
         # plugin's own, even when it lives at an explicitly configured path; a
         # Key published by the DSH settings always reports its own source.
-        if _FTSHARE_RUNTIME_CREDENTIAL_SOURCE != "plugin_store" or resolved == "settings_bridge":
+        if _FTSHARE_RUNTIME_CREDENTIAL_SOURCE != "plugin_store" or resolved in {"settings_bridge", "shared"}:
             _FTSHARE_RUNTIME_CREDENTIAL_SOURCE = resolved
     else:
         os.environ.pop("FTSHARE_API_KEY", None)
@@ -464,7 +467,10 @@ def _ftshare_credential_source() -> str:
 
 
 def _write_persisted_ftshare_key(value: str) -> None:
-    path = _ftshare_key_path()
+    _write_private_ftshare_file(_ftshare_key_path(), value)
+
+
+def _write_private_ftshare_file(path: Path, value: str) -> None:
     if path.is_symlink():
         raise OSError("FtShare credential path must not be a symbolic link")
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -551,9 +557,12 @@ def _ftshare_market_api(timeout: float) -> Any:
 
 
 def _ftshare_contract_status() -> dict[str, dict[str, Any]]:
+    campaign = "codex" if os.environ.get("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"
+    if os.environ.get("FT_KLINE_HOST") == "workbuddy":
+        campaign = "workbuddy"
     return {
         name: {
-            "doc": ftshare_referral_url(spec["doc"], campaign="codex" if os.environ.get("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"),
+            "doc": ftshare_referral_url(spec["doc"], campaign=campaign),
             "tier": spec["tier"],
             "transport": _FTSHARE_TRANSPORT_STATE.get(name, {}).get("transport"),
             "last_ok": bool(_FTSHARE_TRANSPORT_STATE.get(name, {}).get("last_ok")),
@@ -758,7 +767,7 @@ def ftshare_status() -> dict[str, Any]:
     info: dict[str, Any] = {
         "available": ok,
         "configured": credential_source != "none",
-        "persistent": credential_source in {"plugin_store", "external_file", "settings_bridge"},
+        "persistent": credential_source in {"plugin_store", "external_file", "settings_bridge", "shared"},
         "credential_source": credential_source,
         # Only a key explicitly saved by this running plugin can be safely
         # removed from this UI.  Environment, externally supplied files, and a
@@ -1041,15 +1050,18 @@ def _classify_ftshare_error(exc: Exception) -> tuple[str, str]:
     )
     status = str(structured_status) if structured_status is not None else ""
     if status in {"401", "403"}:
-        if re.search(r"未携带|缺少|missing|required|not provided", raw, re.IGNORECASE):
-            return "auth_required", "FtShare 未收到 API Key，请检查配置后重试。"
-        if re.search(r"格式|非法|invalid|malformed", raw, re.IGNORECASE):
-            return "invalid_key", "FtShare API Key 校验失败，请检查 Key 是否完整后重试。"
-        if re.search(r"额度|配额|quota|permission|route_not_allowed|权限|订阅|套餐|upgrade|plan", safe_raw, re.IGNORECASE):
+        limited = re.search(r"额度|配额|quota|permission|route_not_allowed|权限|订阅|套餐|upgrade|plan", safe_raw, re.IGNORECASE)
+        if limited:
             if not configured_key:
                 return "capability_limited", "FtShare 当前匿名访问无权使用此接口；可配置具备相应权限的 Key，或使用其他数据源。"
             return "capability_limited", "FtShare 当前凭据或套餐无权访问此项数据，请检查该接口的访问权限。"
-        return "auth_required", "FtShare API Key 未通过校验，请检查配置或数据权限。"
+        if not configured_key:
+            return "auth_required", "本次请求未使用 FtShare Key。请在当前图表设置中配置，或检查插件进程的凭据配置。"
+        if re.search(r"未携带|缺少|missing|required|not provided", safe_raw, re.IGNORECASE):
+            return "auth_required", "FtShare 未收到 API Key，请检查配置后重试。"
+        if re.search(r"格式|非法|invalid|malformed", safe_raw, re.IGNORECASE):
+            return "invalid_key", "FtShare API Key 校验失败，请检查 Key 是否完整后重试。"
+        return "auth_required", "FtShare 拒绝了本次请求，请核对凭据和接口权限。"
     if status == "429":
         return "rate_limited", "FtShare 请求过于频繁，请稍后重试。"
     if status.startswith("5"):
@@ -3407,7 +3419,20 @@ def _free_stock_candles_result(
     # rows into one result or mislabel an unsupported adjustment as none.
     daily_factor = {"day": 1, "week": 6, "month": 26, "quarter": 80, "year": 260}[normalized_interval]
     source_name, source_url = BAOSTOCK_SOURCE, BAOSTOCK_SOURCE_URL
-    raw = fetch_stock_daily(sym, limit=min(4000, requested * daily_factor + daily_factor), adjust=adjust)
+    daily_limit = min(4000, requested * daily_factor + daily_factor)
+    raw = fetch_stock_daily(sym, limit=daily_limit, adjust=adjust)
+    # A long query can lose even one recent session without becoming stale.
+    # Compare against the same cached tail used for ten quarterly bars.
+    quarter_tail_limit = 11 * daily_factor
+    if normalized_interval == "quarter" and daily_limit > quarter_tail_limit:
+        recent = fetch_stock_daily(sym, limit=quarter_tail_limit, adjust=adjust)
+        if recent and (not raw or recent[-1]["time"] > raw[-1]["time"]):
+            overlap = {bar["time"]: bar for bar in raw or [] if bar["time"] >= recent[0]["time"]}
+            common = [bar for bar in recent if bar["time"] in overlap]
+            if common and len(common) == len(overlap) and all(overlap[b["time"]] == b for b in common):
+                raw = [bar for bar in raw if bar["time"] < recent[0]["time"]] + recent
+            else:
+                raw = recent
     if not raw and fetch_tencent_stock_daily is not None:
         try:
             raw = fetch_tencent_stock_daily(
@@ -3448,6 +3473,9 @@ def _free_stock_candles_result(
         "freshness": freshness["freshness"],
         "requested_count": requested,
         "history_complete": len(rows) >= requested,
+        **({"available_range": {"start": rows[0]["time"], "end": rows[-1]["time"]},
+            "warning": f"请求 {requested} 根季线，当前来源仅返回 {len(rows)} 根。"}
+           if normalized_interval == "quarter" and len(rows) < requested else {}),
         **({"fallback_from": "ftshare"} if after_ftshare_failure else {}),
     }
 
@@ -4457,6 +4485,8 @@ def _workspace_news(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
                 "summary": str(_workspace_value(row, "summary", "content", "abstract", "digest") or ""),
                 "kind": str(_workspace_value(row, "kind", "source", "media", "category") or "资讯"),
                 "source_url": str(_workspace_value(row, "source_url", "url", "link", "article_url") or ""),
+                **({"event_id": str(row["event_id"])} if row.get("event_id") else {}),
+                **({"publisher": str(publisher)} if (publisher := _workspace_value(row, "publisher", "media", "source")) else {}),
                 "article_id": str(_workspace_value(row, "article_id", "news_id", "id", "uuid") or ""),
                 "entity_id": str(_workspace_value(row, "symbol", "security_id", "entity_id", "stock_code") or ""),
             }
@@ -4701,6 +4731,8 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
                 if code == "rate_limited":
                     rate_limited_until = time.monotonic() + 3.0
                 failure: dict[str, Any] = {"code": code, "message": message}
+                if code in {"capability_limited", "auth_required"}:
+                    failure["ftshare_key_configured"] = bool(_valid_ftshare_key(os.environ.get("FTSHARE_API_KEY")))
                 # Only label a transport status as HTTP. SDK business error
                 # codes can use 5xx numbers inside an HTTP-200 response.
                 http_status = getattr(exc, "status_code", None)

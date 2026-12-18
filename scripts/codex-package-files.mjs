@@ -6,7 +6,7 @@ import { resolve, sep } from 'node:path'
 // A Codex archive must not accidentally inherit a loopback server, DSH client,
 // Cordis patch, or DSH credential bridge as the project grows.
 const allowlist = [
-  'locale', 'assets/dsh-kline-icon.svg',
+  'locale', 'assets/dsh-kline-icon.svg', 'assets/superkline-market.png',
   'CHANGELOG.md', 'LICENSE', 'README.md', 'README.en.md', 'package.json', 'requirements.txt',
   'docs/release-notes-v0.6.0.md', 'docs/release-acceptance-v0.6.0.md',
   'docs/release-notes-v0.6.1.md', 'docs/release-acceptance-v0.6.1.md',
@@ -30,7 +30,7 @@ const allowlist = [
   'docs/release-notes-v0.6.19.md', 'docs/release-acceptance-v0.6.19.md', 'docs/ftshare-url-migration.md',
   'docs/release-notes-v0.8.0.md', 'docs/dsh-0.3-compatibility.md',
   'docs/release-notes-v0.8.1.md', 'docs/release-acceptance-v0.8.1.md',
-  'docs/release-notes-v0.8.2.md', 'docs/release-acceptance-v0.8.2.md',
+  'docs/release-notes-v0.8.2.md', 'docs/release-acceptance-v0.8.2.md', 'docs/release-notes-v0.9.0.md',
   'docs/release-notes-v0.7.1.md', 'docs/release-acceptance-v0.7.1.md',
   'docs/release-notes-v0.7.0.md', 'docs/release-acceptance-v0.7.0.md', 'docs/runtime-desktop-acceptance-2026-12-09.md',
   'docs/installation-troubleshooting.md', 'docs/installation-troubleshooting.en.md',
@@ -52,14 +52,14 @@ const allowlist = [
   // Only provider/indicator/geometry modules shared by the Codex adapter.
   // DSH context, HTTP application, and snapshot modules are intentionally not
   // present in this archive.
-  'tools/annotations.py', 'tools/calc.py', 'tools/scan.py', 'tools/drawing_templates.py', 'tools/chart_indicators.py', 'tools/channels.py', 'tools/channel_candidates.py',
-  'tools/baostock_source.py', 'tools/draw.py', 'tools/fetch.py', 'tools/fibonacci.py', 'tools/free_sources.py', 'tools/foreign_daily.py', 'tools/lines.py',
-  'tools/pivots.py', 'tools/polylines.py', 'tools/price_bands.py', 'tools/price_series.py',
+  'tools/annotations.py', 'tools/calc.py', 'tools/comparisons.py', 'tools/scan.py', 'tools/drawing_templates.py', 'tools/chart_indicators.py', 'tools/channels.py', 'tools/channel_candidates.py',
+  'tools/baostock_source.py', 'tools/draw.py', 'tools/fetch.py', 'tools/credential_sharing.py', 'tools/fibonacci.py', 'tools/free_sources.py', 'tools/foreign_daily.py', 'tools/lines.py',
+  'tools/chart_math.py', 'tools/regression_channels.py', 'tools/pivots.py', 'tools/polylines.py', 'tools/price_bands.py', 'tools/price_series.py',
   'tools/price_sticks.py', 'tools/range_candidates.py', 'tools/rectangles.py', 'tools/trend_lines.py',
   'tools/automatic_analysis.py', 'tools/closed_daily.py', 'tools/price_patterns.py', 'tools/nine_count.py', 'tools/recent_drawing_candidates.py', 'tools/pattern_groups.py', 'tools/exchange_time.py', 'tools/context_response.py', 'tools/drawing_requests.py', 'tools/drawing_restore.py',
-  'scripts/runtime-progress.mjs', 'scripts/run-dsh-kline.mjs', 'scripts/codex-bootstrap.mjs', 'scripts/run-ft-kline.mjs', 'scripts/run-ft-kline-cli.mjs',
+  'scripts/runtime-progress.mjs', 'scripts/run-dsh-kline.mjs', 'scripts/codex-bootstrap.mjs', 'scripts/run-ft-kline.mjs', 'scripts/run-ft-kline-cli.mjs', 'scripts/run-workbuddy.mjs',
   'plugins/ft-kline/plugin.json', 'plugins/ft-kline/.codex-plugin/plugin.json',
-  'plugins/ft-kline/mcp.json', 'plugins/ft-kline/.mcp.json', 'plugins/ft-kline/assets',
+  'plugins/ft-kline/mcp.json', 'plugins/ft-kline/.mcp.json',
   'plugins/ft-kline/.agents/plugins/marketplace.json',
 ]
 const remap = new Map([
@@ -68,7 +68,6 @@ const remap = new Map([
   ['plugins/ft-kline/.codex-plugin/plugin.json', '.codex-plugin/plugin.json'],
   ['plugins/ft-kline/mcp.json', 'mcp.json'],
   ['plugins/ft-kline/.mcp.json', '.mcp.json'],
-  ['plugins/ft-kline/assets/', 'assets/'],
 ])
 
 function outputName(path) {
@@ -93,6 +92,8 @@ export async function codexPackageFiles(root) {
     if (!validPath(target) || target.startsWith('plugins/')) throw new Error(`invalid Codex archive target: ${target}`)
     records.push({ path: target.replaceAll(sep, '/'), data: await readFile(resolve(root, path)) })
   }
+  // Keep the legacy SVG path for clients that reference it directly.
+  records.push({ path: 'assets/ft-kline.svg', data: records.find(record => record.path === 'assets/dsh-kline-icon.svg').data })
   const seen = new Set()
   for (const record of records) {
     if (seen.has(record.path)) throw new Error(`duplicate archive path: ${record.path}`)

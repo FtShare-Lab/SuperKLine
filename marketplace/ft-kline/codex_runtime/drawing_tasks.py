@@ -59,7 +59,8 @@ def draw_many(store, context_ref, symbol, request_id, drawings):
                     item["warnings"] = warnings
                 item.update(status="applied", object_id=ids[0], object_ids=ids)
                 offset += count
-        result.update(status="applied", chart_modified=True, context_ref=context_ref,
+        result.update(status="applied", apply_status=applied["apply_status"], state_commit=applied["state_commit"],
+                      history_state=applied["history_state"], chart_modified=True, context_ref=context_ref,
                       candidate_chart_session=prepared["chart_session"], chart_payload=applied["chart_payload"],
                       confirmation_scope="server_state_and_optional_ui_receipt_not_pixels", ui_receipt=applied["ui_receipt"], render_verified=False)
     cached = deepcopy(result)

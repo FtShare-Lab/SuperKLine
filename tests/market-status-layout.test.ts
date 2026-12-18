@@ -24,6 +24,11 @@ test('normal chart source and its distinct update time live in settings, not a p
   assert.equal(status.textContent, '')
   assert.match(settings.innerHTML, /FtShare<\/a> · 已连接 · 更新 北京时间 17:49/)
   assert.equal(title.textContent, '当前图数据')
+  context.chartDataSource = 'ftshare-mcp'
+  api.renderMarketDataStatus()
+  assert.match(settings.innerHTML, /已导入 · 无需另填 Key/)
+  assert.doesNotMatch(settings.innerHTML, /已连接/)
+  context.chartDataSource = 'ftshare'
   context.chartDataStale = true
   api.renderMarketDataStatus()
   assert.equal(status.hidden, false)
@@ -63,13 +68,13 @@ test('market footer deduplicates a shared provider and links FtShare with placem
     marketDataSourcePresentation: (name: string) => ({ label: name.toLowerCase() === 'ftshare' ? 'FtShare' : name }),
     escapeHtml: (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
     t: () => 'Source',
-    ftshareWebsiteUrl: (entry: string) => `https://ftai.chat/?utm_source=dsh_kline&utm_content=${entry}`,
+    ftshareWebsiteUrl: () => `https://ftai.chat/?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh`,
   }
   const render = runInNewContext(source + '; marketIndexSourceFooter', context)
   const shared = render({ source: { name: 'FtShare', updated_at: '2026-11-19 08:23 UTC' } })
   assert.equal((shared.match(/<footer /g) || []).length, 1)
   assert.equal((shared.match(/>FtShare<\/a>/g) || []).length, 1)
-  assert.match(shared, /https:\/\/ftai\.chat\/\?utm_source=dsh_kline&amp;utm_content=market_footer/)
+  assert.match(shared, /https:\/\/ftai\.chat\/\?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh/)
   assert.match(shared, /2026-11-19 08:23 UTC/)
   context.marketTickerSource = 'tencent-free+cache'
   const mixed = render({ source: { name: 'FtShare' } })

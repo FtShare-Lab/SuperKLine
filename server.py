@@ -39,6 +39,7 @@ from core.rows import RowsValidationError, validate_rows
 from core.adjustment import AdjustmentInput, ADJUSTMENT_DESCRIPTION, normalize_adjustment, adjustment_error
 from tools.calc import run_calc_metrics
 from tools.draw import draw_kline
+from tools.comparisons import attach_comparisons
 from tools.drawing_templates import template_drawings
 from tools.lines import ColorInput, LineError, edit_horizontal_line, horizontal_lines
 from tools.trend_lines import edit_trend_line, trend_lines
@@ -50,7 +51,7 @@ from tools.drawing_tasks import DrawingRequest, draw_many
 from tools.chart_edits import ChartEdit, prepare_chart_edit as prepare_guarded_chart_edit
 from tools.chart_functions import ChartFunctionParameters, FunctionName, list_functions, run_function
 from tools.ta_functions import list_ta_catalog, run_ta, read_ta
-from tools.chart_applications import request_chart_apply, read_edit_status
+from tools.chart_applications import request_chart_apply, read_edit_status, wait_for_chart_receipt
 from tools.fetch import (
     _canonical_market_symbol,
     configure_ftshare_api_key,
@@ -153,7 +154,8 @@ mcp = FastMCP(
         "chart_session; supply a stable request_id for retries. Preparation does NOT apply "
         "to the browser. Then apply_chart_edit queues that exact candidate to its owning view; "
         "get_chart_edit_status reads its acknowledgment. queued/delivered are NOT applied. "
-        "applied confirms view STATE, not screen pixels. Unknown results must not be automatically "
+        "ui_receipt=confirmed means the owning chart acknowledged the edit. Report this receipt directly without "
+        "calling computer-use or requesting screen permissions. Screen pixels are outside the receipt's scope. Unknown results must not be automatically "
         "resent or bypassed with old snapshot-only tools. Read fresh current context before the next edit. "
         "For pending status use one bounded wait_ms=3000 query; if still pending explain it, "
         "do not tightly poll. expired/needs_attention is not an acknowledgment or permission to resend. "
@@ -306,7 +308,7 @@ def _data_result(payload):
 
 def _analysis_summary(data):
     keys = ("ok", "symbol", "name", "interval", "adjust", "source", "status", "count", "as_of", "freshness",
-            "latest", "indicator_last", "metrics", "chart_ready", "chart_session", "warnings", "history_warnings",
+            "latest", "indicator_last", "metrics", "chart_ready", "chart_session", "warnings", "history_warnings", "comparisons", "comparison_period",
             "adjust_requested", "adjustment_warning", "requested_symbol", "resolved_symbol", "fallback_from", "fallback_reason", "notice",
             "data_freshness", "bar_time_convention", "timestamp_convention", "trading_date", "exchange_timezone")
     return paged_result({key: data[key] for key in keys if key in data})
@@ -776,7 +778,7 @@ async def calc_metrics(
         return _result(data, data["message"], error=True)
     try:
         data = run_calc_metrics(
-            rows,
+            rows, public_input=True,
             metrics=metrics,
             rsi_period=rsi_period,
             boll_period=boll_period,
@@ -876,6 +878,7 @@ async def analyze_kline(
     boll_std: Annotated[float, Field(ge=0.5, le=5.0)] = DEFAULT_BOLL_STD,
     volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
     atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
+    compare_symbols: Annotated[list[str] | None, Field(max_length=4, description="最多四个同行代码，同图对比并返回共同区间涨跌幅。画线只作用于主标的。")] = None,
 ) -> types.CallToolResult:
     """Use this single call for ordinary K-line analysis; it also opens the native chart sidebar."""
     canonical_adjust = normalize_adjustment(adjust)
@@ -954,6 +957,12 @@ async def analyze_kline(
     chart_payload.update(provider_metadata)
     chart_payload.setdefault("data_meta", {}).update({key: provider_metadata[key] for key in ("bar_time_convention", "trading_date", "exchange_timezone", "data_freshness") if key in provider_metadata})
     chart = _chart_spec(rows, active_indicators, periods, normalized_interval or "day", analysis_marks)
+    comparison = dict(ok=True, symbol=fetched.get("symbol") or resolved_symbol or symbol, name=chart_payload.get("name"),
+                      interval=normalized_interval, adjust=effective_adjust, chart=chart,
+                      exchange_timezone=fetched.get("exchange_timezone"), chart_payload=chart_payload)
+    attach_comparisons(comparison, compare_symbols, resolve_symbol=_resolve_symbol_input,
+                       fetch_candles=fetch_candles, limit=requested, interval_value=interval_value,
+                       session_count=session_count)
     chart_session: str | None = None
     chart_service_status: dict[str, Any]
     try:
@@ -970,6 +979,7 @@ async def analyze_kline(
         "ok": True,
         "workflow": "fetch_analyze_chart_session",
         **provider_metadata,
+        **{key: comparison[key] for key in ("comparisons", "comparison_period") if key in comparison},
         "symbol": fetched.get("symbol") or resolved_symbol or symbol,
         "name": fetched.get("name") or resolved_name or symbol,
         "interval": normalized_interval or "day",
@@ -1393,17 +1403,20 @@ async def prepare_chart_edit(
 
 
 @mcp.tool(name="apply_chart_edit")
-async def apply_chart_edit(context_ref: str, candidate_chart_session: str) -> types.CallToolResult:
-    """Queue exactly this prepared candidate for its owning live view, never select a global chart.
+async def apply_chart_edit(context_ref: str, candidate_chart_session: str,
+                           wait_ms: Annotated[int, Field(ge=0, le=5000, strict=True)] = 3000) -> types.CallToolResult:
+    """Apply exactly this prepared candidate and briefly wait for the owning chart's receipt.
 
     Relay interrupted-apply messages to the user in chat. Reopen and reassess only after proven non-dispatch.
     Idempotent for this immutable candidate. Queued/delivered do not prove application.
     history_session is populated only after the owning view confirms applied;
-    history_state=awaiting_confirmation explains a null token. Read status next.
-    Read get_chart_edit_status; applied confirms view state only, not screen pixels.
+    ui_receipt=confirmed and history_session confirm the edit without a follow-up call.
+    If still pending, read get_chart_edit_status. Do not use computer-use to verify a chart receipt.
     Unknown outcomes stop automatic retries. No candle fetch or ordinary renderer bypass.
     """
-    try: data = request_chart_apply(context_ref, candidate_chart_session)
+    try:
+        data = request_chart_apply(context_ref, candidate_chart_session)
+        data = await wait_for_chart_receipt(context_ref, candidate_chart_session, data, wait_ms)
     except LineError as exc: return _drawing_error(exc)
     except (OSError, ValueError, TypeError, KeyError):
         return _drawing_error(LineError("chart_application_unavailable", "应用请求未确认，请读取原候选状态，不自动创建或重发新候选。"))
@@ -1424,10 +1437,7 @@ async def get_chart_edit_status(
     """
     try:
         data = read_edit_status(context_ref, candidate_chart_session)
-        deadline = asyncio.get_running_loop().time() + wait_ms / 1000
-        while data["apply_status"] in {"queued", "delivered"} and asyncio.get_running_loop().time() < deadline:
-            await asyncio.sleep(min(0.2, max(0, deadline - asyncio.get_running_loop().time())))
-            data = read_edit_status(context_ref, candidate_chart_session)
+        data = await wait_for_chart_receipt(context_ref, candidate_chart_session, data, wait_ms)
     except LineError as exc: return _drawing_error(exc)
     return _chart_edit_result(data)
 

@@ -1,10 +1,13 @@
 {
   "url": "https://github.com/FTShare-Lab/SuperKLine",
+  "previousUrls": [
+    "https://github.com/FTShare-Lab/dsh_kline"
+  ],
   "name": "Super K-Line",
   "category": "tools",
   "description": {
-    "en": "Free market data for supported daily charts with Super K-Line. Coverage depends on public sources and account access. Interactive stock charts and natural-language drawing for DeepSeek Harness: K-line/candlestick charts for A-share, Hong Kong and US stocks and indices, multi-market quotes, technical analysis and indicators, manual drawing, ABC waves, trend channels, support/resistance, multi-symbol comparison overlays, news and fundamentals.",
-    "zh": "免费行情数据可用于部分日 K 图。免费数据覆盖取决于公开源与账号权限。超级K线助手提供交互式股票 K 线分析、自然语言画线与自然语言绘图工具，支持 A股、港股、美股及指数等多市场行情、手动画线、ABC 波浪、趋势通道、支撑位与压力位、技术指标、多标的对比、主图叠加、新闻和基本面信息，适用于 DeepSeek Harness。"
+    "en": "Free market data. Super K-Line opens interactive candlestick stock charts and index quotes in the DeepSeek Harness sidebar. Use multi market technical analysis across A-share, Hong Kong and US stocks, run a multi symbol comparison, and scan watchlist groups. Use manual drawing or natural language drawing to mark support resistance levels, trend channels, or ABC waves, then edit or undo drawings. News and fundamentals depend on the provider. Free data coverage depends on public sources and account access.",
+    "zh": "免费行情数据。超级K线助手在 DeepSeek Harness 侧栏打开交互式股票日 K，可查看 A 股、港股、美股和指数的多市场行情。做 K线分析时，可查看技术指标、用主图叠加做多标的对比，并巡检自选分组。支持手动绘图和自然语言绘图。可以请 AI 用自然语言画线标出支撑位、压力位、趋势通道或 ABC波浪标注，再修改或撤销。新闻和基本面依数据源而异。免费数据覆盖依公开源与账号权限而定。"
   },
   "icon": "https://raw.githubusercontent.com/FTShare-Lab/SuperKLine/main/assets/superkline-market.png",
   "queries": {
@@ -93,5 +96,6 @@
   "npm": "superkline",
   "previousNpm": [
     "@ftshare-lab/dsh-kline"
-  ]
+  ],
+  "repositoryDescription": "免费行情数据。适用于 DeepSeek Harness、Codex 和 WorkBuddy 的 K 线助手。对比股票，让 AI 画支撑位和趋势通道，支持修改、撤销及批量巡检。免费覆盖依公开源与账号权限而定。"
 }

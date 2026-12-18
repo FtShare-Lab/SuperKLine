@@ -55,6 +55,26 @@
     --text: var(--dsw-alias-label-primary, #f5f5f5);
     --text-soft: var(--dsw-alias-label-secondary, #b0b0b0);
   }
+  html[data-theme-source="host"][data-mcp-app] {
+    --bg: var(--color-background-primary, #ffffff);
+    --bg-soft: var(--color-background-secondary, #f7f9fb);
+    --border: var(--color-border-primary, #e7ebef);
+    --text: var(--color-text-primary, #20242b);
+    --text-soft: var(--color-text-secondary, #7a828c);
+  }
+  html[data-theme="dark"][data-theme-source="host"][data-mcp-app] {
+    --bg: var(--color-background-primary, #141414);
+    --bg-soft: var(--color-background-secondary, #1c1c1c);
+    --border: var(--color-border-primary, #333333);
+    --text: var(--color-text-primary, #f5f5f5);
+    --text-soft: var(--color-text-secondary, #b0b0b0);
+  }
+  #mcpChartPalette {
+    color: var(--color-text-secondary);
+    outline-color: var(--color-text-primary);
+    border-top-color: var(--color-border-primary, var(--color-border-secondary));
+    border-bottom-color: var(--color-border-secondary, var(--color-border-primary));
+  }
   html[data-market="foreign"] {
     --up: #00b578;
     --down: #f04462;
@@ -129,10 +149,20 @@
   }
   .btn:hover { border-color: #cfd6de; background: #eef2f6; }
   html[data-theme="dark"] .btn:hover { background: #2a323c; border-color: #465260; }
+  html[data-theme-source="host"][data-mcp-app] .btn:hover {
+    background: color-mix(in srgb, var(--bg-soft) 92%, var(--text));
+    border-color: var(--border);
+  }
   .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .btn.data-unavailable:not(.active) { opacity: .58; border-style: dashed; }
   .icon-btn { width: 28px; min-width: 28px; padding: 0; display: inline-grid; place-items: center; font-size: 16px; line-height: 1; }
+  #settingsBtn[data-upgrade] { position:relative; }
+  #settingsBtn[data-upgrade]::after { content:""; position:absolute; top:2px; right:2px; width:6px; height:6px; background:var(--accent); border-radius:50%; }
+  [data-settings-section="updates"][data-upgrade] { color:var(--accent); font-weight:600; }
+  #settingsSectionUpdates [hidden] { display:none!important; }
+  #settingsSectionUpdates .settings-provider-persist { margin-top:10px; }
+  #feedbackDraft { padding:8px; border:1px solid var(--border); border-radius:6px; }
   .settings-toggle { width: 30px; min-width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif; font-size: 26px; line-height: 1; }
   .workspace-bar {
     display: flex; align-items: center; gap: 7px; min-height: 42px; padding: 6px 12px;
@@ -439,6 +469,9 @@
   .settings-menu-item[aria-expanded="true"]::after { transform: rotate(45deg); color: var(--accent); opacity: 1; }
   .settings-section[hidden], .settings-menu-list[hidden] { display: none; }
   .settings-menu-group > .settings-section { margin: 0 0 8px; padding: 4px 10px 10px 18px; border-bottom: 0; background: var(--bg); }
+  #reuseKeyNotice { position:absolute; top:calc(100% + 6px); right:0; z-index:32; width:max-content; max-width:min(360px,90vw); padding:8px 10px; background:var(--bg); border:1px solid var(--border); border-radius:8px; box-shadow:0 4px 14px #0002; font-size:12px; color:var(--text); white-space:normal; }
+  #reuseKeyNotice:not([hidden]) { display:flex; align-items:center; gap:8px; }
+  #reuseKeyNotice button { flex:none; }
   .settings-about { padding-bottom: 12px; }
   .settings-about-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--text); }
   .settings-about-brand img { width: 36px; height: 36px; }
@@ -769,7 +802,8 @@
   .compare-item, .drawing-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; align-items: center; padding: 5px 1px; border-top: 1px solid var(--border); font-size: 11px; }
   .compare-item-main, .drawing-item-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .compare-hint { margin-top: 7px; color: var(--text-soft); font-size: 10px; line-height: 1.4; }
-  .comparison-legend { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 3px 10px; overflow-x: auto; border-top: 1px solid var(--border); scrollbar-width: thin; white-space: nowrap; }
+  .comparison-primary { flex:none; font-weight:600; color:var(--text); }
+  .comparison-legend { display: flex; flex-wrap:wrap; align-items: center; gap: 5px; min-width: 0; padding: 3px 10px; overflow-x: auto; border-top: 1px solid var(--border); scrollbar-width: thin; white-space: nowrap; }
   .comparison-legend[hidden] { display: none; }
   .comparison-legend-label { flex: 0 0 auto; color: var(--text-soft); font-size: 10px; }
   .comparison-legend-item { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; max-width: 170px; padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); font: inherit; font-size: 10px; cursor: pointer; }
@@ -864,6 +898,10 @@
   .insight-source { color: var(--text-soft); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .insight-source.mock { color: var(--warn); }
   .insight-source-footer { display: flex; align-items: center; justify-content: flex-end; min-height: 32px; margin-top: 18px; padding-top: 9px; border-top: 1px solid var(--border); }
+  .news-list select { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--border); padding: 4px 8px; border-radius: 6px; }
+  .news-list details { margin: -4px 0 12px 8px; border-left: 2px solid var(--border); padding-left: 10px; }
+  .news-list summary { cursor: pointer; font-size: 12px; color: var(--text-soft); }
+  .news-list details .news-item-title { white-space: normal; }
   .news-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; padding: 13px 0; border-top: 1px solid var(--border); }
   .news-item:first-child { border-top: 0; }
   .news-item-title { overflow: hidden; color: var(--text); font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
@@ -1057,6 +1095,11 @@
   .welcome-actions .btn { min-height: 29px; }
 
   /* First-use card follows the approved standalone preview; upgrade dialogs keep their compact layout. */
+  #welcomeHint:not([hidden]) { display:flex; align-items:center; gap:8px; padding:6px 10px; background:var(--surface); color:var(--text-soft); font-size:12px; border-bottom:1px solid var(--border); }
+  #welcomeHint span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #welcomeHint button { flex:none; background:transparent; border:0; color:var(--info); font:inherit; padding:4px; cursor:pointer; }
+  #welcomeHint button:hover { text-decoration:underline; }
+  #welcomeHint #welcomeHintDismiss { color:var(--text-soft); font-size:17px; line-height:1; }
   #welcomeDialog .welcome-dialog { width: min(640px, 100%); padding: 32px 36px 0; border-radius: 20px; color: var(--text); box-shadow: 0 28px 70px rgba(15,25,40,.16); }
   #welcomeDialog .welcome-close { top: 22px; right: 20px; width: 30px; height: 30px; border-radius: 7px; }
   .welcome-identity { display: flex; align-items: center; gap: 10px; margin-bottom: 31px; padding-right: 24px; }
@@ -1250,6 +1293,7 @@
 </style>
 </head>
 <body>
+<span id="mcpChartPalette" hidden aria-hidden="true"></span>
 <div id="viewShell">
 <div id="viewScroll">
 <div id="viewContent">
@@ -1264,11 +1308,16 @@
     <div class="search-results" id="searchResults" role="listbox"></div>
   </div>
   <div class="header-controls">
-    <a class="btn ftshare-website" id="ftshareHeaderLink" data-ftshare-entry="header" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;utm_content=header" target="_blank" rel="noopener noreferrer" title="FtShare 官网" aria-label="FtShare 官网">FtShare</a>
+    <a class="btn ftshare-website" id="ftshareHeaderLink" data-ftshare-entry="header" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" title="FtShare 官网" aria-label="FtShare 官网">FtShare</a>
     <button class="btn watchlist-rail-toggle" id="watchlistRailToggle" type="button" title="展开自选侧栏" aria-label="展开自选侧栏" aria-expanded="false"><span class="icon-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 3.8 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.82l-5.1 2.68.97-5.68L3.75 9.8l5.7-.83L12 3.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span></button>
     <button class="btn icon-btn market-data-refresh" id="refreshMarketDataBtn" type="button" title="刷新" aria-label="刷新" aria-busy="false"></button>
     <div class="settings-menu-wrap">
       <button class="btn settings-toggle" id="settingsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="设置" aria-label="设置"><span class="icon-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M9.8 3.9h4.4l.55 2.02c.4.16.78.38 1.13.65l1.98-.68 2.2 3.8-1.43 1.5c.05.43.05.86 0 1.29l1.43 1.5-2.2 3.8-1.98-.68c-.35.27-.73.49-1.13.65l-.55 2.02H9.8l-.55-2.02a6.8 6.8 0 0 1-1.13-.65l-1.98.68-2.2-3.8 1.43-1.5a6.2 6.2 0 0 1 0-1.29l-1.43-1.5 2.2-3.8 1.98.68c.35-.27.73-.49 1.13-.65L9.8 3.9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="11.83" r="2.65" fill="none" stroke="currentColor" stroke-width="1.7"/></svg></span></button>
+      <div id="reuseKeyNotice" role="status" hidden>
+        <span data-i18n="reuseFound">发现可复用的 FtShare Key</span>
+        <button class="btn primary" type="button" id="reviewKey" data-i18n="reuseReview">查看来源</button>
+        <button class="btn" type="button" id="dismissKey" data-i18n="reuseLater">稍后</button>
+      </div>
       <div class="settings-popover" id="settingsPopover" inert role="dialog" aria-label="设置 / Settings" aria-hidden="true">
         <div class="settings-heading">
           <div class="settings-heading-title" data-i18n="settingsTitle">设置</div>
@@ -1299,8 +1348,8 @@
         <section class="settings-section" id="settingsSectionOverview" hidden>
           <div class="settings-about">
             <div class="settings-about-brand"><img src="__KLINE_ICON_DATA__" alt="" /><div><strong data-i18n="productName">超级K线助手</strong><span data-i18n="welcomeFreeData">免费行情数据</span></div></div>
-            <p data-i18n="overviewIntro">查看行情，用自然语言绘图。</p>
-            <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span></div>
+            <p data-i18n="overviewIntro" data-settings-copy="overviewIntro">打开日 K、对比股票，让 AI 画线，随时修改或撤销。</p>
+            <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span><span id="settingsWorkBuddyHost">WorkBuddy</span></div>
             <p class="settings-info-hint" data-i18n="overviewCoverage">免费覆盖依公开源、接口与账号权限而定。</p>
           </div>
           <div class="settings-info">
@@ -1337,11 +1386,13 @@
         <section class="settings-section" id="settingsSectionSource" hidden>
           <div class="source-intro"><strong data-i18n="sourceIntroTitle">数据源简介</strong><span data-i18n="sourceIntro">未配置 FtShare Key 时，A 股可尝试 BaoStock，港美股可尝试腾讯免费日 K；分钟 K、新闻等按接口和权限提供。</span></div>
           <div class="settings-info"><div class="settings-info-title" id="settingsCurrentChartTitle">当前图数据</div><div id="settingsSourceStatus"></div></div>
-          <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。</span></div>
+          <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。其他应用的 SuperKLine Key 需在这里授权后使用。</span></div>
           <div class="settings-provider">
-            <div class="settings-provider-title" data-i18n="ftshareConfigTitle">当前连接</div>
+            <div class="settings-provider-title" data-i18n="directConnection">插件直连</div>
             <div class="settings-provider-status-line" id="ftshareAdapterStatus"></div>
             <div class="settings-provider-note" id="ftshareAdapterHint"></div>
+            <div class="settings-provider-note" data-i18n="directScope"></div>
+            <div id="ftshareSharing"></div>
             <div class="settings-provider-actions"><button class="btn" id="ftshareTestBtn" type="button" data-i18n="checkAvailability">检测接口可用性</button><button class="btn" id="ftshareManageBtn" type="button" data-i18n="changeConfig">更改配置</button></div>
             <div class="settings-provider-status" id="ftshareTestStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareTestNextStep" hidden></div><div class="settings-provider-actions" id="ftshareTestRecoveryActions" hidden></div>
           </div>
@@ -1349,26 +1400,46 @@
         <section class="settings-section" id="settingsSectionFtshare" hidden>
           <div class="settings-info">
             <div class="ftshare-onboarding-links">
-              <a class="btn primary" id="ftshareAccountLink" data-ftshare-entry="settings" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;utm_content=settings&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh%2526utm_content%253Dsettings" target="_blank" rel="noopener noreferrer" data-i18n="ftshareAccount">免费注册 / 登录</a>
-              <a class="btn" id="ftshareWebsiteLink" data-ftshare-entry="settings" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;utm_content=settings" target="_blank" rel="noopener noreferrer" data-i18n="ftshareWebsite">FtShare 官网</a>
+              <a class="btn primary" id="ftshareAccountLink" data-ftshare-entry="settings" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareAccount">免费注册 / 登录</a>
+              <a class="btn" id="ftshareWebsiteLink" data-ftshare-entry="settings" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareWebsite">FtShare 官网</a>
             </div>
             <div data-i18n="ftshareConnectSteps" data-settings-copy="ftshareConnectSteps">粘贴已有 Key，或免费注册获取 API Key。</div>
             <input class="settings-provider-input" id="ftshareApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 FTSHARE_API_KEY（可选）" aria-label="FtShare API Key" />
-            <label class="settings-provider-persist"><input id="ftsharePersistInput" type="checkbox" checked /><span data-i18n="ftsharePersist">保存到本机（推荐）</span></label>
+            <label class="settings-provider-persist"><input id="ftsharePersistInput" type="checkbox" checked /><span data-i18n="ftsharePersist" data-settings-copy="ftsharePersist">保存到本机（推荐）</span></label>
             <div class="settings-provider-actions"><button class="btn primary" id="ftshareConfigureBtn" type="button" data-i18n="configureAndTest">配置并测试</button><button class="btn" id="ftshareClearBtn" type="button" data-i18n="clearConfig">清除</button></div>
             <div class="settings-provider-status" id="ftshareConfigStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareConfigNextStep" hidden></div><div class="settings-provider-actions" id="ftshareConfigRecoveryActions" hidden></div>
             <div class="settings-provider-note" data-i18n="sourceFreeMode">FtShare 可免费注册；免费行情数据覆盖依接口与账号权限而定，分钟 K、新闻等按套餐开放。</div>
-            <div class="settings-link-row"><a data-ftshare-entry="settings-docs" data-ftshare-destination="docs" href="https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;utm_content=settings-docs" target="_blank" rel="noopener noreferrer" data-i18n="ftshareDocs">查看 API 文档</a></div>
+            <div class="settings-link-row"><a data-ftshare-entry="settings-docs" data-ftshare-destination="docs" href="https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareDocs">查看 API 文档</a></div>
           </div>
         </section>
         <section class="settings-section" id="settingsSectionUpdates" hidden>
-          <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div><div class="settings-info-hint" data-i18n="updateDescription" data-settings-copy="updateDescription">在应用内插件页更新，重启 DeepSeek Harness 后生效。</div><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/releases" target="_blank" rel="noopener noreferrer" data-i18n="helpRelease">发布说明</a><a href="https://github.com/FtShare-Lab/SuperKLine/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="settingsChangelog">更新日志</a></div></div>
+          <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div>
+          <label class="settings-provider-persist"><input type="checkbox" id="autoReleaseCheck"><span data-i18n="autoReleaseCheck">自动检查稳定版</span></label>
+          <div class="settings-info-hint" data-i18n="autoReleaseHint"></div>
+          <div class="settings-provider-actions">
+            <button type="button" class="btn primary" id="requestUpgrade" hidden>升级</button>
+            <button id="checkReleaseBtn" type="button" class="btn primary" data-i18n="checkRelease">检查更新</button>
+            <a id="latestReleaseLink" class="btn" href="https://github.com/FtShare-Lab/SuperKLine/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="latestRelease">最新稳定版</a>
+          </div>
+          <div class="settings-info-hint" role="status" id="releaseStatus"></div>
+          <div class="settings-info-hint" role="status" id="updateCopyStatus"></div>
+          <p class="settings-info-hint" id="updateInstallation"></p>
+          <a id="updateHostLink" class="btn" target="_blank" rel="noopener noreferrer" hidden></a>
+          <div class="settings-info-hint" data-i18n="updateDescription" data-settings-copy="updateDescription">在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。</div><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" data-i18n="settingsChangelog">更新日志</a></div></div>
         </section>
         <section class="settings-section" id="settingsSectionHelp" hidden>
           <div class="settings-help"><div class="help-popover" id="helpPopover" role="document" aria-label="使用帮助"></div></div>
         </section>
         <section class="settings-section" id="settingsSectionFeedback" hidden>
-          <div class="settings-info"><p class="settings-info-hint" data-i18n="feedbackChecklist">附上版本、复现步骤和截图，请隐去 API Key。</p><div class="settings-link-row"><a href="https://github.com/FtShare-Lab/SuperKLine/issues/new" target="_blank" rel="noopener noreferrer" data-i18n="feedbackOpen">提交反馈</a></div><div class="settings-info-hint" data-i18n="feedbackPrivacy">在 GitHub 提交，不会自动上传本机数据。</div></div>
+          <div class="settings-info"><p class="settings-info-hint" data-i18n="feedbackPrivacy"></p>
+            <div class="settings-provider-actions">
+              <button id="previewFeedback" class="btn primary" type="button"></button>
+              <button id="copyFeedback" class="btn" type="button" hidden></button>
+              <a class="btn" href="https://github.com/FtShare-Lab/SuperKLine/issues/new" target="_blank" rel="noopener noreferrer" data-i18n="feedbackOpen">提交反馈</a>
+            </div>
+            <textarea id="feedbackDraft" hidden rows="12" spellcheck="false" style="width:100%;font:inherit;color:inherit;background:var(--bg)"></textarea>
+            <div id="feedbackStatus" class="settings-info-hint" role="status" aria-live="polite"></div>
+          </div>
         </section>
         <section class="settings-section" id="settingsSectionTheme" hidden>
           <div class="settings-row"><label class="settings-row-label" for="themeToggle"><span data-i18n="themeCurrent">当前主题</span></label><select class="settings-language-select" id="themeToggle" aria-label="主题"><option value="host" data-i18n="followHost">跟随宿主（默认）</option><option value="light" data-i18n="themeLight">浅色</option><option value="dark" data-i18n="themeDark">深色</option></select></div>
@@ -1416,6 +1487,12 @@
     <span class="quote-meta" id="qMeta"></span>
   </div>
 </header>
+<div id="welcomeHint" hidden>
+  <span data-i18n="welcomeHintUpgrade" hidden>查看新版图表布局选项。</span>
+  <span data-i18n="welcomeHintText">搜索股票代码或名称，打开第一张图表。</span>
+  <button type="button" id="welcomeHintOpen" data-i18n="welcomeHintOpen">查看指南</button>
+  <button type="button" id="welcomeHintDismiss" aria-label="关闭 / Close">&times;</button>
+</div>
 <div id="interfaceFallbackBanner" class="settings-info muted" role="status" hidden data-i18n="interfaceFallback">当前宿主没有可用的标签接口，暂时使用经典侧栏。</div>
 <div class="market-data-status" id="marketDataStatus" aria-live="polite"></div>
 <nav class="security-nav" id="securityNav" role="tablist" aria-label="标的内容">
@@ -1702,8 +1779,8 @@
   <section class="welcome-dialog" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
     <button class="welcome-close" id="welcomeCloseBtn" type="button" aria-label="关闭 / Close">&times;</button>
     <div class="welcome-identity"><img class="welcome-logo" src="__KLINE_ICON_DATA__" alt="" /><span class="welcome-product" data-i18n="productName">超级K线助手</span><span class="welcome-free" data-i18n="welcomeFreeData">免费行情数据</span></div>
-    <h2 class="welcome-title" id="welcomeTitle" data-i18n="welcomeHero">看行情，也能直接画出来。</h2>
-    <p class="welcome-lead" data-i18n="welcomeDrawingLead">从一张 K 线开始，用自然语言分析走势、绘制图形，再继续选中、修改和撤销。</p>
+    <h2 class="welcome-title" id="welcomeTitle" data-i18n="welcomeHero">边聊边看日 K</h2>
+    <p class="welcome-lead" data-i18n="welcomeDrawingLead">对比股票，让 AI 标出支撑位或画趋势通道。你可以继续编辑或撤销。</p>
     <div class="welcome-capabilities">
       <span class="welcome-capability"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M10 5v10M16 2v16"/><path class="welcome-icon-fill" d="M2 6h4v6H2zM8 8h4v4H8zM14 5h4v8h-4z"/></svg><span data-i18n="welcomeFeatureMarket">多市场行情</span></span>
       <span class="welcome-capability"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14 6 8l4 3 4-7 4 3M2 18h16"/></svg><span data-i18n="welcomeFeatureIndicators">技术指标</span></span>
@@ -1725,7 +1802,7 @@
       <h3 data-i18n="welcomeConnectTitle">免费注册 FtShare，连接行情数据</h3>
       <p data-i18n="welcomeConnectDetail">注册后获取 API Key，即可在插件中连接。</p>
       <p data-i18n="welcomeCoverage">免费数据覆盖依公开源、接口及账号权限而定。</p>
-      <div class="welcome-entry-actions"><a class="btn primary" id="welcomeFtshareAccountLink" data-ftshare-entry="welcome" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;utm_content=welcome&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh%2526utm_content%253Dwelcome" target="_blank" rel="noopener noreferrer"><span data-i18n="ftshareAccount">免费注册 / 登录</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3h5v5M13 3 6 10M6 4H3v9h9v-3"/></svg></a><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">已有 Key，去配置</button></div>
+      <div class="welcome-entry-actions"><a class="btn primary" id="welcomeFtshareAccountLink" data-ftshare-entry="welcome" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer"><span data-i18n="ftshareAccount">免费注册 / 登录</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3h5v5M13 3 6 10M6 4H3v9h9v-3"/></svg></a><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">已有 Key，去配置</button></div>
       <div class="welcome-skip-row"><button class="welcome-skip" id="welcomeLaterBtn" type="button" data-i18n="welcomeLater">先使用基础行情</button><span class="welcome-skip-caption" data-i18n="welcomeSkipHint">无需填写 Key，也可先体验</span></div>
     </div>
     <div class="welcome-environment"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="2"/><path d="M5 14h6M8 11.5V14M5 6l2 1.5L5 9M9 9h2"/></svg><span data-i18n="welcomeRuntimeRequirement">运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装</span><a href="https://www.python.org/downloads/" target="_blank" rel="noopener noreferrer" data-i18n="welcomeRuntimeHelp">安装指引</a></div>
@@ -2126,7 +2203,7 @@ Object.assign(UI_COPY.zh, {
   workspaceReloadingHint: "正在向数据源请求最新资料，请稍候。",
   workspaceRefreshCompany: "刷新资料",
   workspaceKeyInvalid: "API Key 校验失败，请在 FtShare 配置中更新 Key。",
-  workspaceAccessDenied: "当前 Key 无权访问此项资料，请确认该接口的权限或配额。",
+  workspaceAccessDenied: "当前请求无权访问此项资料，请确认该接口的权限或配额。",
   workspaceTimeout: "资料请求超时，请重试；若持续超时，请检查数据服务运行状态。",
   workspaceLastAttempt: "最近请求",
   workspaceLastSuccess: "上次成功加载",
@@ -2174,7 +2251,7 @@ Object.assign(UI_COPY.en, {
   workspaceReloadingHint: "Requesting the latest information from the data provider. Please wait.",
   workspaceRefreshCompany: "Refresh information",
   workspaceKeyInvalid: "API key validation failed. Update the key in FtShare configuration.",
-  workspaceAccessDenied: "This key cannot access this data. Check the endpoint permissions or quota.",
+  workspaceAccessDenied: "Access to this data is restricted. Check the endpoint permissions or quota.",
   workspaceTimeout: "The information request timed out. Retry, or check the data service if this continues.",
   workspaceLastAttempt: "Last request",
   workspaceLastSuccess: "Last successful load",
@@ -2304,6 +2381,7 @@ Object.assign(UI_COPY.zh, {
   sourceIntro: "未配置 FtShare Key 时，A 股可尝试 BaoStock，港美股可尝试腾讯免费日 K；分钟 K、新闻等按接口和权限提供。",
   sourceFreeMode: "FtShare 可免费注册；免费行情数据覆盖依接口与账号权限而定，分钟 K、新闻等按套餐开放。",
   ftshareStatusAnonymous: "未配置 API Key",
+  ftshareHintShared: "共享用量。撤销授权只影响当前宿主，来源 Key 保留。",
   ftshareHintAnonymous: "沪深 A 股历史日 K 可尝试 BaoStock 备用源；更多行情请配置 FtShare Key。",
   ftshareConfigInvalid: "请输入 API Key，或关闭此配置窗口。",
   ftshareApiKeyPlaceholder: "粘贴 FTSHARE_API_KEY",
@@ -2367,6 +2445,7 @@ Object.assign(UI_COPY.en, {
   sourceIntro: "Without an FtShare key, A-share daily history can use BaoStock and HK/US daily history can use Tencent. Minute bars and news depend on source access.",
   sourceFreeMode: "FtShare registration is free. Free market data coverage depends on the endpoint and account access; minute bars and news depend on your plan.",
   ftshareStatusAnonymous: "API key not configured",
+  ftshareHintShared: "Quota is shared. Revoking access here keeps the original Key.",
   ftshareHintAnonymous: "Historical daily A-share bars can use BaoStock; configure an FtShare key for broader coverage.",
   ftshareConfigInvalid: "Enter an API key, or close this configuration window.",
   ftshareApiKeyPlaceholder: "Paste FTSHARE_API_KEY",
@@ -2389,8 +2468,8 @@ const RANGE_COPY = {
 };
 function rt(key) { return RANGE_COPY[viewLanguage]?.[key] || RANGE_COPY.zh[key] || key; }
 Object.assign(UI_COPY.zh, {
-  "welcomeHero": "看行情，也能直接画出来。",
-  "welcomeDrawingLead": "从一张 K 线开始，用自然语言分析走势、绘制图形，再继续选中、修改和撤销。",
+  "welcomeHero": "边聊边看日 K",
+  "welcomeDrawingLead": "对比股票，让 AI 标出支撑位或画趋势通道。你可以继续编辑或撤销。",
   "welcomeFreeData": "免费行情数据",
   "welcomeFeatureMarket": "多市场行情",
   "welcomeFeatureIndicators": "技术指标",
@@ -2402,11 +2481,14 @@ Object.assign(UI_COPY.zh, {
   "welcomeRuntimeRequirement": "运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装",
   "welcomeRuntimeHelp": "安装指引",
   "welcomeIllustration": "绘图功能示意",
+  "welcomeHintUpgrade": "查看新版图表布局选项。",
+  "welcomeHintText": "搜索股票代码或名称，打开第一张图表。",
+  "welcomeHintOpen": "查看指南",
   "welcomeReopen": "重新查看欢迎页"
 });
 Object.assign(UI_COPY.en, {
-  "welcomeHero": "Explore charts. Draw your analysis.",
-  "welcomeDrawingLead": "Start with a K-line chart. Analyze and draw in natural language, then select, edit or undo.",
+  "welcomeHero": "Open a daily chart",
+  "welcomeDrawingLead": "Compare stocks and ask AI to mark support or draw a trend channel. Edit or undo the drawing anytime.",
   "welcomeFreeData": "Free market data",
   "welcomeFeatureMarket": "Multiple markets",
   "welcomeFeatureIndicators": "Indicators",
@@ -2418,6 +2500,9 @@ Object.assign(UI_COPY.en, {
   "welcomeRuntimeRequirement": "Requires Python 3.11+. Existing 3.12 / 3.13 works.",
   "welcomeRuntimeHelp": "Install Python",
   "welcomeIllustration": "Drawing illustration",
+  "welcomeHintUpgrade": "Explore chart layout options.",
+  "welcomeHintText": "Search by symbol or name to open a chart.",
+  "welcomeHintOpen": "Quick guide",
   "welcomeReopen": "View welcome page",
   "welcomeConfigure": "Use my API key"
 });
@@ -2430,24 +2515,51 @@ Object.assign(UI_COPY.zh, {
   "settingsSupportedHosts": "支持的应用",
   "settingsCurrentApp": "当前应用：{host}",
   "settingsChangelog": "更新日志",
-  "overviewIntro": "查看行情，用自然语言绘图。",
+  "reuseFound": "发现可复用的 FtShare Key",
+  "reuseReview": "查看来源",
+  "reuseLater": "稍后",
+  "overviewIntro": "打开日 K、对比股票，让 AI 画线，随时修改或撤销。",
+  "overviewIntroWorkBuddy": "右栏图表渲染后，对话里的图卡会收成一行。也可用图卡箭头展开，或导入已授权的 FtShare MCP 行情。",
   "overviewCoverage": "免费覆盖依公开源、接口与账号权限而定。",
   "overviewCapabilitiesTitle": "主要功能",
   "overviewCapabilityOne": "A 股、港股、美股与指数行情。",
-  "overviewCapabilityTwo": "技术指标、支撑压力与多标的对比。",
-  "overviewCapabilityThree": "绘制、编辑和撤销 ABC 与通道等图形。",
+  "overviewCapabilityTwo": "用共同交易日对比最多五只股票，查看区间涨跌幅排名。",
+  "overviewCapabilityThree": "绘制趋势线、通道等图形，收到渲染确认后可撤销。",
   "overviewStart": "在对话中说“打开招商银行日 K”，或用顶部搜索栏选择标的。",
   "localDataTitle": "数据与备份",
   "localDataDescription": "自选与分组跨对话保留。绘图保存在桌面应用内。导出不含工作台或 AI 绘图。",
   "localDataDescriptionWeb": "自选与分组由 DeepSeek Harness 保存。绘图保存在此浏览器。导出不含工作台或 AI 绘图。",
   "localDataDescriptionCodex": "自选仅限当前图表会话。可导出自选和图表偏好，不含工作台或 AI 绘图。",
-  "sourceAutoloadTitle": "已有 Key",
-  "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。",
-  "sourceAutoloadCodex": "使用已配置的环境变量、明确指定的凭据文件或当前图表临时 Key，不读取其他应用配置。",
+  "sourceAutoloadTitle": "一次保存，跨对话使用",
+  "sourceAutoload": "优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。其他应用的 SuperKLine Key 需在这里授权后使用。",
+  "sourceAutoloadWorkBuddy": "优先使用环境变量和指定文件，其次是当前图表临时 Key，再使用本机 WorkBuddy 设置和已授权的跨应用共享。",
+  "sourceAutoloadCodex": "优先使用环境变量和指定文件，其次是当前图表临时 Key，再使用本机 Codex 设置和已授权的跨应用共享。",
   "ftshareConnectSteps": "粘贴已有 Key，或免费注册获取 API Key。",
-  "ftshareConnectStepsCodex": "免费注册后获取 API Key。此处输入仅用于当前图表会话，不写入磁盘。",
-  "updateDescription": "在应用内插件页更新，重启 DeepSeek Harness 后生效。",
-  "updateDescriptionCodex": "刷新 FtShare 插件源并更新，重新打开 Codex 后生效。",
+  "ftshareConnectStepsWorkBuddy": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 WorkBuddy 各对话共用。取消勾选仅用于当前图表。",
+  "ftsharePersistWorkBuddy": "跨对话共享，重启后保留",
+  "ftsharePersistCodex": "跨对话共享，重启后保留",
+  "ftshareHintWorkBuddy": "本机 WorkBuddy 各对话共用此 Key。清除后，其他对话下次请求也将停用它。",
+  "ftshareHintCodex": "本机 Codex 各对话共用此 Key。清除后，其他对话下次请求也将停用它。",
+  "ftshareSavedWorkBuddy": "已保存到本机，WorkBuddy 各对话可用，重启后保留。",
+  "ftshareSavedCodex": "已保存到本机，Codex 各对话可用，重启后保留。",
+  "ftshareTemporaryCleared": "已清除当前图表的临时 Key。",
+  "ftshareConnectStepsCodex": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 Codex 各对话共用。取消勾选仅用于当前图表。",
+  "directConnection": "FtShare 插件直连",
+  "directScope": "未检测表示尚未验证直连接口。通过已授权的 FtShare MCP 导入行情无需再填 Key。导入不会配置直连，图内刷新使用插件自己的数据源。",
+  "autoReleaseCheck": "自动检查稳定版",
+  "autoReleaseHint": "开图时每天最多向 GitHub 检查一次。发现新版时提醒，安装需确认。",
+  "autoSaveFailed": "无法保存自动检查设置，仍可手动检查。",
+  "checkRelease": "检查更新",
+  "latestRelease": "查看稳定版",
+  "releaseChecking": "正在查询 GitHub…",
+  "releaseFailed": "暂时无法检查，请重试或打开稳定版页面。",
+  "releaseNew": "可更新至",
+  "releaseCurrent": "暂无新版本",
+  "updateDescriptionWorkBuddy": "打开 WorkBuddy「插件」→ 已安装 → SuperKLine → 管理，检查 FtShare 市场更新。手动接入请更新原安装目录并重连。重启后在此核对版本。",
+  "helpStepFourWorkBuddy": "右栏空白时点「恢复图表」，或点右栏「＋」重选原图。重启后也可在原任务中要求恢复原图。",
+  "localDataDescriptionWorkBuddy": "本地快照可恢复原图与已确认的画线。导出自选和偏好不包含画线。",
+  "updateDescription": "在 DeepSeek Harness「插件」中找到 SuperKLine，选择更新。重启后在此核对版本。",
+  "updateDescriptionCodex": "打开 Codex「插件」，刷新 FtShare 插件源，更新 SuperKLine。重启后在此核对版本。",
   "feedbackDescription": "遇到问题？",
   "feedbackOpen": "提交反馈",
   "feedbackChecklist": "附上版本、复现步骤和截图，请隐去 API Key。",
@@ -2476,22 +2588,49 @@ Object.assign(UI_COPY.en, {
   "settingsSupportedHosts": "Supported apps",
   "settingsCurrentApp": "Current app: {host}",
   "settingsChangelog": "Changelog",
-  "overviewIntro": "Explore markets and draw on charts in natural language.",
+  "reuseFound": "Saved FtShare Key found",
+  "reuseReview": "Review source",
+  "reuseLater": "Later",
+  "overviewIntro": "Open daily charts, compare stocks, and ask AI to draw lines you can edit or undo.",
+  "overviewIntroWorkBuddy": "Once the chart renders in the right sidebar, its chat card folds to one line. Use the card arrow to expand it manually. You can also import candles from an authorized FtShare MCP connection.",
   "overviewCoverage": "Free coverage depends on public sources, endpoints and account access.",
   "overviewCapabilitiesTitle": "What you can do",
   "overviewCapabilityOne": "A-share, Hong Kong and US stocks and indices.",
-  "overviewCapabilityTwo": "Indicators, support/resistance and symbol comparisons.",
-  "overviewCapabilityThree": "Draw, edit and undo ABC waves and channels.",
+  "overviewCapabilityTwo": "Compare up to five stocks and rank returns over shared trading dates.",
+  "overviewCapabilityThree": "Draw trend lines and channels. Undo after the chart confirms rendering.",
   "overviewStart": "Ask “Open a daily chart for AAPL”, or choose a symbol in the search bar.",
   "localDataTitle": "Data & backup",
   "localDataDescription": "Watchlists and groups carry across chats. Drawings are saved in the desktop app. Exports exclude workbench and AI drawings.",
   "localDataDescriptionWeb": "DeepSeek Harness saves watchlists and groups. Drawings are saved in this browser. Exports exclude workbench and AI drawings.",
   "localDataDescriptionCodex": "Watchlists are session-only. You can export watchlists and chart preferences. Exports exclude workbench and AI drawings.",
-  "sourceAutoloadTitle": "Existing keys",
-  "sourceAutoload": "Uses the DeepSeek Harness key first, then the key saved by the plugin.",
-  "sourceAutoloadCodex": "Uses configured environment variables, an explicitly selected credential file, or a temporary key for this chart. Other apps are not searched.",
+  "sourceAutoloadTitle": "Save once for future chats",
+  "sourceAutoload": "Uses the DeepSeek Harness key first, then local settings. Authorize reuse here to use a Key saved by SuperKLine in another app.",
+  "sourceAutoloadWorkBuddy": "Uses the environment, an explicit file, the current chart key, local WorkBuddy settings, then authorized cross-app sharing.",
+  "sourceAutoloadCodex": "Uses the environment, an explicit file, the current chart key, local Codex settings, then authorized cross-app sharing.",
   "ftshareConnectSteps": "Paste your API key or register for free to get one.",
-  "ftshareConnectStepsCodex": "Register free to get an API key. A key entered here is used only in this chart session and is not written to disk.",
+  "ftshareConnectStepsWorkBuddy": "When checked, a local plaintext file for this OS user supplies the key to all WorkBuddy chats on this device. Uncheck for this chart only.",
+  "ftsharePersistWorkBuddy": "Share across chats and keep after restart",
+  "ftsharePersistCodex": "Share across chats and keep after restart",
+  "ftshareHintWorkBuddy": "Shared by WorkBuddy chats on this device. Clearing it takes effect on their next request.",
+  "ftshareHintCodex": "Shared by Codex chats on this device. Clearing it takes effect on their next request.",
+  "ftshareSavedWorkBuddy": "Saved locally for WorkBuddy chats and restarts.",
+  "ftshareSavedCodex": "Saved locally for Codex chats and restarts.",
+  "ftshareTemporaryCleared": "Temporary key cleared for this chart.",
+  "ftshareConnectStepsCodex": "Save in a local plaintext file for all Codex chats under this OS user. Uncheck for this chart only.",
+  "directConnection": "Direct FtShare connection",
+  "directScope": "Untested means the direct connection has not been checked. Importing candles from an authorized FtShare MCP requires no additional key. Refresh uses the chart’s own provider.",
+  "autoReleaseCheck": "Check for stable releases automatically",
+  "autoReleaseHint": "Check GitHub when a chart opens, at most once a day. Installation requires confirmation.",
+  "autoSaveFailed": "Could not save your preference. Manual checks are still available.",
+  "checkRelease": "Check for updates",
+  "latestRelease": "View stable release",
+  "releaseChecking": "Checking GitHub…",
+  "releaseFailed": "Check failed. Retry or open the stable release page.",
+  "releaseNew": "Update available",
+  "releaseCurrent": "No newer stable release",
+  "updateDescriptionWorkBuddy": "In WorkBuddy, open Plugins → Installed → SuperKLine → Manage and check the FtShare marketplace. For manual setups, update the original directory and reconnect. Restart and verify the version here.",
+  "helpStepFourWorkBuddy": "Click Recover chart or use + to select the original chart. After restarting, ask to reopen it in its original task.",
+  "localDataDescriptionWorkBuddy": "Local snapshots can restore the chart and confirmed drawings. Watchlist and preference exports exclude drawings.",
   "updateDescription": "Update on the Plugins page, then restart DeepSeek Harness.",
   "updateDescriptionCodex": "Refresh the FtShare plugin source, update the plugin, then reopen Codex.",
   "feedbackDescription": "Need help?",
@@ -2743,6 +2882,10 @@ function currentTheme() {
 }
 function applyTheme() {
   const theme = currentTheme();
+  if (globalThis.window?.__FT_KLINE_APP__) {
+    document.documentElement.dataset.mcpApp = "";
+    document.documentElement.style.colorScheme = theme;
+  }
   // In standalone preview the observed host is this same document element.
   // Rewriting an unchanged attribute retriggers its MutationObserver forever.
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
@@ -2782,7 +2925,7 @@ function observeHostPreferences() {
   if (!host || !globalThis.MutationObserver) return;
   hostPreferenceObserver?.disconnect();
   hostPreferenceObserver = new globalThis.MutationObserver(syncHostPreferences);
-  hostPreferenceObserver.observe(host, { attributes: true, attributeFilter: ["class", "style", "lang", "data-theme", "data-color-scheme", "data-locale", "data-language"] });
+  hostPreferenceObserver.observe(host, { attributes: true, attributeFilter: ["class", "style", "lang", "data-theme", "data-color-scheme", "data-locale", "data-language", "data-palette-revision"] });
   hostThemeMediaQuery = globalThis.matchMedia?.("(prefers-color-scheme: dark)") || null;
   hostThemeMediaQuery?.addEventListener?.("change", syncHostPreferences);
 }
@@ -3004,7 +3147,7 @@ function chartColors() {
   const css = typeof getComputedStyle === "function" ? getComputedStyle(document.documentElement) : null;
   const cssUp = css?.getPropertyValue("--up")?.trim();
   const cssDown = css?.getPropertyValue("--down")?.trim();
-  return dark ? {
+  const colors = dark ? {
     grid: "#303944", axis: "#aeb9c6", axisLine: "#3d4855", tooltip: "#f5f7fa",
     up: cssUp || "#ff6179", down: cssDown || "#20c997", neutral: "#97a2af",
     upBar: cssUp || "#ff6179", downBar: cssDown || "#20c997",
@@ -3029,6 +3172,19 @@ function chartColors() {
     kdj: ["#ff7a00", "#00a5ef", "#ed6de6"],
     rsi: ["#e6a700"], atr: ["#00b578"],
   };
+  const root = document.documentElement;
+  if (root.dataset.themeSource === "host" && "mcpApp" in root.dataset && css) {
+    // Ask the browser to resolve CSS colors such as light-dark() before
+    // passing them to the canvas API.
+    const palette = getComputedStyle(document.getElementById("mcpChartPalette"));
+    if (css.getPropertyValue("--color-text-secondary")) colors.axis = palette.color;
+    if (css.getPropertyValue("--color-text-primary")) colors.tooltip = palette.outlineColor;
+    if (css.getPropertyValue("--color-border-primary") || css.getPropertyValue("--color-border-secondary")) {
+      colors.axisLine = palette.borderTopColor;
+      colors.grid = palette.borderBottomColor;
+    }
+  }
+  return colors;
 }
 function chartStyles() {
   const c = chartColors();
@@ -3114,6 +3270,13 @@ function autoChartBaseHeight(availableHeight, chromeHeight, indicatorHeight) {
   return Math.max(CANVAS_BASE_MIN_HEIGHT, Math.floor(availableHeight - chromeHeight - indicatorHeight));
 }
 function chartBaseHeight() {
+  // Short WorkBuddy embeds reserve the first screen for the price pane.
+  if (window.__FT_KLINE_APP__?.workBuddy && window.innerHeight <= 500) {
+    const chart = document.getElementById("klineChart");
+    if (chart && getComputedStyle(chart).getPropertyValue("--wb-preview").trim() === "1") {
+      return Math.max(180, window.innerHeight - 104);
+    }
+  }
   if (paneBaseHeightLock !== null && canvasBaseHeightOverride === null) return paneBaseHeightLock;
   if (canvasBaseHeightOverride === null) {
     const scroll = document.getElementById("viewScroll");
@@ -3974,6 +4137,7 @@ function workspaceSectionNotice(data, section) {
     const codes = (status.errors || []).map(error => error.code);
     const reason = codes.includes("rate_limited") ? t("workspaceRateLimited")
       : codes.includes("invalid_key") ? t("workspaceKeyInvalid")
+      : status.errors?.some(error => error.code === "capability_limited" && error.ftshare_key_configured === false) ? t("ftshareAnonymousLimited")
       : codes.includes("capability_limited") ? t("workspaceAccessDenied")
       : codes.includes("auth_required") ? t("workspaceAuthRequired")
       : codes.includes("unsupported") ? t("workspaceUnsupported")
@@ -4090,7 +4254,7 @@ function marketIndexSourceFooter(workspaceData = null) {
   }))];
   if (!labels.length) return "";
   const markup = labels.map((label) => /^ftshare(?:-mcp)?$/i.test(label)
-    ? `<a class="data-source-link" href="${escapeHtml(ftshareWebsiteUrl("market_footer"))}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
+    ? `<a class="data-source-link" href="${escapeHtml(ftshareWebsiteUrl())}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
     : escapeHtml(label)).join(" + ");
   const updatedAt = typeof source === "object" ? (source?.updated_at || source?.updatedAt || "") : "";
   return `<footer class="insight-source-footer"><span class="insight-source">${escapeHtml(t("source"))} ${markup}${updatedAt ? ` · ${escapeHtml(updatedAt)}` : ""}</span></footer>`;
@@ -4282,18 +4446,74 @@ function renderSecurityWorkspace() {
     return;
   }
   const news = Array.isArray(data.news) ? data.news : [];
-  const newsMarkup = news.map((item) => {
+  const articleMarkup = (item) => {
     const url = /^https:\/\//i.test(String(item.source_url || "")) ? String(item.source_url) : "";
     const title = escapeHtml(item.title || "--");
     const titleMarkup = url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
     return `<article class="news-item"><div class="news-item-title"><span class="news-kind">${escapeHtml(item.kind || "资讯")}</span>${titleMarkup}</div><time class="news-meta">${escapeHtml(item.time || "--")}</time><div class="news-item-summary">${escapeHtml(item.summary || "")}</div></article>`;
+  };
+  const originalOrder = newsPanel.newsOriginalOrder === true;
+  const english = typeof viewLanguage !== "undefined" && viewLanguage === "en";
+  const groups = newsGroups(news, originalOrder, (typeof currentName === "string" && currentName && currentName !== currentSymbol && currentSymbol === data.symbol) ? currentName : data.overview?.company_name);
+  const newsMarkup = groups.map(items => {
+    const [first, ...more] = items;
+    if (!more.length) return articleMarkup(first);
+    const sources = new Set(items.map(item => {
+      if (item.publisher) return item.publisher.trim().toLowerCase();
+      try { return new URL(item.source_url).hostname.replace(/^www\./, ""); } catch { return ""; }
+    }).filter(Boolean)).size;
+    const label = (english ? `${items.length} reports` : `${items.length} 篇报道`) +
+      (sources ? (english ? ` · ${sources} known sources` : ` · ${sources} 个已知来源`) : "");
+    return articleMarkup(first) + `<details><summary>${label}</summary>${more.map(articleMarkup).join("")}</details>`;
   }).join("");
   const notice = securityWorkspaceLoading
     ? (news.length ? workspaceRefreshBar("news") : insightEmptyMarkup(t("workspaceReloading"), t("workspaceReloadingHint"), workspaceReloadButton("news")))
     : workspaceSectionNotice(data, "news");
   const newsContent = (notice || workspaceRefreshBar("news")) + (newsMarkup || (data.sections?.news ? "" : insightEmptyMarkup(t("newsEmpty"))));
-  newsPanel.innerHTML = `<div class="news-list">${newsContent}</div>${workspaceSourceFooter(data, "news")}`;
+  const order = news.length ? `<select aria-label="${english ? "News order" : "资讯排序"}" data-news-order>
+    <option value="latest">${english ? "Latest first" : "最新发布"}</option>
+    <option value="original" ${originalOrder ? "selected" : ""}>${english ? "Source order" : "数据源原序"}</option></select>` : "";
+  newsPanel.innerHTML = `<div class="news-list">${order}${newsContent}</div>${workspaceSourceFooter(data, "news")}`;
+  newsPanel.querySelector?.("[data-news-order]")?.addEventListener("change", event => {
+    newsPanel.newsOriginalOrder = event.target.value === "original";
+    renderSecurityWorkspace();
+  });
   companyPanel.innerHTML = `${workspaceRefreshBar("company")}${companyWorkspaceMarkup(data)}${sourceFooter}`;
+}
+function newsGroups(news, originalOrder, companyName = "") {
+  if (originalOrder) return news.map(item => [item]);
+  const groups = new Map();
+  // Only infer a monthly disclosure for this issuer, with an explicit month
+  // and share count. Never combine daily transactions or YTD totals by topic.
+  const issuer = String(companyName || "").replace(/(?:股份有限公司|有限公司)$/, "");
+  const monthlyReport = title => {
+    if (issuer.length < 2 || !title.includes(issuer) || !/回购/.test(title) ||
+        /\d+月\d+日|年内|年初|年度|截至|方案|计划|注销|拟|首次|单日/.test(title)) return "";
+    const month = title.match(/(?:(\d{4})年)?(1[0-2]|0?[1-9])月(?:份)?/);
+    const amounts = [...title.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(万|亿)?股(?!份)/g)];
+    if (!month || amounts.length !== 1 || !/累计|合计|共计|共回购|月(?:份)?回购/.test(title)) return "";
+    const shares = Number(amounts[0][1].replaceAll(",", "")) * ({万:10000, 亿:100000000}[amounts[0][2]] || 1);
+    if (!Number.isSafeInteger(shares) || shares <= 0) return "";
+    const shareClass = title.match(/([AH])股(?:股份)?(?:共计|累计)?回购|回购(?:了)?([AH])股|股([AH])股/i);
+    return JSON.stringify([issuer, month[1], Number(month[2]), shares, shareClass?.slice(1).find(Boolean)]);
+  };
+  const dated = news.map(item => {
+    const raw = String(item.time || "").trim();
+    const local = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    const time = /^\d{10}(\d{3})?$/.test(raw) ? Number(raw) * (raw.length === 10 ? 1000 : 1)
+      : local ? Date.UTC(+local[1], +local[2]-1, +local[3], +(local[4] || 0)-8, +(local[5] || 0), +(local[6] || 0))
+      : Date.parse(raw);
+    return { item, time: Number.isFinite(time) ? time : -Infinity };
+  });
+  for (const {item, time} of dated.sort((a, b) => b.time - a.time)) {
+    const day = Number.isFinite(time) ? new Date(time + 8 * 3600000).toISOString().slice(0, 10) : "";
+    const title = String(item.title || "").trim().replace(/\s+/g, " ");
+    const key = day && Number.isFinite(time) && (title || item.event_id)
+      ? JSON.stringify([item.entity_id, day, item.event_id || null, item.event_id ? null : monthlyReport(title) || title]) : Symbol();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return [...groups.values()];
 }
 function workspaceHasContent(data) {
   if (!data || typeof data !== "object") return false;
@@ -5920,22 +6140,36 @@ function renderComparisonLegend(candle = crosshairCandle || currentCandles.at(-1
   const primaryRows = cropRowsForRange(currentCandles);
   const baseline = comparisonBaseline(primaryRows);
   const baseKey = baseline.shared ? comparisonSessionKey(baseline.shared.time, exchangeTimezone, baseline.minute) : "";
-  const structureKey = JSON.stringify([viewLanguage, baseKey, Boolean(baseline.active.length && !baseline.shared), comparisonSeries.map((series) => [series.symbol, series.name, series.color])]);
+  const structureKey = JSON.stringify([viewLanguage, chartDataSource, baseKey, Boolean(baseline.active.length && !baseline.shared), comparisonSeries.map((series) => [series.symbol, series.name, series.color])]);
   if (structureKey !== comparisonLegendStructureKey) {
     const dateLabel = baseKey ? baseKey.slice(0, 10).replaceAll("-", "/") : "";
     const baseLabel = baseline.shared
       ? `${viewLanguage === "zh" ? "基准" : "Base"} ${dateLabel} · 0%`
       : (viewLanguage === "zh" ? "无共同交易日 · 各线分别对齐" : "No shared date · each line aligned separately");
-    legend.innerHTML = `<span class="comparison-legend-label">${escapeHtml(baseLabel)}</span>` + comparisonSeries.map((series, index) => {
+    const source = chartDataSource && chartDataSource !== "mcp" ? marketDataSourcePresentation(chartDataSource).label : "";
+    legend.innerHTML = `<span class="comparison-legend-label">${escapeHtml(baseLabel)}</span><span class="comparison-primary"></span>` + comparisonSeries.map((series, index) => {
       const name = escapeHtml(series.name || series.symbol);
       const symbol = escapeHtml(series.symbol);
       const color = series.color || COMPARISON_COLORS[index % COMPARISON_COLORS.length];
       return `<button type="button" class="comparison-legend-item" data-toggle-compare-symbol="${symbol}" title="${symbol} · ${escapeHtml(t("comparisonToggle"))}" style="--line-color:${color}"><span class="swatch"></span><span class="name">${name}</span><span class="price">--</span></button><button type="button" class="comparison-legend-remove" data-remove-compare-symbol="${symbol}" aria-label="${escapeHtml(t("comparisonRemove"))} ${name}" title="${escapeHtml(t("comparisonRemove"))}">×</button>`;
     }).join("");
+    if (source) {
+      const note = document.createElement("span");
+      note.className = "comparison-legend-label";
+      note.textContent = (viewLanguage === "zh" ? "主图 · " : "Primary · ") + source;
+      legend.append(note);
+    }
     comparisonLegendStructureKey = structureKey;
   }
   const minute = isIntradayRange();
   const key = candle ? comparisonSessionKey(candle.time, exchangeTimezone, minute) : "";
+  const primary = legend.querySelector(".comparison-primary");
+  const base = baseline.shared;
+  const change = base && candle && candle.time >= base.time && base.close > 0
+    ? (candle.close / base.close - 1) * 100 : null;
+  const primaryText = (currentName || currentSymbol) + " " +
+    (Number.isFinite(change) ? (change >= 0 ? "+" : "") + change.toFixed(2) + "%" : "—");
+  if (primary && primary.textContent !== primaryText) primary.textContent = primaryText;
   const items = legend.querySelectorAll(".comparison-legend-item");
   comparisonSeries.forEach((series, index) => {
     const item = items[index];
@@ -6802,7 +7036,7 @@ function clearCurrentUserDrawings(silent = false) {
 /* Curated workbench: UI and host both use the same guarded chart edit protocol. */
 const workbenchState = { anchors: [], picking: false, replaceIndex: null, pending: null, selectedId: null,
   selectedParameters: null, busy: false, scope: null, mode: "drawing", candidate: null, candidateResults: null,
-  previewSuppressed: false, autoSelected: false, indicatorType: null };
+  previewSuppressed: false, autoSelected: false, indicatorType: null, manualRevision: 0 };
 let previewFocusBarSpace = null;
 let lastFocusedDrawing = null;
 const autoDrawingIds = new Map();
@@ -6810,7 +7044,13 @@ function autoDrawingKey(type) { return `${currentSymbol}|${currentInterval}|${ty
 let workbenchEditTimer = null;
 function scheduleWorkbenchEdit() {
   window.clearTimeout(workbenchEditTimer);
+  const key = drawingInteractionKey();
+  const session = lastChartPayload?._live_chart_session || window.__DSH_KLINE_INITIAL_CHART_SESSION__;
+  const owner = workbenchState.selectedId;
   workbenchEditTimer = window.setTimeout(() => {
+    if (window.__DSH_KLINE_DISPOSED__ || document.hidden || key !== drawingInteractionKey() ||
+        session !== (lastChartPayload?._live_chart_session || window.__DSH_KLINE_INITIAL_CHART_SESSION__) ||
+        owner !== workbenchState.selectedId) return;
     const type = workbenchType(), count = WORKBENCH_ANCHORS[type];
     if (!WORKBENCH_KINDS[type] || workbenchState.picking) return;
     if (workbenchState.busy) { scheduleWorkbenchEdit(); return; }
@@ -7160,6 +7400,7 @@ async function findWorkbenchCandidates(scope = "current", preferredIndex = 0) {
   const type = workbenchType();
   if (!["horizontal", "trend", "channel", "rectangle", "fibonacci", "abc"].includes(type) || workbenchState.busy) return;
   workbenchState.busy = true;
+  const manualRevision = workbenchState.manualRevision;
   clearWorkbenchCandidate(); workbenchInvalidate();
   const button = document.getElementById("workbenchCandidateBtn");
   button.disabled = true;
@@ -7169,7 +7410,9 @@ async function findWorkbenchCandidates(scope = "current", preferredIndex = 0) {
     const recent = !["channel", "rectangle"].includes(type);
     const result = await workbenchTool("workbench_run_chart_function", { ...binding,
       ...automaticDrawingRequest(type, { scope }) });
-    if (workbenchType() !== type || workbenchState.mode !== "drawing") return;
+    // A price entered while the candidate request was in flight takes precedence.
+    if (manualRevision !== workbenchState.manualRevision || workbenchType() !== type ||
+        workbenchState.mode !== "drawing" || document.hidden || window.__DSH_KLINE_DISPOSED__) return;
     if (JSON.stringify(binding) !== JSON.stringify(workbenchCurrentBinding()))
       throw new Error("图表数据已变化，请重新查找候选。");
     const candidates = result.summary?.candidates || [];
@@ -7445,7 +7688,13 @@ async function workbenchApplyProposal(proposal) {
     if (applied.apply_status === "rejected" || applied.apply_status === "failed") throw new Error(applied.reason || "图形应用被拒绝");
     for (let attempt = 0; attempt < 15; attempt++) {
       const status = await workbenchTool("workbench_edit_status", { context_ref: binding.context_ref, candidate_chart_session: candidate });
-      if (status.apply_status === "applied") return { prepared, status };
+      if (status.apply_status === "applied") {
+        if (window.__FT_KLINE_APP__ && status.ui_receipt !== "rendered") {
+          throw new Error(workbenchCopy("服务端已提交，界面尚未确认。请回到原图核对，勿重复操作。",
+            "Saved on server. Return to the original chart to check the receipt. Do not repeat the edit."));
+        }
+        return { prepared, status };
+      }
       if (["rejected", "failed", "outcome_unknown"].includes(status.apply_status)) throw new Error(`应用状态：${status.apply_status}。请按候选引用核对，勿重复创建。`);
       await sleep(300);
     }
@@ -9485,6 +9734,15 @@ async function drawingDrawMany() {
     const names = { box_levels: researchText("箱体＋上下沿", "Box + boundary levels"), horizontal: t("drawHorizontal"), trend: t("drawTrend"), fibonacci: t("drawFibonacci"), abc: "ABC", channel: workbenchCopy("通道", "Channel"), double_bottom: workbenchCopy("双底", "Double bottom"),
       double_top: workbenchCopy("双顶", "Double top"), head_shoulders_bottom: workbenchCopy("头肩底", "Inverse head and shoulders"),
       platform: workbenchCopy("平台", "Platform"), nine_count: workbenchCopy("九转", "Nine Count") };
+    if (window.__FT_KLINE_APP__ && result.state_commit) {
+      const status = await workbenchTool("workbench_edit_status", { context_ref: binding.context_ref,
+        candidate_chart_session: result.candidate_chart_session });
+      if (status.ui_receipt !== "rendered") {
+        drawingInteractionMessage(workbenchCopy("服务端已提交，界面回执待确认。请核对原图，不要重复绘制。",
+          "Saved on server. Check the original chart before drawing again."));
+        return;
+      }
+    }
     drawingInteractionMessage(result.items.map(item => `${names[item.tool] || item.tool}：${item.status === "applied"
       ? workbenchCopy("已绘制", "Drawn") : item.status === "no_candidate" ? workbenchCopy("无合格候选", "No suitable candidate") : ["queued", "delivered"].includes(item.status) ? workbenchCopy("等待确认", "Awaiting confirmation") : workbenchCopy("未完成", "Not completed")}`).join(" · "));
   } catch (error) { drawingInteractionMessage(workbenchCopy("未完成绘图：", "Drawing not completed: ") + error.message); }
@@ -9492,6 +9750,58 @@ async function drawingDrawMany() {
 }
 function bindDrawingInteraction() {
   window.__DSH_KLINE_SELECTED_DRAWING__ = () => drawingSelectedCommand()?.id || null;
+  window.__DSH_KLINE_RENDERED__ = (payload, targets = []) => {
+    const el = document.getElementById("klineChart");
+    if (!kchart || !el?.clientWidth || !el.clientHeight || !currentCandles.length
+        || lastChartPayload?.context_ref !== payload.context_ref || lastChartPayload?.revision !== payload.revision
+        || currentSymbol !== payload.symbol) return false;
+    // A delete is only complete once the previous SDK overlay is gone.
+    if (targets.some(target => !payload.chartCommands.some(cmd => cmd.id === target.id) &&
+        kchart.getOverlayById(target.id))) return false;
+    if (window.__FT_KLINE_APP__) {
+      for (const cmd of payload.chartCommands) {
+        const channel = cmd.type === "DRAW_AGENT_CHANNEL";
+        const rectangle = cmd.type === "DRAW_AGENT_RECTANGLE";
+        const annotation = cmd.type === "DRAW_AGENT_ANNOTATION";
+        if (!channel && !rectangle && !annotation && cmd.type !== "DRAW_AGENT_TREND_LINE") continue;
+        if (cmd.interval && cmd.interval !== currentInterval) return false;
+        const overlay = kchart.getOverlayById(cmd.id);
+        const style = overlay?.extendData;
+        const anchors = channel ? [cmd.upper?.from, cmd.upper?.to, cmd.lower?.from, cmd.lower?.to]
+          : rectangle ? [{time:cmd.start_time, price:cmd.upper_price}, {time:cmd.end_time, price:cmd.lower_price}]
+          : annotation ? [cmd] : [cmd.from, cmd.to];
+        if (rectangle && style?.showFill !== (cmd.show_fill !== false)) return false;
+        if (annotation && (style?.annotationKind !== cmd.kind || style.annotationIcon !== cmd.icon ||
+            style.text !== String(cmd.text ?? cmd.value ?? ""))) return false;
+        if (!style || style.label !== (cmd.label || "") || style.colorName !== (cmd.color || "info")
+            || channel && (style.showMidline !== (cmd.show_midline !== false) || style.extendToLatest !== (cmd.extend_to_latest === true))
+            || !anchors.every((anchor, i) => anchor && overlay.points?.[i]?.timestamp === Number(anchor.time) * 1000
+              && overlay.points[i].value === Number(anchor.price))) return false;
+      }
+    }
+    return payload.chartCommands.every(cmd => cmd.type !== "DRAW_HORIZONTAL_LINE" ||
+      Number(kchart.getOverlayById(cmd.id)?.points?.[0]?.value) === Number(cmd.price));
+  };
+  if (window.__FT_KLINE_APP__) {
+    window.restoreConfirmedHistory = hint => {
+      const history = drawingHistory();
+      if (history.undo.length || history.redo.length || !hint?.history_session) return;
+      if (!["undo", "redo"].includes(hint.history_direction)) return;
+      history[hint.history_direction].push({session: hint.history_session, targets: []});
+      history.seen.add(hint.history_session);
+      renderDrawingInteraction();
+    };
+  }
+  if (window.__FT_KLINE_APP__?.workBuddy) window.restoreWorkBuddyHistory = (hint, reset = false) => {
+    if (reset) {
+      const history = drawingHistory();
+      history.undo = [];
+      history.redo = [];
+      history.seen.clear();
+      renderDrawingInteraction();
+    }
+    window.restoreConfirmedHistory(hint);
+  };
   window.__DSH_KLINE_CHANGE_TARGETS__ = commands => drawingChangeTargets(lastChartPayload?.chartCommands, commands);
   window.__DSH_KLINE_RECORD_DRAWING__ = (token, event, focusIds, targets) => drawingRecordApplication({ token, event, focusIds, targets, key: drawingInteractionKey() });
   document.getElementById("workbenchMultiBtn")?.addEventListener("click", event => {
@@ -10333,7 +10643,9 @@ async function renderCurrentViewLocally(options = {}) {
 }
 async function syncRenderedChartView(payload) {
   if (!window.__FT_KLINE_APP__) return;
-  const result = await callTool("sync_chart_view", { payload: { ...payload, local_render: true } });
+  const base = window.__DSH_CHART_SESSION__;
+  const guard = { base_session: base?.chart_session, base_revision: base?.revision };
+  const result = await callTool("sync_chart_view", { ...guard, payload: { ...payload, local_render: true } });
   const synced = result?.structuredContent || result || {};
   if (result?.isError || synced.ok !== true || synced.symbol !== currentSymbol) {
     throw new Error(synced.message || synced.error || "图表会话同步失败");
@@ -11296,11 +11608,11 @@ function tickerStatusLabel(status, stale) {
   if (stale) return t("stale");
   return status === "delayed" ? t("delayed") : status === "closed" ? t("closed") : "";
 }
-const FTSHARE_SDK_URL = ftshareReferralUrl("https://github.com/FTShare-Lab/FTShare-python-sdk", "data-source-sdk");
-const FTSHARE_MCP_URL = ftshareReferralUrl("https://github.com/FTShare-Lab/FTShare-MCP", "data-source-mcp");
-const FTSHARE_DOCS_URL = ftshareReferralUrl("https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3", "api-docs");
+const FTSHARE_SDK_URL = ftshareReferralUrl("https://github.com/FTShare-Lab/FTShare-python-sdk");
+const FTSHARE_MCP_URL = ftshareReferralUrl("https://github.com/FTShare-Lab/FTShare-MCP");
+const FTSHARE_DOCS_URL = ftshareReferralUrl("https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3");
 const FTSHARE_WEBSITE_URL = "https://ftai.chat/";
-function ftshareReferralUrl(value, entry = "settings") {
+function ftshareReferralUrl(value) {
   try {
     const url = new URL(value);
     const owned = url.protocol === "https:" && !url.username && !url.password && !url.port && (
@@ -11316,22 +11628,22 @@ function ftshareReferralUrl(value, entry = "settings") {
       url.hostname = "ftai.chat";
       url.pathname = "/ftshare-gateway" + url.pathname.slice("/gateway".length);
     }
-    const content = /^[a-z0-9][a-z0-9_-]{0,47}$/.test(entry) ? entry : "settings";
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^utm_/i.test(key)) url.searchParams.delete(key);
+    }
     url.searchParams.set("utm_source", "dsh_kline");
     url.searchParams.set("utm_medium", "AI");
-    url.searchParams.set("utm_campaign", window.__FT_KLINE_APP__ ? "codex" : "dsh");
-    url.searchParams.set("utm_content", content);
+    url.searchParams.set("utm_campaign", window.__FT_KLINE_APP__?.workBuddy ? "workbuddy" : window.__FT_KLINE_APP__ ? "codex" : "dsh");
     return url.toString();
   } catch { return value; }
 }
-function ftshareWebsiteUrl(entry = "settings") {
-  const content = ["header", "settings", "help", "welcome", "market_footer"].includes(entry) ? entry : "settings";
-  return ftshareReferralUrl(FTSHARE_WEBSITE_URL, content);
+function ftshareWebsiteUrl() {
+  return ftshareReferralUrl(FTSHARE_WEBSITE_URL);
 }
-function ftshareAccountUrl(entry = "settings") {
-  const url = new URL(ftshareWebsiteUrl(entry));
+function ftshareAccountUrl() {
+  const url = new URL(ftshareWebsiteUrl());
   url.pathname = "/api-keys";
-  const login = new URL(ftshareWebsiteUrl(entry));
+  const login = new URL(ftshareWebsiteUrl());
   login.pathname = "/login";
   // Preserve the redirect encoding used by the official site's login link.
   login.searchParams.set("redirect_uri", encodeURIComponent(url.toString()));
@@ -11339,9 +11651,8 @@ function ftshareAccountUrl(entry = "settings") {
 }
 function syncFtshareReferralLink() {
   document.querySelectorAll("[data-ftshare-entry]").forEach((link) => {
-    const entry = link.dataset.ftshareEntry || "settings";
-    link.href = link.dataset.ftshareDestination === "account" ? ftshareAccountUrl(entry)
-      : link.dataset.ftshareDestination === "docs" ? ftshareReferralUrl(FTSHARE_DOCS_URL, entry) : ftshareWebsiteUrl(entry);
+    link.href = link.dataset.ftshareDestination === "account" ? ftshareAccountUrl()
+      : link.dataset.ftshareDestination === "docs" ? ftshareReferralUrl(FTSHARE_DOCS_URL) : ftshareWebsiteUrl();
   });
 }
 
@@ -11412,7 +11723,10 @@ async function checkRuntimeEnvironment() {
       window.clearTimeout(timer); runtimeRequest = null;
       if (!window.__DSH_KLINE_DISPOSED__) {
         renderRuntimeEnvironment();
-        if (runtimeHealth?.ok !== true) document.getElementById("welcomeDialog").hidden = true;
+        if (runtimeHealth?.ok !== true) {
+          document.getElementById("welcomeHint").hidden = true;
+          document.getElementById("welcomeDialog").hidden = true;
+        }
         else if (runtimeOnboardingReady && !embedded && !document.getElementById("settingsPopover")?.classList.contains("open")
           && document.getElementById("welcomeDialog")?.hidden && document.getElementById("uiUpgradeDialog")?.hidden) showWelcomeIfFirstRun();
         if (button) { button.disabled = false; button.textContent = t("runtimeCheck"); }
@@ -11451,9 +11765,10 @@ function setSettingsOpen(open) {
   popover.inert = !nextOpen;
   popover.setAttribute("aria-hidden", String(!nextOpen));
   button.setAttribute("aria-expanded", String(nextOpen));
-  if (nextOpen) showSettingsSection();
+  if (nextOpen) { document.getElementById("reuseKeyNotice").hidden = true; showSettingsSection(); }
 }
 function closeWelcome() {
+  document.getElementById("welcomeHint").hidden = true;
   const dialog = document.getElementById("welcomeDialog");
   if (dialog) dialog.hidden = true;
   try { window.localStorage?.setItem(WELCOME_STORAGE_KEY, "1"); } catch {}
@@ -11463,16 +11778,18 @@ function closeWelcome() {
 function showWelcomeIfFirstRun({ force = false } = {}) {
   if (!window.__FT_KLINE_APP__ && runtimeHealth?.ok !== true) return;
   const bridge = window.__DSH_KLINE_INTERFACE__;
+  const hint = document.getElementById("welcomeHint");
   if (bridge && !force) {
     const kind = bridge.onboardingKind();
-    if (kind === "none") return;
-    if (kind === "upgrade") {
-      document.getElementById("uiUpgradeCurrent").textContent = interfaceCurrentText();
-      document.getElementById("uiUpgradeDialog").hidden = false;
-      document.getElementById("uiUpgradeKeep").focus();
-      return;
-    }
+    // The host may still be showing its own login or onboarding window.
+    // Never open a modal or move focus until the user requests our guide.
+    hint.hidden = kind === "none";
+    hint.dataset.kind = kind;
+    hint.querySelector('[data-i18n="welcomeHintText"]').hidden = kind !== "first";
+    hint.querySelector('[data-i18n="welcomeHintUpgrade"]').hidden = kind !== "upgrade";
+    return;
   }
+  hint.hidden = true;
   let seen = false;
   try { seen = window.localStorage?.getItem(WELCOME_STORAGE_KEY) === "1"; } catch {}
   if (seen && !force) return;
@@ -11563,23 +11880,253 @@ function initInterfaceControls() {
   }, true);
 }
 function settingsText(key) {
+  if (window.__FT_KLINE_APP__?.workBuddy && UI_COPY[viewLanguage]?.[key + "WorkBuddy"]) return t(key + "WorkBuddy");
   const hostKey = `${key}Codex`;
   if (window.__FT_KLINE_APP__ && UI_COPY[viewLanguage]?.[hostKey]) return t(hostKey);
   if (key === "localDataDescription" && window.location?.protocol !== "dsh-app:" && !/\bElectron\//i.test(window.navigator?.userAgent || "")) return t("localDataDescriptionWeb");
   return t(key);
 }
+let releaseState = "", releaseTag = "", releaseCheckedAt = null;
+let updateSource = "", installingUpdate = false, stagedVersion = "", rolledBackFrom = "";
+const UPDATE_TEXT = {
+  zh: {upgrade:"升级", retryUpgrade:"重试升级", guide:"查看宿主更新指引", managed:"独立安装 · 下载校验后切换。重连后核对运行版本。",
+    unknown:"本地包或来源未识别。请到原安装来源更新；不会覆盖宿主包或源码目录。",
+    marketSource:"由宿主或市场管理。请在宿主的已安装插件中更新。",
+    staging:"正在下载并校验更新…", staged:"已准备 v{version}。请重新连接插件，再核对运行版本。",
+    failed:"更新未切换，当前安装仍可用。", rolledBack:"v{version} 启动失败，已恢复上一版。", unknownResult:"未收到更新结果。请重连后核对版本。",
+    previewFeedback:"预览诊断草稿", copyFeedback:"复制草稿", copied:"诊断草稿已复制。", select:"已选中草稿，可手动复制。",
+    draftLabel:"可编辑的诊断草稿", currentVersion:"插件版本", hostVersion:"宿主版本", host:"宿主",
+    updateSource:"安装来源", releaseCheck:"更新检查", steps:"复现步骤", expected:"预期结果", actual:"实际结果",
+    removePrivate:"提交前请检查草稿，移除个人信息、密钥、股票数据及你不希望公开的内容。", notChecked:"未检查"},
+  en: {upgrade:"Upgrade", retryUpgrade:"Retry upgrade", guide:"Host update guide", managed:"Standalone install · Download, verify and stage the release. Reconnect to check the running version.",
+    unknown:"Local package or unknown source. Update through the original source. Host packages and source trees are protected.",
+    marketSource:"Managed by the host or marketplace. Update under Installed plugins.",
+    staging:"Downloading and verifying the update…", staged:"v{version} is staged. Reconnect the plugin and check the running version.",
+    failed:"The update was not activated. Your current installation is still available.", rolledBack:"v{version} failed to start. The previous release was restored.", unknownResult:"The update result is unknown. Reconnect and check the version.",
+    previewFeedback:"Preview diagnostic draft", copyFeedback:"Copy draft", copied:"Diagnostic draft copied.", select:"Draft selected. Copy it manually.",
+    draftLabel:"Editable diagnostic draft", currentVersion:"Plugin version", hostVersion:"Host version", host:"Host",
+    updateSource:"Installation source", releaseCheck:"Release check", steps:"Steps to reproduce", expected:"Expected result", actual:"Actual result",
+    removePrivate:"Review the draft before posting. Remove personal information, keys, market data and anything you do not want to share.", notChecked:"Not checked"}
+};
+const updateText = key => (UPDATE_TEXT[viewLanguage] || UPDATE_TEXT.en)[key];
+const updateHost = () => window.__FT_KLINE_APP__
+  ? (window.__FT_KLINE_APP__.workBuddy ? "WorkBuddy" : "Codex") : "DeepSeek Harness";
+function updateGuide() {
+  const host = updateHost();
+  if (host === "WorkBuddy") {
+    return "https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Plug-In";
+  }
+  const english = viewLanguage === "en";
+  const anchor = host === "Codex"
+    ? (english ? "updates-and-migration" : "更新与旧安装迁移")
+    : (english ? "get-started-with-dsh" : "开始使用-dsh-版");
+  return "https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide" + (english ? ".en" : "") + ".md#" + anchor;
+}
+function installationCopy() {
+  return updateText(updateSource === "managed" ? "managed" :
+    updateSource === "unmanaged" ? "unknown" : "marketSource");
+}
+
+function renderReleaseStatus() {
+  const label = document.getElementById("releaseStatus");
+  if (!label) return;
+  const upgrade = releaseState === "releaseNew";
+  const checked = upgrade || releaseState === "releaseCurrent";
+  const ask = document.getElementById("requestUpgrade");
+  const guide = document.getElementById("updateHostLink");
+  const managed = updateSource === "managed";
+  ask.hidden = !managed || !upgrade || stagedVersion === releaseTag;
+  ask.textContent = updateText(rolledBackFrom && rolledBackFrom === releaseTag ? "retryUpgrade" : "upgrade");
+  ask.disabled = installingUpdate;
+  guide.hidden = managed;
+  guide.href = updateGuide();
+  guide.textContent = updateText("guide");
+  const hostInstructions = document.querySelector('[data-settings-copy="updateDescription"]');
+  if (hostInstructions) hostInstructions.hidden = managed;
+  document.getElementById("updateInstallation").textContent = installationCopy() +
+    (rolledBackFrom ? " " + updateText("rolledBack").replace("{version}", rolledBackFrom) : "");
+  for (const el of document.querySelectorAll('#settingsBtn,[data-settings-section="updates"]')) {
+    el.toggleAttribute("data-upgrade", upgrade);
+  }
+  const menu = document.querySelector('[data-settings-section="updates"]');
+  if (menu) menu.textContent = t("versionUpdates") + (upgrade ? " · v" + releaseTag : "");
+  document.getElementById("checkReleaseBtn").classList.toggle("primary", !upgrade);
+  const version = document.getElementById("settingsVersionValue").textContent.trim();
+  const when = checked && releaseCheckedAt ? releaseCheckedAt.toLocaleString(viewLanguage === "zh" ? "zh-CN" : "en-US") : "";
+  label.textContent = checked
+    ? "v" + version + " · " + t(releaseState) + (upgrade ? " v" + releaseTag : "") +
+      (viewLanguage === "zh" ? " · 检查于 " : " · Checked ") + when
+    : releaseState ? t(releaseState) : "";
+  document.getElementById("checkReleaseBtn").disabled = releaseState === "releaseChecking";
+}
+const RELEASE_CACHE = "superkline:release:v1";
+const RELEASE_AUTO = "superkline:release:auto:v1";
+function cachedRelease() {
+  try {
+    const data = JSON.parse(window.localStorage.getItem(RELEASE_CACHE) || "null");
+    const age = Date.now() - data?.checked * 1000;
+    if (age >= 0 && age < 86400000 && /^v?\d+\.\d+\.\d+$/.test(data.tag_name)) return data;
+  } catch {}
+}
+async function checkRelease(automatic = false) {
+  if (releaseState === "releaseChecking") return;
+  const toggle = document.getElementById("autoReleaseCheck");
+  const app = window.__FT_KLINE_APP__;
+  if (automatic && !app && !toggle.checked) return;
+  toggle.disabled = true;
+  releaseState = "releaseChecking";
+  renderReleaseStatus();
+  try {
+    let release = automatic && !app ? cachedRelease() : null;
+    if (app) {
+      release = await app.action("check_release", {mode:automatic ? "automatic" : "manual"});
+      if (typeof release?.enabled === "boolean") toggle.checked = release.enabled;
+      if (["managed", "host_market", "unmanaged"].includes(release?.update_source)) updateSource = release.update_source;
+      rolledBackFrom = /^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(release?.update_rolled_back_from)
+        ? release.update_rolled_back_from : "";
+      if (!release?.ok) throw Error();
+      if (automatic && !toggle.checked) { releaseState = ""; return; }
+    } else if (!release) {
+      const response = await window.fetch("https://api.github.com/repos/FtShare-Lab/SuperKLine/releases/latest", {
+        credentials: "omit", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000),
+      });
+      if (!response.ok) throw Error();
+      release = await response.json();
+      if (release.draft !== false || release.prerelease !== false) throw Error();
+    }
+    const stable = /^v?([0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8})$/;
+    const current = document.getElementById("settingsVersionValue").textContent.trim();
+    const installed = stable.exec(current.split("-")[0])?.[1];
+    releaseTag = stable.exec(release.tag_name)?.[1];
+    if (!installed || !releaseTag) throw Error();
+    const parts = installed.split(".");
+    const delta = releaseTag.split(".").map((value, i) => Number(value) - Number(parts[i])).find(Boolean);
+    releaseCheckedAt = release.checked ? new Date(release.checked * 1000) : new Date();
+    if (!app && toggle.checked) {
+      try { window.localStorage.setItem(RELEASE_CACHE, JSON.stringify({checked:Math.floor(releaseCheckedAt.getTime()/1000),tag_name:releaseTag})); } catch {}
+    }
+    releaseState = (delta ?? Number(current.includes("-"))) > 0 ? "releaseNew" : "releaseCurrent";
+  } catch {
+    releaseState = "releaseFailed";
+  } finally {
+    toggle.disabled = false;
+    renderReleaseStatus();
+  }
+}
+async function setAutomaticReleaseCheck() {
+  const toggle = document.getElementById("autoReleaseCheck");
+  const app = window.__FT_KLINE_APP__;
+  toggle.disabled = true;
+  try {
+    if (app) {
+      const saved = await app.action("check_release", {mode:"preference",enabled:toggle.checked});
+      if (!saved?.ok || saved.enabled !== toggle.checked) throw Error();
+    } else window.localStorage.setItem(RELEASE_AUTO, String(toggle.checked));
+    if (toggle.checked) await checkRelease(true);
+  } catch {
+    toggle.checked = !toggle.checked;
+    document.getElementById("updateCopyStatus").textContent = t("autoSaveFailed");
+  } finally { toggle.disabled = false; }
+}
+function startReleaseChecks() {
+  const toggle = document.getElementById("autoReleaseCheck");
+  if (!toggle || window.__DSH_KLINE_DISPOSED__) return;
+  if (!window.__FT_KLINE_APP__) {
+    try { toggle.checked = window.localStorage.getItem(RELEASE_AUTO) !== "false"; } catch { return; }
+  }
+  if (!releaseState) void checkRelease(true);
+}
+async function performUpgrade() {
+  const app = window.__FT_KLINE_APP__;
+  const status = document.getElementById("updateCopyStatus");
+  if (updateSource !== "managed" || installingUpdate || !app || releaseState !== "releaseNew" || stagedVersion === releaseTag) return;
+  const version = releaseTag;
+  installingUpdate = true;
+  status.textContent = updateText("staging");
+  renderReleaseStatus();
+  try {
+    const outcome = await app.action("install_update", {target_version:version}, 120000);
+    if (outcome?.ok && outcome.phase === "staged" && outcome.version === version) {
+      stagedVersion = version;
+      status.textContent = updateText("staged").replace("{version}", version);
+    } else {
+      const zh = viewLanguage === "zh";
+      const reason = {
+        release_checksum_mismatch: zh ? "校验失败。" : "Checksum mismatch.",
+        release_changed: zh ? "稳定版本已变更，请重新检查。" : "The stable release changed. Check again.",
+        update_busy: zh ? "另有更新正在进行。" : "Another update is in progress."
+      }[outcome?.error];
+      status.textContent = (reason ? reason + " " : "") + updateText("failed");
+    }
+  } catch {
+    status.textContent = updateText("unknownResult");
+  } finally {
+    installingUpdate = false;
+    renderReleaseStatus();
+  }
+}
+function previewDiagnosticDraft() {
+  const field = document.getElementById("feedbackDraft");
+  const copy = document.getElementById("copyFeedback");
+  if (field.hidden) {
+    const semver = /^\d{1,8}\.\d{1,8}\.\d{1,8}(?:-[a-z0-9.-]{1,36})?$/i;
+    const version = document.getElementById("settingsVersionValue").textContent.trim();
+    const hostVersion = window.__FT_KLINE_APP__?.hostVersion || "";
+    // Export only expected product fields. Do not read chart, provider,
+    // credential, conversation or browser state for a feedback draft.
+    let state = ["releaseCurrent", "releaseNew", "releaseFailed"].includes(releaseState)
+      ? t(releaseState) : updateText("notChecked");
+    if (releaseState === "releaseNew" && /^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(releaseTag)) {
+      state += " v" + releaseTag;
+    }
+    field.value = [
+      "### SuperKLine", "- " + updateText("host") + " · " + updateHost(),
+      ...(semver.test(hostVersion) ? ["- " + updateText("hostVersion") + " · " + hostVersion] : []),
+      "- " + updateText("currentVersion") + " · " + (semver.test(version) ? version : "—"),
+      "- " + updateText("updateSource") + " · " + installationCopy(),
+      "- " + updateText("releaseCheck") + " · " + state,
+      ...(rolledBackFrom ? ["- " + updateText("rolledBack").replace("{version}", rolledBackFrom)] : []),
+      "", "### " + updateText("steps"), "", "### " + updateText("expected"), "", "### " + updateText("actual"), ""
+    ].join("\n");
+  }
+  field.hidden = copy.hidden = false;
+  field.focus();
+  document.getElementById("feedbackStatus").textContent = updateText("removePrivate");
+}
+async function copyDiagnosticDraft() {
+  const field = document.getElementById("feedbackDraft");
+  if (field.hidden) return;
+  const status = document.getElementById("feedbackStatus");
+  try {
+    await window.navigator.clipboard.writeText(field.value);
+    status.textContent = updateText("copied");
+  } catch {
+    field.focus();
+    field.select();
+    status.textContent = updateText("select");
+  }
+}
 function renderSettingsPresentation() {
   const app = Boolean(window.__FT_KLINE_APP__);
   document.querySelectorAll("[data-settings-copy]").forEach(node => { node.textContent = settingsText(node.dataset.settingsCopy); });
-  const persist = document.getElementById("ftsharePersistInput");
-  if (persist) {
-    persist.closest("label").hidden = app;
-    if (app) persist.checked = false;
-  }
   document.getElementById("runtimeMenuBtn").hidden = app;
   document.getElementById("settingsHosts")?.setAttribute("aria-label", t("settingsSupportedHosts"));
   document.getElementById("settingsHarnessHost")?.setAttribute("aria-current", String(!app));
-  document.getElementById("settingsCodexHost")?.setAttribute("aria-current", String(app));
+  const buddy = Boolean(window.__FT_KLINE_APP__?.workBuddy);
+  document.getElementById("settingsCodexHost")?.setAttribute("aria-current", String(app && !buddy));
+  document.getElementById("settingsWorkBuddyHost")?.setAttribute("aria-current", String(buddy));
+  const check = document.getElementById("checkReleaseBtn");
+  if (check) check.onclick = () => checkRelease();
+  document.getElementById("autoReleaseCheck").onchange = setAutomaticReleaseCheck;
+  document.getElementById("requestUpgrade").onclick = performUpgrade;
+  const preview = document.getElementById("previewFeedback");
+  const copy = document.getElementById("copyFeedback");
+  preview.textContent = updateText("previewFeedback");
+  preview.onclick = previewDiagnosticDraft;
+  copy.textContent = updateText("copyFeedback");
+  copy.onclick = copyDiagnosticDraft;
+  document.getElementById("feedbackDraft").setAttribute("aria-label", updateText("draftLabel"));
+  renderReleaseStatus();
   const guide = document.getElementById("settingsGuideLink");
   if (guide) guide.href = `https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md`;
 }
@@ -11594,7 +12141,7 @@ function renderHelpPopover() {
     `<li>${escapeHtml(settingsText("helpStepFour"))}</li>` +
     `</ol>` +
     `<div class="help-examples"><div class="settings-info-title">${escapeHtml(t("helpExamplesTitle"))}</div><code>${escapeHtml(t("helpExampleOne"))}</code><code>${escapeHtml(t("helpExampleTwo"))}</code><code>${escapeHtml(t("helpExampleThree"))}</code><code>${escapeHtml(t("helpExampleFour"))}</code></div>` +
-    `<p class="settings-link-row"><a id="settingsGuideLink" href="https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md" target="_blank" rel="noopener noreferrer">${escapeHtml(t("settingsGuide"))}</a><a href="${escapeHtml(ftshareWebsiteUrl("help"))}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("ftshareWebsite"))}</a></p>`;
+    `<p class="settings-link-row"><a id="settingsGuideLink" href="https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md" target="_blank" rel="noopener noreferrer">${escapeHtml(t("settingsGuide"))}</a><a href="${escapeHtml(ftshareWebsiteUrl())}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("ftshareWebsite"))}</a></p>`;
 }
 function showSettingsSection(section = "") {
   const menu = document.getElementById("settingsMenuList");
@@ -11643,14 +12190,16 @@ function marketDataSourcePresentation(source, sourceUrl = "") {
 function marketDataSourceMarkup(source, sourceUrl = "") {
   const presentation = marketDataSourcePresentation(source, sourceUrl);
   if (!presentation.url) return `<strong>${escapeHtml(presentation.label)}</strong>`;
-  return `<a class="data-source-link" href="${escapeHtml(ftshareReferralUrl(presentation.url, "data-source"))}" target="_blank" rel="noopener noreferrer">${escapeHtml(presentation.label)}</a>`;
+  return `<a class="data-source-link" href="${escapeHtml(ftshareReferralUrl(presentation.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(presentation.label)}</a>`;
 }
 function renderSettingsSource() {
   const el = document.getElementById("settingsSourceStatus");
   if (!el) return;
   const title = document.getElementById("settingsCurrentChartTitle");
   if (title) title.textContent = viewLanguage === "zh" ? "当前图数据" : "Current chart data";
-  const status = chartDataStatus === "unavailable" ? t("sourceUnavailable") : t("sourceConnected");
+  const imported = ["ftshare-mcp", "ftsharemcp"].includes(String(chartDataSource).toLowerCase());
+  const status = chartDataStatus === "unavailable" ? t("sourceUnavailable")
+    : imported ? (viewLanguage === "zh" ? "已导入 · 无需另填 Key" : "Imported · No additional key needed") : t("sourceConnected");
   const updated = chartDataUpdatedAt > 0
     ? ` · ${escapeHtml(t("marketUpdated"))} ${escapeHtml(t("beijingTime"))} ${escapeHtml(formatTickerUpdatedAt(chartDataUpdatedAt))}` : "";
   el.innerHTML = `${marketDataSourceMarkup(chartDataSource, chartDataSourceUrl)} · ${escapeHtml(status)}${updated}`;
@@ -11701,7 +12250,7 @@ function renderFtshareRecovery(prefix, state, result) {
   if (!plan.action) { actions.hidden = true; return; }
   if (plan.action === "docs" || plan.action === "help") {
     const link = document.createElement("a"); link.className = "btn";
-    link.href = plan.action === "docs" ? ftshareReferralUrl(FTSHARE_DOCS_URL, "settings-docs")
+    link.href = plan.action === "docs" ? ftshareReferralUrl(FTSHARE_DOCS_URL)
       : `https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/installation-troubleshooting${viewLanguage === "en" ? ".en" : ""}.md`;
     link.target = "_blank"; link.rel = "noopener noreferrer";
     link.textContent = t(plan.action === "docs" ? "ftshareDocs" : "runtimeHelp"); actions.appendChild(link);
@@ -11720,6 +12269,8 @@ function ftshareResultMessage(data, fallbackKey = "ftshareConfigFailed") {
   const daily = data?.capabilities?.daily;
   const minute = data?.capabilities?.minute;
   if (data?.ok) {
+    if (data.credential_source === "codex_store" && !data.capabilities) return t("ftshareSavedCodex");
+    if (data.credential_source === "workbuddy_store" && !data.capabilities) return t("ftshareSavedWorkBuddy");
     if (!data.capabilities) return t(data.persistent ? "ftshareConfiguredSaved" : "ftshareConfigured");
     if (daily === "available" && minute === "available") return t("ftshareProbeBoth");
     if (daily === "available" && minute === "auth_required") return t("ftshareProbeDailyKey");
@@ -11751,32 +12302,92 @@ function ftshareConfigErrorMessage(error) {
   }
   return raw && (viewLanguage === "zh" || !/[\u3400-\u9fff]/.test(raw)) ? raw : t("ftshareConfigFailed");
 }
+function renderKeySharing(data, source) {
+  const box = document.getElementById("ftshareSharing");
+  if (!box) return;
+  box.replaceChildren();
+  const sharing = data.sharing;
+  if (!sharing) return;
+  const labels = {codex:"Codex", workbuddy:"WorkBuddy", dsh:"DeepSeek Harness"};
+  const en = viewLanguage === "en";
+  const previous = sharing.from_host;
+  const note = document.createElement("div");
+  note.className = "settings-provider-note";
+  const controls = document.createElement("div");
+  controls.className = "settings-provider-actions";
+  function button(title, handler) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = title;
+    btn.onclick = handler;
+    controls.append(btn);
+  }
+  function confirmChange(name) {
+    controls.replaceChildren();
+    note.textContent = name
+      ? (en ? "Allow this host to use the saved " + labels[name] + " Key and future replacements across chats? Quota is shared." : "允许本宿主所有对话使用 " + labels[name] + " 保存的 Key 及其后续更新吗？将共享用量。")
+      : (en ? "Stop using this Key here? The original is kept." : "停止在本宿主复用？来源 Key 会保留。");
+    button(en ? "Confirm" : "确认", async () => {
+      controls.replaceChildren();
+      try {
+        const result = await callTool("share_ftshare", {previous, from_host:name, confirmed:true});
+        if (!(result?.structuredContent ?? result)?.ok) throw Error();
+        await refreshDataSourceStatus();
+      } catch {
+        note.textContent = en ? "Sharing failed. Reopen settings and check file permissions." : "授权更新失败，请重新打开设置并检查文件权限。";
+      }
+    });
+    button(en ? "Cancel" : "取消", () => renderKeySharing(data, source));
+  }
+  if (previous) {
+    note.textContent = (en ? "Authorized source · " : "已授权来源 · ") + labels[previous] +
+      (source === "shared" ? "" : (en ? " (inactive)" : "（当前未使用）"));
+    button(en ? "Revoke" : "撤销授权", () => confirmChange(""));
+  } else if (source === "none" && sharing.available_hosts?.length) {
+    note.textContent = en ? "Saved SuperKLine settings found on this device. Reuse a Key?" : "发现本机其他 SuperKLine 配置，要复用 Key 吗？";
+    for (const host of sharing.available_hosts) button(labels[host], () => confirmChange(host));
+  } else return;
+  box.append(note, controls);
+}
 function renderDataSourceStatus(data) {
   lastFtshareSourceData = data;
   const provider = data?.providers?.ftshare || {};
   const status = document.getElementById("ftshareAdapterStatus");
   if (!status) return;
   const credentialSource = provider.credential_source || (provider.configured ? (provider.persistent ? "plugin_store" : "session") : "none");
+  if (data.sharing) renderKeySharing(data, credentialSource);
   const labelBySource = {
+    shared: "ftshareStatusConfiguredSaved",
     environment: "ftshareStatusEnvironment",
     external_file: "ftshareStatusExternalFile",
     settings_bridge: "ftshareStatusSettingsBridge",
+    workbuddy_store: "ftshareStatusConfiguredSaved",
+    codex_store: "ftshareStatusConfiguredSaved",
     plugin_store: "ftshareStatusConfiguredSaved",
     session: "ftshareStatusSession",
     none: "ftshareStatusAnonymous",
   };
   const hintBySource = {
+    shared: "ftshareHintShared",
     environment: "ftshareHintEnvironment",
     external_file: "ftshareHintExternalFile",
     settings_bridge: "ftshareHintSettingsBridge",
+    workbuddy_store: "ftshareHintWorkBuddy",
+    codex_store: "ftshareHintCodex",
     plugin_store: "ftshareHintPluginStore",
     session: "ftshareHintSession",
     none: "ftshareHintAnonymous",
   };
-  const label = provider.available ? t(labelBySource[credentialSource] || labelBySource.none) : t("ftshareStatusMissing");
+  const anonymous = credentialSource === "none" && provider.available;
+  const label = !provider.available ? t("ftshareStatusMissing") : anonymous
+    ? (viewLanguage === "zh" ? "基础免费模式" : "Basic free access")
+    : t(labelBySource[credentialSource] || labelBySource.none);
   status.innerHTML = `${marketDataSourceMarkup("ftshare")} · ${escapeHtml(label)}`;
   const hint = document.getElementById("ftshareAdapterHint");
-  if (hint) hint.textContent = t(hintBySource[credentialSource] || hintBySource.none);
+  if (hint) hint.textContent = anonymous
+    ? (viewLanguage === "zh" ? "需要更多直连行情时可配置 Key，覆盖范围取决于权限。" : "Add a key for broader direct access, subject to permissions.")
+    : t(hintBySource[credentialSource] || hintBySource.none);
   const clearButton = document.getElementById("ftshareClearBtn");
   if (clearButton) {
     // Older DSH Web hosts may omit the new field while still reporting the
@@ -11825,11 +12436,33 @@ function applyIndexCompareCapability(data) {
     button.setAttribute("aria-disabled", String(!supported));
   });
 }
+function offerSavedKey(data) {
+  const notice = document.getElementById("reuseKeyNotice");
+  if (!notice) return;
+  notice.hidden = true;
+  const provider = data?.providers?.ftshare;
+  const sharing = data?.sharing;
+  if (!provider || provider.configured || provider.credential_source !== "none" ||
+      sharing?.from_host || !sharing?.available_hosts?.length ||
+      document.getElementById("settingsBtn")?.getAttribute("aria-expanded") === "true") return;
+  const dismissed = "superkline:reuse-later:" + sharing.available_hosts.join(",");
+  try { if (window.sessionStorage.getItem(dismissed)) return; } catch {}
+  document.getElementById("reviewKey").onclick = () => {
+    notice.hidden = true;
+    setSettingsOpen(true);
+    showSettingsSection("source");
+  };
+  document.getElementById("dismissKey").onclick = () => {
+    notice.hidden = true;
+    try { window.sessionStorage.setItem(dismissed, "1"); } catch {}
+  };
+  notice.hidden = false;
+}
 async function refreshIndexCompareCapability() {
   try {
     const result = await callTool("data_source_status", {});
     const data = result?.structuredContent || result || {};
-    if (data.ok) applyIndexCompareCapability(data);
+    if (data.ok) { applyIndexCompareCapability(data); offerSavedKey(data); }
   } catch {
     applyIndexCompareCapability({});
   }
@@ -11870,20 +12503,25 @@ async function configureFtshareFromSettings() {
 async function clearFtshareFromSettings() {
   const button = document.getElementById("ftshareClearBtn");
   if (button) button.disabled = true;
+  let clearedShared = false;
   try {
-    const result = await callTool("configure_ftshare", { api_key: "", test_connection: false });
+    const source = window.__FT_KLINE_APP__ ? lastFtshareSourceData?.providers?.ftshare?.credential_source : null;
+    const result = await callTool("configure_ftshare", { api_key: "", test_connection: false, ...(source ? {clear_source:source} : {}) });
     const data = result?.structuredContent || result || {};
     if (!data.ok) throw new Error(data.error || data.message || t("ftshareConfigFailed"));
+    clearedShared = ["workbuddy_store", "codex_store"].includes(source) && !data.configured;
     const input = document.getElementById("ftshareApiKeyInput");
     if (input) input.value = "";
-    setFtshareConfigStatus(t("ftshareCleared"), "success");
-    setFtshareTestStatus(t("ftshareCleared"), "success");
+    const cleared = t(source === "session" ? "ftshareTemporaryCleared" : "ftshareCleared");
+    setFtshareConfigStatus(cleared, "success");
+    setFtshareTestStatus(cleared, "success");
     await refreshDataSourceStatus();
     if (currentSymbol) renderLocalChartWithFeedback().catch(console.warn);
   } catch (error) {
     setFtshareConfigStatus(ftshareConfigErrorMessage(error), "error", {ok:false,error:error?.code || "network_error"});
   } finally {
-    if (button) button.disabled = false;
+    // A successful clear leaves no shared credential to clear again.
+    if (button) button.disabled = clearedShared;
   }
 }
 function marketDataStatusLabel() {
@@ -12162,10 +12800,33 @@ function rememberWorkspaceTab(payload) {
   renderWorkspaceTabs();
   saveWorkspacePreferences();
 }
+// Rebuild inactive tabs from the same in-memory chart only. Never activate
+// a cached session or copy another symbol's source candles into a restored tab.
+function restoreWorkBuddyTabs(snapshots) {
+  if (!Array.isArray(snapshots)) return;
+  const active = workspaceTabs.find(tab => tab.id === activeWorkspaceTabId);
+  if (!active) return;
+  workspaceTabs.length = 0;
+  for (const payload of snapshots.slice(-7)) {
+    const id = workspaceTabId(payload);
+    const rows = payload?.chartCommands?.find(command => command.type === "SET_CANDLES")?.rows;
+    if (!id || id === active.id || !Array.isArray(rows)) continue;
+    workspaceTabs.push({ id, symbol:id, name:payload.name || id, interval:payload.interval,
+      rangeKey:payload.range_key || "custom", sourceRows:rows.slice(), sourceInterval:payload.interval,
+      sourceIntervalValue:payload.interval_value, sourceDataMeta:payload.data_meta || payload.dataMeta,
+      payload:{...payload, drawing_only:true} });
+  }
+  workspaceTabs.push(active);
+  renderWorkspaceTabs();
+}
 async function selectWorkspaceTab(id) {
   const tab = workspaceTabs.find((item) => item.id === id);
   if (!tab || tab.id === activeWorkspaceTabId) return;
   clearRangePick();
+  if (typeof window !== "undefined" && window.__FT_KLINE_APP__?.workBuddy) {
+    const input = document.getElementById("symbolSearchInput");
+    if (input) input.value = "";
+  }
   activeWorkspaceTabId = tab.id;
   currentRangeKey = tab.rangeKey || currentRangeKey;
   currentInterval = tab.payload?.interval || currentInterval;
@@ -13354,6 +14015,16 @@ document.getElementById("welcomeTourBtn").addEventListener("click", () => {
   if (!window.__FT_KLINE_APP__ && runtimeHealth?.ok !== true) showRuntimeEnvironment();
   else showWelcomeIfFirstRun({ force: true });
 });
+document.getElementById("welcomeHintDismiss").addEventListener("click", closeWelcome);
+document.getElementById("welcomeHintOpen").addEventListener("click", () => {
+  const hint = document.getElementById("welcomeHint");
+  hint.hidden = true;
+  if (hint.dataset.kind === "upgrade") {
+    document.getElementById("uiUpgradeCurrent").textContent = interfaceCurrentText();
+    document.getElementById("uiUpgradeDialog").hidden = false;
+    document.getElementById("uiUpgradeKeep").focus();
+  } else showWelcomeIfFirstRun({ force: true });
+});
 document.getElementById("welcomeCloseBtn").addEventListener("click", closeWelcome);
 document.getElementById("welcomeLaterBtn").addEventListener("click", closeWelcome);
 document.getElementById("welcomeConfigureBtn").addEventListener("click", openSettingsFromWelcome);
@@ -13624,7 +14295,10 @@ document.getElementById("workbenchType").addEventListener("change", event => {
 for (const id of ["workbenchName", "workbenchColor", "workbenchPeriod", "workbenchDeviation", "workbenchPrice", "workbenchRatios", "workbenchExtend", "workbenchMidline", "workbenchFill"])
   document.getElementById(id).addEventListener("input", () => {
     // An edited horizontal price is now a manual value, not the referenced pivot.
-    if (id === "workbenchPrice" && workbenchState.candidate) clearWorkbenchCandidate();
+    if (id === "workbenchPrice") {
+      workbenchState.manualRevision++;
+      if (workbenchState.candidate) clearWorkbenchCandidate();
+    }
     workbenchInvalidate(false); syncWorkbenchPickUi(); scheduleWorkbenchEdit();
   });
 document.getElementById("workbenchPick").addEventListener("click", beginWorkbenchPick);
@@ -14019,7 +14693,8 @@ async function init() {
   // The welcome tour belongs to the main entry, not to every panel a host
   // mounts: an embedded view must not pop dialogs over someone's canvas.
   runtimeOnboardingReady = true;
-  if (!embedded) window.setTimeout(showWelcomeIfFirstRun, 300);
+  if (!embedded) window.setTimeout(startReleaseChecks, 2500);
+  if (!embedded && !window.__FT_KLINE_APP__?.workBuddy) window.setTimeout(showWelcomeIfFirstRun, 300);
   reportSize();
   setChartStatus(isLauncher ? "搜索股票名称或代码开始查看 K 线" : "");
 }

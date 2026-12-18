@@ -225,7 +225,7 @@ def test_codex_desktop_mcp_resource_app_visibility_and_cli_degradation():
                 assert "__DSH_KLINE_VERSION__" not in resource.contents[0].text
                 assert "ui/initialize" in resource.contents[0].text and "tools/call" in resource.contents[0].text
                 assert "await consumeDelivery(result);" in resource.contents[0].text
-                assert "configure_session_key" in resource.contents[0].text and "sessionOnlyPresentation" in resource.contents[0].text
+                assert "configure_session_key" in resource.contents[0].text and "syncCredentialPresentation" in resource.contents[0].text
                 assert "window.__DSH_CHART_SESSION__ = payload;\n      resolvePayload(payload);" in resource.contents[0].text
                 analysis = await session.call_tool("analyze_kline_rows", {"rows": rows(), "symbol": "TEST.X", "limit": 30})
                 assert not analysis.isError and analysis.structuredContent["chart_ready"] is True
@@ -238,6 +238,11 @@ def test_codex_desktop_mcp_resource_app_visibility_and_cli_degradation():
                 assert configured.structuredContent["credential_source"] == "session" and key not in json.dumps(configured.structuredContent)
                 status = await session.call_tool("ft_kline_app_action", {"action": "data_source_status", "app_instance": "test-app-instance-012345", "arguments": {"context_ref": context_ref}})
                 assert status.structuredContent["providers"]["ftshare"]["credential_source"] == "session" and status.structuredContent["providers"]["ftshare"]["can_clear"] is True and key not in json.dumps(status.structuredContent)
+                assert status.structuredContent["credential_scope"] == "current_chart"
+                global_status = await session.call_tool("data_source_status", {})
+                assert global_status.structuredContent["credential_scope"] == "server"
+                assert global_status.structuredContent["providers"]["ftshare"]["credential_source"] == "none"
+                assert key not in json.dumps(global_status.structuredContent)
                 cleared = await session.call_tool("ft_kline_app_action", {"action": "clear_session_key", "app_instance": "test-app-instance-012345", "arguments": {"context_ref": context_ref}})
                 assert cleared.structuredContent["configured"] is False and key not in json.dumps(cleared.structuredContent)
                 range_stats = await session.call_tool("ft_kline_app_action", {"action": "calc_range", "app_instance": "test-app-instance-012345", "arguments": {

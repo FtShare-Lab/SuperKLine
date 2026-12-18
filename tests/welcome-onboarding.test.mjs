@@ -47,7 +47,28 @@ test('manual welcome entry respects a blocked runtime and preserves upgrade onbo
     f.ctx.runtimeHealth={ok:true}
     f.window.__DSH_KLINE_INTERFACE__={onboardingKind:()=> 'upgrade'}
     f.api.showWelcomeIfFirstRun()
+    assert.equal(f.doc.getElementById('uiUpgradeDialog').hidden,true)
+    f.doc.getElementById('welcomeHintOpen').click()
     assert.equal(f.doc.getElementById('uiUpgradeDialog').hidden,false)
     assert.equal(f.doc.getElementById('welcomeDialog').hidden,true)
+  }finally{f.window.close()}
+})
+
+test('first launch in Harness stays inline and does not steal focus',()=>{
+  const f=fixture()
+  try {
+    f.window.__DSH_KLINE_INTERFACE__={onboardingKind:()=> 'first'}
+    const search=f.doc.getElementById('symbolSearchInput')
+    search.focus()
+    f.api.showWelcomeIfFirstRun()
+    const hint=f.doc.getElementById('welcomeHint')
+    assert.equal(hint.hidden,false)
+    assert.equal(f.doc.activeElement,search)
+    assert.equal(f.doc.getElementById('welcomeDialog').hidden,true)
+    f.doc.getElementById('welcomeHintOpen').click()
+    assert.equal(hint.hidden,true)
+    assert.equal(f.doc.getElementById('welcomeDialog').hidden,false)
+    f.doc.getElementById('welcomeCloseBtn').click()
+    assert.equal(f.calls.at(-1),'acknowledge')
   }finally{f.window.close()}
 })

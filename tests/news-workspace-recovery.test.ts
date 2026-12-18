@@ -29,6 +29,8 @@ test('news errors distinguish service, network, permission and SDK failures and 
     assert.match(markup, /data-workspace-retry/)
     if (code !== 'upstream_unavailable') assert.ok(!markup.includes('workspaceConnectionFailed'))
   }
+  const anonymous = {code:'capability_limited',ftshare_key_configured:false}
+  assert.match(render({sections:{news:{state:'error',errors:[anonymous]}}},'news'),/ftshareAnonymousLimited/)
   context.securityWorkspaceLoading = true
   assert.match(render({ sections: { news: { state: 'error' } } }, 'news'), /disabled/)
 })
@@ -275,4 +277,32 @@ test('the toolbar refresh state follows the selected page instead of a backgroun
   context.activeSecurityTab='chart'; sync(); assert.equal(button.disabled,false); assert.equal(attrs['aria-label'],'refresh')
   context.activeSecurityTab='news'; context.securityWorkspaceLoading=false; sync(); assert.equal(button.disabled,false)
   assert.match(source('function renderSecurityWorkspace(', 'function workspaceHasContent('), /renderMarketTicker\(\)/)
+})
+
+test('news preserves links and source order, grouping only matching events on the same day', () => {
+  const group = runInNewContext(source('function newsGroups(', 'function workspaceHasContent(') + '; newsGroups')
+  const news = [
+    { time: '2026-12-01', title: 'A' }, { time: '2026-12-15', title: 'A', event_id: '1' },
+    { time: '2026-12-15', title: 'B', event_id: '1', source_url: 'https://example.org' },
+    { time: '2026-12-15', title: 'B', event_id: '2' }, { time: '--', title: 'A' },
+  ]
+  const groups = group(news, false)
+  assert.equal(groups.length, 4)
+  assert.equal(groups[0][1], news[2])
+  assert.equal(groups[2][0], news[0])
+  assert.equal(groups[3][0], news[4])
+  assert.equal(group(news, true)[0][0], news[0])
+})
+
+test('monthly reports require a matching issuer, period and quantity, daily trades remain separate', () => {
+  const group = runInNewContext(source('function newsGroups(', 'function workspaceHasContent(') + '; newsGroups')
+  const rows = ['紫金矿业（A股）11月累计回购100万股', '紫金矿业（H股）11月份合计回购1,000,000股',
+    '紫金矿业11月累计回购200万股', '紫金矿业11月15日累计回购100万股', '其他公司11月累计回购100万股',
+    '紫金矿业11月回购100万股A股', '紫金矿业11月回购100万股H股'].map(title => ({title,time:'2026-12-01 08:30:00'}))
+  rows[1].time = '2026-12-01T00:31:00Z'
+  const groups = group(rows, false, '紫金矿业股份有限公司')
+  assert.equal(groups.length, 6)
+  assert.equal(groups[0][0], rows[1])
+  assert.equal(groups[0][1], rows[0])
+  assert.equal(group(rows, true, '紫金矿业').length, 7)
 })

@@ -206,6 +206,16 @@ class ChartState:
     payload: dict[str, Any]
     revision: int = 1
     selected_drawing_id: str | None = None
+    workbuddy_history: dict[str, dict[str, Any]] = field(default_factory=dict)
+    disk_stamp: bytes | None = None
+    restored_at: int | None = None
+    save_failed: bool = False
+    panel_seen: tuple[str, str, float] | None = None
+    workbuddy_edit_watchers: dict[str, tuple[object, int]] = field(default_factory=dict)
+    display_receipts: dict[str, tuple[str, int, float, str, bool | None]] = field(default_factory=dict)
+    panel_launch_until: float = 0.0
+    panel_launch_revision: int = 0
+    inactive_charts: dict[str, dict[str, Any]] = field(default_factory=dict)
     app_instances: set[str] = field(default_factory=set)
     last_access: float = field(default_factory=time.monotonic)
     candidates: dict[str, Candidate] = field(default_factory=dict)
@@ -390,7 +400,7 @@ class CodexChartStore:
                   "kind": kind, "result": deepcopy(result)}
         ref = _hash(record)
         if len(state.results) >= 64 and ref not in state.results:
-            raise LineError("chart_function_capacity", "当前对话已保存的函数结果达到上限。")
+            raise LineError("chart_function_capacity", "当前图表已保存 64 个结果。可复用本图当前版本的已有引用，或新建独立图表继续计算。旧引用不会自动删除。")
         state.results[ref] = record
         return ref
 
@@ -433,10 +443,25 @@ class CodexChartStore:
             restored, obj = restore_drawing_commands(state.payload, original.parent_payload, original.edited_payload,
                                                      state.payload["interval"], edit.history_direction)
             return {"restored": restored, "object": obj}
+        if sum(bool(params.get(k)) for k in ("result_ref", "ta_result_ref", "candidate_result_ref")) > 1:
+            raise LineError("invalid_result_reference", "每项编辑只能使用一个结果引用。")
         for key in ("result_ref", "ta_result_ref"):
             ref = params.pop(key, None)
             if ref:
-                params.update(self.result(state, ref, edit.kind))
+                record = self.result(state, ref, edit.kind)
+                if "outputs" in record:
+                    # Keep metadata and raw TA outputs available for read_ta only.
+                    fields = {
+                        "series_line": ("source", "condition", "values"),
+                        "price_band": ("upper_source", "lower_source", "condition",
+                                       "upper_values", "middle_values", "lower_values"),
+                    }.get(edit.kind)
+                    if not fields or not all(field in record for field in fields):
+                        raise LineError("invalid_ta_target", "该指标没有匹配的绘图目标。")
+                    record = {field: record[field] for field in fields}
+                elif key == "ta_result_ref":
+                    raise LineError("invalid_ta_target", "请提供 TA 计算返回的引用。")
+                params.update(record)
         candidate_ref = params.pop("candidate_result_ref", None)
         number = params.pop("candidate_number", None)
         params.pop("user_confirmed_candidate", None)
@@ -560,11 +585,18 @@ class CodexChartStore:
         candidate.status = "applied"
         return {**self.status(context_ref, candidate_chart_session), "chart_payload": self.chart_payload(context_ref)}
 
-    def acknowledge(self, context_ref: str, candidate_chart_session: str, *, rendered: bool, reason: str | None = None) -> dict[str, Any]:
+    def acknowledge(self, context_ref: str, candidate_chart_session: str, *, rendered: bool, reason: str | None = None,
+                    rendered_revision: int | None = None, rendered_session: str | None = None) -> dict[str, Any]:
         state = self._state(context_ref)
         candidate = state.candidates.get(candidate_chart_session)
         if candidate is None or candidate.status != "applied":
             raise LineError("chart_edit_candidate_not_found", "只有已提交候选才能回执渲染状态。")
+        if rendered_revision is not None or rendered_session is not None:
+            if (rendered_revision != state.revision or rendered_session != state.chart_session
+                    or candidate.revision + 1 != state.revision):
+                raise LineError("chart_context_revision_conflict", "渲染回执与当前图表版本不一致。")
+        if candidate.ui_acknowledged:
+            return self.status(context_ref, candidate_chart_session)
         candidate.ui_acknowledged = bool(rendered)
         candidate.render_failure = None if rendered else str(reason or "ui_render_failed")[:240]
         return self.status(context_ref, candidate_chart_session)
@@ -574,8 +606,19 @@ class CodexChartStore:
         candidate = state.candidates.get(candidate_chart_session)
         if candidate is None:
             raise LineError("chart_edit_candidate_not_found", "候选不属于当前对话。")
+        current = candidate.status == "applied" and candidate.revision + 1 == state.revision
         return {"ok": True, "context_ref": context_ref, "candidate_chart_session": candidate_chart_session,
+                "current_edit": current,
                 "history_session": candidate.token if candidate.status == "applied" and candidate.ui_acknowledged and candidate.edit["kind"] != "drawing_history" else None,
+                "history_state": ("unavailable" if candidate.edit["kind"] == "drawing_history" or candidate.render_failure
+                                  else "available" if candidate.ui_acknowledged
+                                  else "awaiting_confirmation" if current or candidate.status == "prepared"
+                                  else "unavailable"),
+                "receipt_guidance": ("服务端已提交。请打开原图表并用原候选查询 get_chart_edit_status，"
+                                     "界面确认并返回 history_session 后才可撤销。不要重复提交。"
+                                     if current and not candidate.ui_acknowledged and candidate.edit["kind"] != "drawing_history"
+                                     else "图表版本已变化。请核对当前对象，不要重发原操作。" if candidate.status == "applied"
+                                     and not current and not candidate.ui_acknowledged else None),
                 "apply_status": candidate.status, "state_commit": candidate.status == "applied",
                 "ui_receipt": "rendered" if candidate.ui_acknowledged else ("failed" if candidate.render_failure else "not_reported"),
                 "ui_failure": candidate.render_failure, "render_verified": False, "pixel_verified": False,

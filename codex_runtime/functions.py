@@ -9,6 +9,7 @@ from typing import Any
 from core.ta_engine import ENGINE_VERSION, NATIVE_VERSION, calculate, catalog
 from core.drawing_interpretation import polyline_interpretation
 from tools.automatic_analysis import AUTOMATIC_ANALYSES, analyze_automatic, stored_automatic_result
+from tools.chart_math import ChartFunctionParameters, _calculate, list_functions
 from tools.channels import edit_channel
 from tools.fibonacci import edit_fibonacci
 from tools.lines import LineError
@@ -111,10 +112,13 @@ def read_ta(store: CodexChartStore, context_ref: str, expected_revision: int, ch
 
 
 def list_chart_functions() -> dict[str, Any]:
-    names = ("fibonacci_retracement", "parallel_channel", "range_box", "labeled_polyline", "recent_drawing_candidates", "channel_candidates", "range_candidates", "price_pattern_candidates", "nine_count", "price_series_line", "price_band", "price_sticks")
-    return {"ok": True, "schema_version": 1, "workflow": "get_chart_context -> run_chart_function -> prepare_chart_edit -> apply_chart_edit -> get_chart_edit_status",
-            "functions": [{"name": name, "result_usage": "analysis_only" if name.endswith("candidates") or name == "nine_count" else "guarded_drawing",
-                           "applies_chart": False} for name in names], "pattern_quality_verified": False}
+    catalog = list_functions()
+    return {"ok": True, "schema_version": catalog["schema_version"],
+            "workflow": "get_chart_context -> run_chart_function -> prepare_chart_edit -> apply_chart_edit -> get_chart_edit_status",
+            "functions": [{key: entry[key] for key in ("name", "version", "drawing_kind", "result_usage",
+                                                        "required_parameters", "optional_parameters")} |
+                          {"applies_chart": False} for entry in catalog["functions"]],
+            "pattern_quality_verified": False}
 
 
 def _drawing_result(store: CodexChartStore, context_ref: str, expected_revision: int, kind: str, parameters: dict[str, Any], summary: dict[str, Any]) -> dict[str, Any]:
@@ -128,6 +132,16 @@ def run_chart_function(store: CodexChartStore, context_ref: str, expected_revisi
     context = _bound(store, context_ref, expected_revision, chart_session, symbol)
     payload = store.chart_payload(context_ref)
     values = dict(parameters or {})
+    if function in {"pivot_candidates", "regression_channel", "conditional_annotation"}:
+        calculation = _calculate(payload, function, ChartFunctionParameters.model_validate(values),
+                                 candles=context["candles"])
+        drawing = calculation.pop("drawing_parameters", None)
+        if function == "conditional_annotation" and drawing is None:
+            return {**calculation, "ok": True, "result_ref": None, "result_usage": "analysis_only",
+                    "chart_modified": False, "reason": "no_conditional_match"}
+        ref = store.store_result(context_ref, revision=expected_revision, kind=calculation["kind"],
+                                 result=drawing or calculation["summary"])
+        return {**calculation, "ok": True, "result_ref": ref, "chart_modified": False, "render_verified": False}
     if function in AUTOMATIC_ANALYSES:
         result, _ = analyze_automatic(function, context["candles"], symbol=context["symbol"],
             interval=context["interval"], source_interval=context["interval"],
@@ -140,6 +154,10 @@ def run_chart_function(store: CodexChartStore, context_ref: str, expected_revisi
                     compact_nine_count(result)
                     if function == "nine_count" else result), "chart_modified": False,
                 "function_version": AUTOMATIC_ANALYSES[function].version}
+    if "price_scale" in values and function in {"price_series_line", "price_sticks", "price_band",
+                                                  "parallel_channel", "range_box", "fibonacci_retracement", "labeled_polyline"}:
+        if values.pop("price_scale") != "linear":
+            raise LineError("invalid_function_parameters", "仅支持线性价格轴。")
     if function == "price_series_line":
         source = PriceSource.model_validate(values.get("value_source")); condition = PriceCondition.model_validate(values["condition"]) if values.get("condition") is not None else None
         calculated = calculate_price_series(context["candles"], source, condition)

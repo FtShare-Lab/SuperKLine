@@ -80,6 +80,8 @@ function KlineSidebar({ conversationId, sessions, parked }: { conversationId?: s
   const [workspaceIdentity, setWorkspaceIdentity] = useState<ChartIdentity>()
   const [available, setAvailable] = useState(true)
   const [update, setUpdate] = useState<ReleaseUpdate>()
+  const [showUpdateSteps, setShowUpdateSteps] = useState(false)
+  const zh = klineTabTitle() === KLINE_TAB_TITLE_ZH
   const drag = useRef<{ startX: number; startWidth: number }>()
   const compact = useCompactLayout()
   const panelWidth = compact ? window.innerWidth : state.width
@@ -202,8 +204,14 @@ function KlineSidebar({ conversationId, sessions, parked }: { conversationId?: s
         </header>
         {update && (
           <div className="dsh-kline-update" role="status">
-            <span>发现新版本 v{update.version}</span>
-            <a href={update.url} target="_blank" rel="noreferrer">查看更新</a>
+            <span>v{CURRENT_VERSION} → v{update.version}</span>
+            <button type="button" aria-expanded={showUpdateSteps} onClick={() => setShowUpdateSteps(value => !value)}>
+              {zh ? '如何更新' : 'How to update'}
+            </button>
+            <a href={update.url} target="_blank" rel="noreferrer">{zh ? '发布说明' : 'Release notes'}</a>
+            {showUpdateSteps && <div style={{ flexBasis: '100%' }}>{zh
+              ? '在 DeepSeek Harness 的插件页找到 SuperKLine，选择更新。重启后在图表设置中核对版本。'
+              : 'Find SuperKLine in DeepSeek Harness Plugins and select Update. Restart and check the version in chart settings.'}</div>}
           </div>
         )}
         <div className="dsh-kline-content" ref={home} />
@@ -231,16 +239,28 @@ function KlineSidebar({ conversationId, sessions, parked }: { conversationId?: s
 
 async function checkForUpdate(): Promise<ReleaseUpdate | undefined> {
   try {
-    const response = await fetch(LATEST_RELEASE_URL, {
-      cache: 'no-store',
-      headers: { Accept: 'application/vnd.github+json' },
-    })
-    if (!response.ok) return undefined
-    const release = await response.json() as { tag_name?: unknown; html_url?: unknown; prerelease?: unknown }
-    const version = typeof release.tag_name === 'string' ? release.tag_name.replace(/^v/i, '') : ''
-    const url = typeof release.html_url === 'string' ? release.html_url : ''
-    if (release.prerelease === true || !/^https:\/\/github\.com\/ftshare-lab\/(?:dsh_kline|superkline)\/releases\//i.test(url) || !isNewerStableVersion(version, CURRENT_VERSION)) return undefined
-    return { version, url }
+    const storage = window.localStorage
+    if (storage.getItem('superkline:release:auto:v1') === 'false') return undefined
+    const key = 'superkline:release:v1'
+    let cached: { checked?: number, tag_name?: string } | null = null
+    try { cached = JSON.parse(storage.getItem(key) || 'null') } catch {}
+    const age = Date.now() - Number(cached?.checked) * 1000
+    let tag = cached?.tag_name
+    const stable = /^v?[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}$/
+    if (!(age >= 0 && age < 86400000 && typeof tag === 'string' && stable.test(tag))) {
+      const response = await fetch(LATEST_RELEASE_URL, {
+        cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(6000),
+        headers: { Accept: 'application/vnd.github+json' },
+      })
+      if (!response.ok) return undefined
+      const release = await response.json()
+      if (release.draft !== false || release.prerelease !== false || typeof release.tag_name !== 'string' || !stable.test(release.tag_name)) return undefined
+      tag = release.tag_name as string
+      storage.setItem(key, JSON.stringify({ checked: Math.floor(Date.now()/1000), tag_name: tag }))
+    }
+    const version = tag.replace(/^v/, '')
+    if (!isNewerStableVersion(version, CURRENT_VERSION)) return undefined
+    return { version, url: 'https://github.com/FtShare-Lab/SuperKLine/releases/tag/' + tag }
   } catch {
     return undefined
   }
@@ -303,7 +323,8 @@ function installStyles(): void {
     .dsh-kline-header small { color: var(--dsw-alias-label-tertiary, #7a8495); font-size: 11px; white-space: nowrap; }
     .dsh-kline-header button { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; color: inherit; background: transparent; cursor: pointer; font: 20px/1 system-ui; }
     .dsh-kline-header button:hover { background: var(--dsw-alias-interactive-bg-hover, #eef1f5); }
-    .dsh-kline-update { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 14px 7px 18px; border-bottom: 1px solid #f4c48d; color: #8a4b08; background: #fff8ef; font-size: 12px; }
+    .dsh-kline-update { display: flex; flex-wrap: wrap; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 14px 7px 18px; border-bottom: 1px solid #f4c48d; color: #8a4b08; background: #fff8ef; font-size: 12px; }
+    .dsh-kline-update button { border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit; padding: 0; }
     .dsh-kline-update a { color: #a65400; font-weight: 600; text-decoration: none; white-space: nowrap; }
     .dsh-kline-update a:hover { text-decoration: underline; }
     .dsh-kline-content { min-height: 0; flex: 1; overflow: hidden; background: #fff; }

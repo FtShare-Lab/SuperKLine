@@ -46,11 +46,13 @@ export async function main() {
   const catalogBytes = await download(catalogUrl)
   await writeFile(join(output, 'catalog.json'), catalogBytes)
   const catalog = JSON.parse(catalogBytes.toString('utf8'))
-  const samePlugin = plugin => (plugin.url?.toLowerCase() === listing.url.toLowerCase() || listing.previousNpm?.includes(plugin.npm))
+  const repoUrls = new Set([listing.url, ...(listing.previousUrls ?? [])].map(url => url.toLowerCase()))
+  const samePlugin = plugin => repoUrls.has(plugin.url?.toLowerCase()) || listing.previousNpm?.includes(plugin.npm) || plugin.npm === listing.npm
   const previous = catalog.plugins.find(samePlugin)
   if (!previous) throw Error('当前市场目录未找到 FTShare-Lab/dsh_kline，不能生成对比。')
   const proposed = { ...previous, name: listing.name, url: listing.url, npm: listing.npm, previousNpm: listing.previousNpm, description: listing.description, icon: listing.icon }
-  const candidate = catalog.plugins.map(plugin => samePlugin(plugin) ? proposed : plugin)
+  const candidate = catalog.plugins.filter(plugin => plugin === previous || !samePlugin(plugin))
+    .map(plugin => plugin === previous ? proposed : plugin)
   const { visiblePlugins } = await import(pathToFileURL(join(sourceDir, 'src/client/market-data.ts')).href)
   const query = (plugins, text, lang) => {
     const matches = visiblePlugins(plugins, { query: text, lang, category: 'all', categories: catalog.categories, sort: 'downloads-desc' })
