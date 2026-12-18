@@ -116,7 +116,7 @@ v0.6.5 adds an optional chart-panel mounting interface for host developers, with
 
 ### 1. Install and enable
 
-On Desktop, open **Plugins → Add plugin**, enter `superkline`, install and enable it. You can also [copy the AI installation prompt from the README](../README.en.md#install-with-ai). Existing old-package or bundle users should update through their original entry and avoid adding a second copy; see the [migration guide](superkline-migration.md).
+On Desktop, open **Plugins → Add plugin**, enter `superkline`, install and enable it. You can also [use the installation prompt in the README](../README.en.md#install). Existing old-package or bundle users should update through their original entry and avoid adding a second copy; see the [migration guide](superkline-migration.md).
 
 This command applies only to standalone DSH Web:
 
