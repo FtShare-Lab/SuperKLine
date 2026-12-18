@@ -2,6 +2,10 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## 0.9.1 - 2026-12-18
+
+- 中英文 README 改为以 AI 一键安装提示词开篇，保留三个桌面宿主的简短标准安装步骤，命令行与运行时配置移到手动指南。
+
 ## 0.9.0 - 2026-12-18
 
 - 新增 WorkBuddy 市场版。macOS WorkBuddy 5.13.2 可使用宿主内置运行时，基础行情可免 FtShare Key 开图。首次开图请求右栏，确认右栏已显示后收起对话图卡。

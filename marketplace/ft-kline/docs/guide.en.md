@@ -6,7 +6,7 @@
 
 ## WorkBuddy
 
-[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts by adding the remote ZIP marketplace from the `test` branch in WorkBuddy's Bundles tab. Then choose **ftshare → superkline → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
+[Installation](../README.en.md#workbuddy-desktop-plugin-marketplace) starts by adding the remote ZIP marketplace from the `main` branch in WorkBuddy's Bundles tab. Then choose **ftshare → superkline → Install**. If you already have a custom connector, keep its configuration and disable it before enabling the marketplace plugin.
 
 - **Use existing data access.** Ask WorkBuddy to chart recent daily candles from FtShare and draw support. WorkBuddy can import candles from an authorized FtShare MCP connection without sharing its credentials. The imported chart is a snapshot. Refresh uses the plugin’s own provider, which may still show “Not tested”.
 - **Save a Key once.** For direct access, save the Key in SuperKLine in one host. Other hosts can detect that local setup when a chart opens. Select Review source and confirm in each receiving host. The account quota is shared. Revoke under Settings → Data source. Discovery excludes temporary keys and third-party configurations.
@@ -14,6 +14,17 @@
 - **Theme.** WorkBuddy 5.13.2 reports light or dark mode, and Super K-Line uses its corresponding built-in palette. You can also pick a theme in chart settings.
 - **Updates.** Open Settings → Version and updates. For a marketplace install, use WorkBuddy’s Installed plugins page. Settings links to the host’s update guide. For a managed standalone install, click Upgrade once, reconnect, and check the running version.
 - **Feedback.** Open Settings → Feedback → Preview diagnostic draft. Fill in the steps, expected result and actual result. Review and copy the draft before posting on GitHub. The draft includes only host and plugin versions, installation source and release check status.
+
+### Manual connector installation
+
+If marketplace installation is unavailable, keep a copy of the unpacked FtShare MCP ZIP in a permanent directory. With Node.js 22.19+ and Python 3.11+ available, run these commands in that directory.
+
+```sh
+node scripts/run-workbuddy.mjs --bootstrap-runtime
+node scripts/run-workbuddy.mjs --config
+```
+
+In WorkBuddy, open **Experts · Skills · Connectors → Connectors → Custom connectors**. Add the printed `mcpServers.superkline` entry, preserve your other connectors, and review the local path before enabling it. If the runtime is preparing, wait before retrying a chart request.
 
 ### In-app updates for standalone installs
 
@@ -105,7 +116,7 @@ v0.6.5 adds an optional chart-panel mounting interface for host developers, with
 
 ### 1. Install and enable
 
-On Desktop, open **Plugins → Add plugin**, enter `superkline`, install and enable it. You can also [copy the AI installation prompt from the README](../README.en.md#install). Existing old-package or bundle users should update through their original entry and avoid adding a second copy; see the [migration guide](superkline-migration.md).
+On Desktop, open **Plugins → Add plugin**, enter `superkline`, install and enable it. You can also [copy the AI installation prompt from the README](../README.en.md#install-with-ai). Existing old-package or bundle users should update through their original entry and avoid adding a second copy; see the [migration guide](superkline-migration.md).
 
 This command applies only to standalone DSH Web:
 
