@@ -22,6 +22,8 @@ On macOS, if `python3 --version` reports 3.9, install standard [Python 3.11+](ht
 
 ## Identify the failing layer
 
+If you can mention Super K-Line in ChatGPT Work but its tool list is empty, start a local conversation in **Codex → This computer**. If the tools are listed and a call returns `runtime_preparing`, wait for setup to finish and retry a read-only request. [Upstream issue](https://github.com/openai/codex/issues/68527)
+
 The market invokes the host installer, which manages dependencies shared by several plugins in a profile. A K-Line update can therefore fail because another plugin has an incomplete lockfile entry. `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY` or `Broken lockfile: no entry for ...` identifies missing dependency records. A later `ERR_PNPM_RESOLUTION_POLICY_VIOLATIONS_UNHANDLED` must not mask that failure; the policy error alone does not prove that waiting 24 hours will help.
 
 A K-Line release cannot directly repair the host profile. Avoid repeated uninstalls, deleting the profile, or globally disabling supply-chain checks.
