@@ -18,41 +18,45 @@ Try selected mainland China, Hong Kong and US historical daily charts and index 
 
 ## Install
 
-Choose your desktop app below. Already using `@ftshare-lab/dsh-kline` or FT Financial Workbench? [Update your existing installation](docs/superkline-migration.md#english).
+Paste the request for your desktop app into chat. If the app can’t install it, use the steps below the request.
+
+Already using `@ftshare-lab/dsh-kline` or FT Financial Workbench? [Update your existing installation](docs/superkline-migration.md#english).
 
 ### DeepSeek Harness Desktop (recommended)
 
-Open **Plugins → Add plugin**, enter `superkline`, then select **Enable now** after installation.
+```text
+Install and enable the superkline plugin.
+```
+
+**Plugins → Add plugin** → enter `superkline` → **Enable now**.
 
 ### Codex
 
-Open a **local chat on this computer** in Codex and paste this request.
+Open a local chat on **This computer**.
 
 ```text
-If the ftshare marketplace is missing, add FtShare-Lab/SuperKLine from the main branch. Then install superkline@ftshare.
+Install superkline@ftshare on this computer, adding the FtShare-Lab/SuperKLine marketplace from main if needed.
 ```
 
-Already added the marketplace? Choose **Plugins → Super K-Line → Install**. [Desktop setup](docs/guide.en.md#use-with-codex)
+With the [FtShare marketplace](docs/guide.en.md#use-with-codex) added, select **Plugins → Super K-Line → Install**.
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-1. Open **Experts · Skills · Connectors → Skills → Bundles**, select **+**, paste the URL below and confirm.
+```text
+Use WorkBuddy’s built-in plugin commands to install the full superkline@ftshare bundle from https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
+```
 
-   ```text
-   https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
-   ```
-
-2. Find **superkline** in the newly added source and select **Install**.
+**Skills → Bundles → +** → paste the ZIP URL above → confirm → **superkline → Install**.
 
 ### Open your first chart
 
 Start a new chat and send this request.
 
 ```text
-Use Super K-Line to open the Shanghai Composite daily chart.
+Open a daily chart of the Shanghai Composite with Super K-Line.
 ```
 
-The first launch may take a few minutes. Look for the index name and daily candles in the chart. If the right panel stays closed in Codex or WorkBuddy, click the expand arrow on the chart card.
+First launch may take a few minutes. If the side panel stays closed, click the expand arrow on the chart card.
 
 [Setup and updates](docs/guide.en.md) · [Troubleshooting](docs/installation-troubleshooting.en.md) · [Other installation options](#other-installation-options)
 
@@ -181,26 +185,13 @@ If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP
 </details>
 
 <details>
-<summary>WorkBuddy · Import candles and configure a manual connector</summary>
+<summary>WorkBuddy · Import existing market data</summary>
 
 If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.
 
 WorkBuddy prefers matching fresh bars in the current task or a query through an authorized FtShare MCP when available. If only the skill appears, restart WorkBuddy and open a new task. For example, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
 
 For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-minute bars also accept `YYYY-MM-DD` at midnight UTC+08:00. Set `compact=true` to keep the chart, count, last close and source while skipping default indicators and metrics.
-
-### WorkBuddy Desktop (local custom connector)
-
-Keep the source folder or extracted FtShare MCP ZIP containing the WorkBuddy launcher. The npm package is for DeepSeek Harness. Install Node.js 22.19+ and Python 3.11+, then run these commands in the folder.
-
-```bash
-node scripts/run-workbuddy.mjs --bootstrap-runtime
-node scripts/run-workbuddy.mjs --config
-```
-
-The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
-
-Use `node scripts/run-workbuddy.mjs --config --inline` for manual expansion. Add `--no-restore` to disable snapshot reads and writes. Specify an external key file with `node scripts/run-workbuddy.mjs --config --key-file /absolute/path/ftshare.json`. Use a private regular JSON file with integer `version` set to 1 and a string `api_key`. Reconnect and start a new task. [Setup and updates](docs/guide.en.md#workbuddy)
 
 </details>
 
