@@ -198,7 +198,7 @@ class _Callback(BaseHTTPRequestHandler):
         self.wfile.write("请返回 Super K-Line 查看登录结果。Return to Super K-Line.".encode())
 
 
-def _authorize(cancel):
+def _authorize(cancel, *, switching: bool):
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     with ThreadingHTTPServer(("127.0.0.1", 0), _Callback) as server:
@@ -216,8 +216,10 @@ def _authorize(cancel):
                 or not client.get("client_id") or "client_secret" in client):
             raise ValueError("Unexpected client registration")
         params = dict(client_id=client["client_id"], redirect_uri=callback, resource=RESOURCE)
+        # Let FtAi reuse its browser session unless the user chose to switch accounts.
+        prompt = "login consent" if switching else "consent"
         query = urlencode(dict(params, response_type="code", scope="basic", state=server.state,
-                               prompt="login consent", code_challenge_method="S256", code_challenge=challenge,
+                               prompt=prompt, code_challenge_method="S256", code_challenge=challenge,
                                utm_source="dsh_kline", utm_medium="AI", utm_campaign=_host()))
         if cancel.is_set():
             return None
@@ -239,7 +241,7 @@ def _login(cancel, switching):
     global _phase, _pending
     record = None
     try:
-        record = _authorize(cancel)
+        record = _authorize(cancel, switching=switching)
         authorized = bool(record)
         with _guard:
             if cancel is not _pending:

@@ -52,9 +52,19 @@ def record():
                 client_id="test-client")
 
 
-def test_browser_callback_pkce_no_credentials_in_status(vault, monkeypatch):
+@pytest.mark.parametrize(("operation", "expected_prompt"), [
+    ("login", "consent"),
+    ("switch", "login consent"),
+])
+def test_browser_callback_pkce_no_credentials_in_status(vault, monkeypatch, operation, expected_prompt):
     params = {}
+    if operation == "switch":
+        with auth._lock():
+            auth._save(dict(record(), access_token="previous-access", refresh_token="previous-refresh"))
+
     def post(route, **kw):
+        if route == "revoke":
+            return response()
         if route == "register":
             req = kw["json"]
             assert req["scope"] == "basic" and req["token_endpoint_auth_method"] == "none"
@@ -85,11 +95,12 @@ def test_browser_callback_pkce_no_credentials_in_status(vault, monkeypatch):
 
     monkeypatch.setattr(auth, "_post", post)
     monkeypatch.setattr(auth.webbrowser, "open", browser)
-    assert auth.action("login")["phase"] == "pending"
+    assert auth.action(operation)["phase"] == "pending"
     for _ in range(150):
         if auth.status()["phase"] != "pending":
             break
         time.sleep(.03)
+    assert params["prompt"] == [expected_prompt]
     assert auth.action("status") == dict(ok=True, connected=True, persistent=True, phase="idle")
     assert auth.access_token() == "fake-access"
     assert "fake-" not in json.dumps(fetch.ftshare_status())
