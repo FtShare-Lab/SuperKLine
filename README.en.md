@@ -25,7 +25,7 @@ Already using `@ftshare-lab/dsh-kline` or FT Financial Workbench? [Update your e
 ### DeepSeek Harness Desktop (recommended)
 
 ```text
-Install and enable the superkline plugin in DeepSeek Harness Desktop.
+Install and enable the superkline plugin.
 ```
 
 **Plugins → Add plugin** → enter `superkline` → **Enable now**.

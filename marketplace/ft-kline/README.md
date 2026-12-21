@@ -25,7 +25,7 @@
 ### DeepSeek Harness Desktop（推荐）
 
 ```text
-帮我在 DeepSeek Harness 桌面版安装并启用 superkline 插件。
+帮我安装并启用 superkline 插件。
 ```
 
 **插件 → 添加插件**，输入 `superkline`，安装后点 **立即启用**。
