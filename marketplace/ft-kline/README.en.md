@@ -36,6 +36,14 @@ Already added the marketplace? Choose **Plugins → Super K-Line → Install**. 
 
 ### WorkBuddy Desktop (plugin marketplace)
 
+**Install by chat** · Paste this into WorkBuddy
+
+```text
+Use WorkBuddy’s built-in plugin commands to install and enable the full superkline@ftshare bundle from https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip and ask me to install it manually if permissions are missing.
+```
+
+**Manual installation** · If WorkBuddy can’t install it for you
+
 1. Open **Experts · Skills · Connectors → Skills → Bundles**, select **+**, paste the URL below and confirm.
 
    ```text
@@ -185,26 +193,13 @@ If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP
 </details>
 
 <details>
-<summary>WorkBuddy · Import candles and configure a manual connector</summary>
+<summary>WorkBuddy · Import existing market data</summary>
 
 If the runtime is preparing, wait for it to finish and retry opening the chart. If the desktop app has no usable bundled runtime, see [installation troubleshooting](docs/installation-troubleshooting.en.md) for Node.js 22.19+ and Python 3.11+.
 
 WorkBuddy prefers matching fresh bars in the current task or a query through an authorized FtShare MCP when available. If only the skill appears, restart WorkBuddy and open a new task. For example, ask “Chart the previous FtShare daily bars in Super K-Line and preserve their source.” This imports a matching snapshot without copying credentials. A skill alone grants no data access. Chart refreshes use the chart’s own provider.
 
 For imported candles, `analyze_kline_rows` accepts Unix seconds in `time`. Non-minute bars also accept `YYYY-MM-DD` at midnight UTC+08:00. Set `compact=true` to keep the chart, count, last close and source while skipping default indicators and metrics.
-
-### WorkBuddy Desktop (local custom connector)
-
-Keep the source folder or extracted FtShare MCP ZIP containing the WorkBuddy launcher. The npm package is for DeepSeek Harness. Install Node.js 22.19+ and Python 3.11+, then run these commands in the folder.
-
-```bash
-node scripts/run-workbuddy.mjs --bootstrap-runtime
-node scripts/run-workbuddy.mjs --config
-```
-
-The first command prepares an isolated Python environment. The second prints local JSON without changing settings. In WorkBuddy → Connectors → Custom connectors, merge the generated `mcpServers.superkline` entry, preserving other connections. Check the paths before trusting and enabling it. Regenerate after moving the folder or Node. For timeouts, verify preparation completed and reconnect. Wait for readiness on `runtime_preparing`. Never repeat an edit with an unknown outcome.
-
-Use `node scripts/run-workbuddy.mjs --config --inline` for manual expansion. Add `--no-restore` to disable snapshot reads and writes. Specify an external key file with `node scripts/run-workbuddy.mjs --config --key-file /absolute/path/ftshare.json`. Use a private regular JSON file with integer `version` set to 1 and a string `api_key`. Reconnect and start a new task. [Setup and updates](docs/guide.en.md#workbuddy)
 
 </details>
 

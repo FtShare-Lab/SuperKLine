@@ -36,6 +36,14 @@
 
 ### WorkBuddy Desktop（插件市场）
 
+**一句话安装** · 复制到 WorkBuddy 对话框
+
+```text
+请用 WorkBuddy 内置插件命令从 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip 安装并启用完整套件 superkline@ftshare，权限不足时请提示我手动安装。
+```
+
+**手动安装** · 如果 WorkBuddy 无法代装
+
 1. 打开 **专家·技能·连接器 → 技能 → 套件**，点 **＋**，粘贴以下地址并确认。
 
    ```text
@@ -185,26 +193,13 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 </details>
 
 <details>
-<summary>WorkBuddy · 导入已有行情与手动连接器</summary>
+<summary>WorkBuddy · 导入已有行情</summary>
 
 若首次调用显示运行时正在准备，等它就绪再重试开图。若桌面没有提供可用的内置运行时，再按[安装排障](docs/installation-troubleshooting.md)补齐 Node.js 22.19+ 和 Python 3.11+。
 
 普通开图时，WorkBuddy 技能优先使用同任务内匹配且足够新的行情，或通过宿主可用的已授权 FtShare MCP 查询。也可说「用刚才 FtShare 返回的日线画 Super K-Line，保留数据来源」。只导入匹配的行情快照，不复制凭据。技能本身不保证数据权限，图内刷新仍使用图表自己的数据源。
 
 导入已有行情时，`analyze_kline_rows` 的 `time` 支持 Unix 秒，非分钟线也支持 `YYYY-MM-DD`（按东八区零点解析）。使用 `compact=true` 保留图表并返回根数、末收和来源，跳过未指定的指标与计算。
-
-### WorkBuddy Desktop（本地自定义连接器）
-
-使用包含 WorkBuddy 入口的源码目录或解压后的 FtShare MCP 插件 ZIP。请保留该目录。DeepSeek Harness 的 npm 包继续用于 Harness。先安装 Node.js 22.19+ 和 Python 3.11+，在目录中执行以下命令。
-
-```bash
-node scripts/run-workbuddy.mjs --bootstrap-runtime
-node scripts/run-workbuddy.mjs --config
-```
-
-第一条命令在独立目录准备 Python 依赖。第二条仅输出本机 JSON，不修改设置。在 WorkBuddy 的「专家·技能·连接器 → 连接器 → 自定义连接器」中合并输出的 `mcpServers.superkline`，保留已有连接，确认本机路径后信任并启用。移动目录或更换 Node 后重新生成配置。连接超时时先检查第一条命令是否成功，再重连。显示 `runtime_preparing` 时等待准备完成，未知结果的编辑不要重发。
-
-用 `node scripts/run-workbuddy.mjs --config --inline` 可选择手动展开右栏，添加 `--no-restore` 可停用快照读写。外部 Key 文件可用 `node scripts/run-workbuddy.mjs --config --key-file /完整路径/ftshare.json` 指定。仅使用私有普通 JSON 文件，包含整数 `version`（值为 1）和字符串 `api_key`。更新连接后重连并新建任务。[安装与更新](docs/guide.md#workbuddy)
 
 </details>
 
