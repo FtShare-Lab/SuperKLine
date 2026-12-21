@@ -239,7 +239,7 @@ To report a problem, preview the draft under **Settings → Feedback**. Check it
 <details>
 <summary>Show the WeChat invitation</summary>
 
-According to the contributor, this invitation is valid until **2026-12-21**; WeChat's prompt takes precedence. If it expires or joining fails, request an updated code through Issues. Click the image for its original resolution.
+According to the contributor, this invitation is valid until **2026-12-28**; WeChat's prompt takes precedence. If it expires or joining fails, request an updated code through Issues. Click the image for its original resolution.
 
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="WeChat invitation for DSH 金融工作台插件讨论三群" width="360"></a>
 

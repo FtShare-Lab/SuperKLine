@@ -239,7 +239,7 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 <details>
 <summary>展开微信群二维码</summary>
 
-二维码提供方说明有效期至 **2026-12-21**，实际入群与有效期以微信提示为准。过期或无法入群时，请通过 Issues 提醒更新。点击二维码可查看原图。
+二维码提供方说明有效期至 **2026-12-28**，实际入群与有效期以微信提示为准。过期或无法入群时，请通过 Issues 提醒更新。点击二维码可查看原图。
 
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="DSH 金融工作台插件讨论三群微信群二维码" width="360"></a>
 
