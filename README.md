@@ -18,49 +18,45 @@
 
 ## 安装
 
-只需安装你正在使用的桌面版。已安装 `@ftshare-lab/dsh-kline` 或金融工作台组合包？请[从原入口升级](docs/superkline-migration.md)，避免重复安装。
+选对应的桌面版，复制一句话发给助手，或按下方步骤手动安装。
+
+已装 `@ftshare-lab/dsh-kline` 或金融工作台组合包？请[从原入口升级](docs/superkline-migration.md)。
 
 ### DeepSeek Harness Desktop（推荐）
 
-打开 **插件 → 添加插件**，输入 `superkline`。安装完成后点击 **立即启用**。
+```text
+帮我在 DeepSeek Harness 桌面版安装并启用 superkline 插件。
+```
+
+**插件 → 添加插件**，输入 `superkline`，安装后点 **立即启用**。
 
 ### Codex
 
-在 **Codex → 这台电脑** 新建对话，发送下面这句话。
+在 **这台电脑** 新建对话。
 
 ```text
-请安装 superkline@ftshare。如果还没添加 ftshare 市场，先从 FtShare-Lab/SuperKLine 的 main 分支添加。
+帮我安装 superkline@ftshare，若未添加市场，请先从 FtShare-Lab/SuperKLine 的 main 分支添加。
 ```
 
-已添加市场的用户也可直接选 **Plugins → Super K-Line → Install**。[桌面版安装指南](docs/guide.md#在-codex-中使用)
+已添加 [FtShare 市场](docs/guide.md#在-codex-中使用)？点 **Plugins → Super K-Line → Install**。
 
 ### WorkBuddy Desktop（插件市场）
 
-**一句话安装** · 复制到 WorkBuddy 对话框
-
 ```text
-请用 WorkBuddy 内置插件命令从 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip 安装并启用完整套件 superkline@ftshare，权限不足时请提示我手动安装。
+请用 WorkBuddy 内置插件命令安装完整套件 superkline@ftshare，市场地址为 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
 ```
 
-**手动安装** · 如果 WorkBuddy 无法代装
-
-1. 打开 **专家·技能·连接器 → 技能 → 套件**，点 **＋**，粘贴以下地址并确认。
-
-   ```text
-   https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
-   ```
-
-2. 在刚添加的来源中找到 **superkline**，点 **安装**。
+打开 **技能 → 套件 → ＋**，粘贴上面的 ZIP 地址并确认，再点 **superkline → 安装**。
 
 ### 打开第一张图
 
-安装后新建对话，发送下面的请求。
+在新对话里试试这句话。
 
 ```text
 用 Super K-Line 打开上证指数日 K。
 ```
 
-首次启动可能需要几分钟。看到「上证指数」和日 K 蜡烛图就可以开始了。Codex 和 WorkBuddy 若未自动打开右栏，点击图卡上的展开箭头。
+首次启动可能需要几分钟。若右栏未展开，点图卡上的展开箭头。
 
 [配置与更新](docs/guide.md) · [安装排障](docs/installation-troubleshooting.md) · [其他安装方式](#其他安装方式)
 
