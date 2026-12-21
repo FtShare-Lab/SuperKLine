@@ -236,14 +236,9 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 To report a problem, preview the draft under **Settings → Feedback**. Check it for private information before copying it into an issue.
 
-<details>
-<summary>Show the WeChat invitation</summary>
+Valid until **December 28**, subject to WeChat’s prompt. If expired, request an updated code through Issues.
 
-According to the contributor, this invitation is valid until **2026-12-21**; WeChat's prompt takes precedence. If it expires or joining fails, request an updated code through Issues. Click the image for its original resolution.
-
-<a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="WeChat invitation for DSH 金融工作台插件讨论三群" width="360"></a>
-
-</details>
+<a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="WeChat invitation for DSH 金融工作台插件讨论三群" width="260"></a>
 
 ## Documentation
 
