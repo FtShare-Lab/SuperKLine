@@ -89,7 +89,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
   let child, initialized = false, ready = false, failed = false, closed = false, mode = 'cli'
   const progress = runtimeProgress()
   const pending = new Map()
-  const status = () => ({ ok: !failed, phase: failed ? 'failed' : ready ? 'ready' : 'preparing', client: mode,
+  const status = () => ({ ok: !failed, request_ready: ready && !failed, phase: failed ? 'failed' : ready ? 'ready' : 'preparing', client: mode,
     plugin_version: catalogs[mode].version,
     runtime: progress.snapshot(), retryable: !failed, message: ready ? 'Runtime ready.' : runtimeGuidance(progress.snapshot()) })
   const unavailable = id => reply(id, { content: [{ type: 'text', text: status().message }],
@@ -140,7 +140,7 @@ export function serve({ input = process.stdin, output = process.stdout, error = 
         instructions: `The complete Super K-Line tool catalog is available from startup. If a call reports runtime_preparing, retry that tool once ready; never report chart success or replay an unknown edit. No tools/list refresh is needed. ${workBuddy ? catalogs[mode].instructions.replaceAll('Codex', 'WorkBuddy').replace('For ordinary K-line requests call analyze_kline once.', 'For ordinary chart requests prefer fresh matching complete candles in this task or an available authorized FtShare MCP (look for ft_v1_stock_candlesticks). Check symbol, exchange, interval, adjustment, dates and pagination. Pass only OHLCV and time to analyze_kline_rows with the true source. If unavailable use analyze_kline once unless the user requested a specific source. Never switch silently after an error.') : catalogs[mode].instructions}` })
       try { child = spawnServer(command, args, { env: { ...env, FT_KLINE_CLIENT: mode }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }) }
       catch { fail(); return }
-      child.stderr.on('data', chunk => { error.write(chunk); progress.consume(chunk) })
+      child.stderr.on('data', chunk => { error.write(chunk); if (!ready) progress.consume(chunk) })
       child.stdin.on('error', fail)
       child.on('error', fail)
       child.on('exit', fail)

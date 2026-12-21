@@ -1121,6 +1121,9 @@
   .welcome-connect { padding-top: 27px; border-top: 1px solid var(--border); }
   .welcome-connect h3 { font-size: 17px; font-weight: 650; letter-spacing: -.25px; margin: 0 0 8px; }
   .welcome-connect p { margin: 0; color: var(--text-soft); font-size: 12px; line-height: 1.8; }
+  #welcomeFtshareAccountLink svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+  #welcomeFtaiMessage:not(:empty) { margin-top: 12px; font-size: 13px; }
+  #ftaiLogout[hidden] { display: none; }
   .welcome-entry-actions { display: flex; align-items: stretch; gap: 10px; margin-top: 20px; }
   #welcomeDialog .welcome-entry-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; height: auto; padding: 7px 17px; border-radius: 7px; font-size: 12px; font-weight: 550; line-height: 1.5; white-space: normal; text-decoration: none; }
   .welcome-entry-actions svg { flex-shrink: 0; width: 13px; height: 13px; stroke: currentColor; stroke-width: 1.5; fill: none; }
@@ -1392,6 +1395,8 @@
             <div class="settings-provider-status-line" id="ftshareAdapterStatus"></div>
             <div class="settings-provider-note" id="ftshareAdapterHint"></div>
             <div class="settings-provider-note" data-i18n="directScope"></div>
+            <div class="settings-provider-actions"><button class="btn primary" id="ftaiLogin" type="button" data-i18n="ftaiLogin">使用 FtAi 账号登录</button><button class="btn" type="button" id="ftaiLogout" hidden data-i18n="ftaiLogout">退出登录</button></div>
+            <div id="ftaiMessage" class="settings-provider-note" role="status"></div>
             <div id="ftshareSharing"></div>
             <div class="settings-provider-actions"><button class="btn" id="ftshareTestBtn" type="button" data-i18n="checkAvailability">检测接口可用性</button><button class="btn" id="ftshareManageBtn" type="button" data-i18n="changeConfig">更改配置</button></div>
             <div class="settings-provider-status" id="ftshareTestStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareTestNextStep" hidden></div><div class="settings-provider-actions" id="ftshareTestRecoveryActions" hidden></div>
@@ -1799,11 +1804,12 @@
       <span class="welcome-chart-label" data-i18n="welcomeIllustration">绘图功能示意</span>
     </div>
     <div class="welcome-connect">
-      <h3 data-i18n="welcomeConnectTitle">免费注册 FtShare，连接行情数据</h3>
-      <p data-i18n="welcomeConnectDetail">注册后获取 API Key，即可在插件中连接。</p>
+      <h3 data-i18n="welcomeConnectTitle">连接 FtShare 行情</h3>
+      <p data-i18n="welcomeConnectDetail">在浏览器中登录并授权，无需复制 API Key。</p>
       <p data-i18n="welcomeCoverage">免费数据覆盖依公开源、接口及账号权限而定。</p>
-      <div class="welcome-entry-actions"><a class="btn primary" id="welcomeFtshareAccountLink" data-ftshare-entry="welcome" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer"><span data-i18n="ftshareAccount">免费注册 / 登录</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3h5v5M13 3 6 10M6 4H3v9h9v-3"/></svg></a><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">已有 Key，去配置</button></div>
-      <div class="welcome-skip-row"><button class="welcome-skip" id="welcomeLaterBtn" type="button" data-i18n="welcomeLater">先使用基础行情</button><span class="welcome-skip-caption" data-i18n="welcomeSkipHint">无需填写 Key，也可先体验</span></div>
+      <div class="welcome-entry-actions"><button type="button" class="btn primary" id="welcomeFtaiLogin" data-i18n="ftaiLogin">使用 FtAi 账号登录</button><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">已有 Key，去配置</button></div>
+      <div id="welcomeFtaiMessage" role="status"></div>
+      <div class="welcome-skip-row"><a class="welcome-skip" id="welcomeFtshareAccountLink" data-ftshare-entry="welcome" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer"><span data-i18n="ftshareAccount">免费注册 / 登录</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3h5v5M13 3 6 10M6 4H3v9h9v-3"/></svg></a><button class="welcome-skip" id="welcomeLaterBtn" type="button" data-i18n="welcomeLater">先使用基础行情</button><span class="welcome-skip-caption" data-i18n="welcomeSkipHint">无需填写 Key，也可先体验</span></div>
     </div>
     <div class="welcome-environment"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="2"/><path d="M5 14h6M8 11.5V14M5 6l2 1.5L5 9M9 9h2"/></svg><span data-i18n="welcomeRuntimeRequirement">运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装</span><a href="https://www.python.org/downloads/" target="_blank" rel="noopener noreferrer" data-i18n="welcomeRuntimeHelp">安装指引</a></div>
   </section>
@@ -2474,8 +2480,19 @@ Object.assign(UI_COPY.zh, {
   "welcomeFeatureMarket": "多市场行情",
   "welcomeFeatureIndicators": "技术指标",
   "welcomeFeatureDrawing": "自然语言绘图",
-  "welcomeConnectTitle": "免费注册 FtShare，连接行情数据",
-  "welcomeConnectDetail": "注册后获取 API Key，即可在插件中连接。",
+  "ftaiLogin": "使用 FtAi 账号登录",
+  "ftaiLogout": "退出登录",
+  "ftaiSwitch": "切换账号",
+  "ftaiCancel": "取消登录",
+  "ftaiPending": "请在浏览器中确认授权。",
+  "ftaiConnected": "已登录 FtAi",
+  "ftaiTemporary": "仅本次会话有效，系统凭据库不可用。",
+  "ftaiFailed": "登录未完成，请检查浏览器和网络后重试。",
+  "ftaiDisconnected": "已退出登录",
+  "ftaiPriority": "已配置的 API Key 优先。",
+  "ftaiExpired": "登录已过期，请重新登录。",
+  "welcomeConnectTitle": "连接 FtShare 行情",
+  "welcomeConnectDetail": "在浏览器中登录并授权，无需复制 API Key。",
   "welcomeCoverage": "免费数据覆盖依公开源、接口及账号权限而定。",
   "welcomeSkipHint": "无需填写 Key，也可先体验",
   "welcomeRuntimeRequirement": "运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装",
@@ -2493,8 +2510,19 @@ Object.assign(UI_COPY.en, {
   "welcomeFeatureMarket": "Multiple markets",
   "welcomeFeatureIndicators": "Indicators",
   "welcomeFeatureDrawing": "Natural-language drawing",
-  "welcomeConnectTitle": "Register free to connect FtShare",
-  "welcomeConnectDetail": "Get an API key after registration, then connect it in the plugin.",
+  "ftaiLogin": "Sign in with FtAi",
+  "ftaiLogout": "Sign out",
+  "ftaiSwitch": "Switch account",
+  "ftaiCancel": "Cancel sign-in",
+  "ftaiPending": "Approve access in your browser.",
+  "ftaiConnected": "Signed in with FtAi",
+  "ftaiTemporary": "This session only. System credential storage is unavailable.",
+  "ftaiFailed": "Sign-in incomplete. Check your browser and network and try again.",
+  "ftaiDisconnected": "Signed out",
+  "ftaiPriority": "Your existing API key takes precedence.",
+  "ftaiExpired": "Session expired. Sign in again.",
+  "welcomeConnectTitle": "Connect to FtShare",
+  "welcomeConnectDetail": "Sign in and approve access in your browser. No API key required.",
   "welcomeCoverage": "Free coverage depends on public sources, endpoints and account access.",
   "welcomeSkipHint": "Try available charts without a key",
   "welcomeRuntimeRequirement": "Requires Python 3.11+. Existing 3.12 / 3.13 works.",
@@ -12350,6 +12378,49 @@ function renderKeySharing(data, source) {
   } else return;
   box.append(note, controls);
 }
+let ftaiPollTimer, ftaiGeneration = 0;
+function showFtaiState(auth, message = "") {
+  const pending = auth.phase === "pending";
+  for (const id of ["ftaiLogin", "welcomeFtaiLogin"]) {
+    const button = document.getElementById(id);
+    button.dataset.i18n = pending ? "ftaiCancel" : auth.connected ? "ftaiSwitch" : "ftaiLogin";
+    button.textContent = t(button.dataset.i18n);
+    button.dataset.operation = pending ? "cancel" : auth.connected ? "switch" : "login";
+  }
+  document.getElementById("ftaiLogout").hidden = !auth.connected || pending;
+  const text = message || (pending ? t("ftaiPending") : auth.phase === "expired" ? t("ftaiExpired")
+    : auth.connected && !auth.persistent ? t("ftaiTemporary") : "");
+  for (const id of ["ftaiMessage","welcomeFtaiMessage"]) document.getElementById(id).textContent = text;
+}
+async function ftaiAction(operation) {
+  const generation = ++ftaiGeneration;
+  clearTimeout(ftaiPollTimer);
+  const send = op => callTool("ftai_oauth", {operation:op}, {timeoutMs:20000});
+  try {
+    const auth = await send(operation);
+    if (generation !== ftaiGeneration) return;
+    if (auth.phase === "pending") {
+      showFtaiState(auth);
+      ftaiPollTimer = setTimeout(() => ftaiAction("status"), 1500);
+      return;
+    }
+    await refreshDataSourceStatus();
+    if (generation !== ftaiGeneration) return;
+    if (auth.phase === "failed" || auth.phase === "cancelled") {
+      showFtaiState(auth, t("ftaiFailed"));
+      return;
+    }
+    const activeKey = lastFtshareSourceData?.providers?.ftshare?.credential_source;
+    showFtaiState(auth, auth.connected ? (activeKey && activeKey !== "oauth" ? t("ftaiPriority")
+      : auth.persistent ? t("ftaiConnected") : t("ftaiTemporary"))
+      : operation === "logout" ? t("ftaiDisconnected") : operation === "cancel" ? "" : t("ftaiFailed"));
+    if (auth.connected && auth.persistent && !document.getElementById("welcomeDialog").hidden) closeWelcome();
+  } catch {
+    if (generation === ftaiGeneration) {
+      for (const id of ["ftaiMessage","welcomeFtaiMessage"]) document.getElementById(id).textContent = t("ftaiFailed");
+    }
+  }
+}
 function renderDataSourceStatus(data) {
   lastFtshareSourceData = data;
   const provider = data?.providers?.ftshare || {};
@@ -12357,7 +12428,9 @@ function renderDataSourceStatus(data) {
   if (!status) return;
   const credentialSource = provider.credential_source || (provider.configured ? (provider.persistent ? "plugin_store" : "session") : "none");
   if (data.sharing) renderKeySharing(data, credentialSource);
+  if (provider.oauth) showFtaiState(provider.oauth, provider.oauth.connected && credentialSource !== "oauth" ? t("ftaiPriority") : "");
   const labelBySource = {
+    oauth: "ftaiConnected",
     shared: "ftshareStatusConfiguredSaved",
     environment: "ftshareStatusEnvironment",
     external_file: "ftshareStatusExternalFile",
@@ -12369,6 +12442,7 @@ function renderDataSourceStatus(data) {
     none: "ftshareStatusAnonymous",
   };
   const hintBySource = {
+    oauth: "welcomeCoverage",
     shared: "ftshareHintShared",
     environment: "ftshareHintEnvironment",
     external_file: "ftshareHintExternalFile",
@@ -12386,7 +12460,7 @@ function renderDataSourceStatus(data) {
   status.innerHTML = `${marketDataSourceMarkup("ftshare")} · ${escapeHtml(label)}`;
   const hint = document.getElementById("ftshareAdapterHint");
   if (hint) hint.textContent = anonymous
-    ? (viewLanguage === "zh" ? "需要更多直连行情时可配置 Key，覆盖范围取决于权限。" : "Add a key for broader direct access, subject to permissions.")
+    ? (viewLanguage === "zh" ? "登录 FtAi 或配置 API Key，行情覆盖取决于账号权限。" : "Sign in with FtAi or add an API key. Coverage depends on your account.")
     : t(hintBySource[credentialSource] || hintBySource.none);
   const clearButton = document.getElementById("ftshareClearBtn");
   if (clearButton) {
@@ -13990,6 +14064,11 @@ document.getElementById("settingsCloseBtn").addEventListener("click", () => {
 document.querySelectorAll("[data-settings-section]").forEach((button) => {
   button.addEventListener("click", () => showSettingsSection(button.dataset.settingsSection || ""));
 });
+for (const id of ["ftaiLogin","welcomeFtaiLogin"]) {
+  const button = document.getElementById(id);
+  button.addEventListener("click", () => ftaiAction(button.dataset.operation || "login"));
+}
+document.getElementById("ftaiLogout").addEventListener("click", () => ftaiAction("logout"));
 document.getElementById("ftshareManageBtn").addEventListener("click", () => showSettingsSection("ftshare"));
 document.getElementById("ftshareConfigureBtn").addEventListener("click", () => configureFtshareFromSettings().catch(console.warn));
 document.getElementById("ftshareTestBtn").addEventListener("click", async () => {

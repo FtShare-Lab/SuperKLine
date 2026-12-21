@@ -124,6 +124,8 @@ In DeepSeek Harness, select a group and ask “Show the date, MA60 and RSI for e
 <details>
 <summary>Do I need a FtShare key?</summary>
 
+In the chart, choose **Settings → Data source → Sign in with FtAi** and approve in your browser. An existing FtShare key takes priority. If secure storage is unavailable, sign-in lasts only until the plugin process exits.
+
 Start with daily charts without a key. Minute bars, news and company data depend on the provider and account permissions. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) and test it in **Settings → Data sources**. Keep keys out of chat.
 
 </details>
@@ -175,6 +177,8 @@ After installation, click the **candlestick button** or ask “Open China Mercha
 If you already added the FtShare marketplace, open **Plugins** in Codex and choose **Super K-Line → Install**. You can also paste `codex://plugins/install/superkline?marketplace=ftshare` into your browser's address bar to open the Codex installation flow for the configured marketplace. [Codex install links](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
 Start a new local Codex chat and ask “Open China Merchants Bank's daily chart.” The first chart requests the right panel automatically. When Codex opens the panel, the inline chart collapses. If the panel stays closed, use the chart card’s expand arrow. Custom MCP connections can set `FT_KLINE_CODEX_SURFACE` to `panel` for automatic requests or `inline` for manual expansion. If you still use `ft-kline`, follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to keep a single active installation.
+
+Drawing, editing and undo require an interactive chart in Codex Desktop. Codex CLI supports market data and analysis. Install `superkline` once. Its MCP server keeps the name `ft-kline` for compatibility.
 
 If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer. On `runtime_preparing`, wait for setup and retry the read. Check the status of an uncertain edit before retrying. [Upstream report](https://github.com/openai/codex/issues/68527)
 

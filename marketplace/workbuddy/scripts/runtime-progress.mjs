@@ -10,8 +10,8 @@ export function runtimeGuidance(runtime, language = 'en') {
   const zh = language === 'zh'
   const code = runtime?.failure_code
   if (['PYTHON_NOT_FOUND', 'PYTHON_VERSION_TOO_OLD', 'PYTHON_STORE_ALIAS', 'PYTHON_EXECUTION_FAILED'].includes(code))
-    return zh ? '未找到可用的 Python 3.11+。请从 https://www.python.org/downloads/ 安装标准 Python 3.12 或 3.13，保留原来的 Python，安装后完全退出并重新打开 Desktop。'
-      : 'A usable Python 3.11+ was not found. Install standard Python 3.12 or 3.13 from https://www.python.org/downloads/ alongside the existing Python, then fully restart the host.'
+    return zh ? '未找到可用的 Python 3.11+。已有 uv 可运行 uv python find 3.12，将 DSH_KLINE_PYTHON 指向返回的路径。请从 https://www.python.org/downloads/ 安装标准 Python 3.12 或 3.13，保留原来的 Python，安装后完全退出并重新打开 Desktop。'
+      : 'A usable Python 3.11+ was not found. With uv, run uv python find 3.12 and set DSH_KLINE_PYTHON to that path. Install standard Python 3.12 or 3.13 from https://www.python.org/downloads/ alongside the existing Python, then fully restart the host.'
   if (code === 'PYTHON_VENV_UNAVAILABLE') return zh ? '当前 Python 缺少 venv/ensurepip。请安装标准 Python 3.11+，或补齐虚拟环境组件后重启宿主。'
     : 'Python lacks venv/ensurepip. Install standard Python 3.11+ or restore virtual-environment components, then restart the host.'
   if (code === 'PYTHON_DEPENDENCY_INSTALL_FAILED') return zh ? '依赖安装失败。请检查网络与安装日志后重新加载插件，无需更换 FtShare Key。'

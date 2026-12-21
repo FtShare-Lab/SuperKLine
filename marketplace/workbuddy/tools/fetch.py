@@ -33,6 +33,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 from core.adjustment import normalize_adjustment, adjustment_error
+from core import ftai_oauth
 from core.referral import ftshare_referral_url
 from tools import credential_sharing
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
@@ -462,7 +463,7 @@ def _refresh_persisted_ftshare_key() -> None:
 def _ftshare_credential_source() -> str:
     """Return safe credential provenance, never a key or filesystem path."""
     if not _valid_ftshare_key(os.environ.get("FTSHARE_API_KEY")):
-        return "none"
+        return "oauth" if ftai_oauth.signed_in() else "none"
     return _FTSHARE_RUNTIME_CREDENTIAL_SOURCE or "environment"
 
 
@@ -553,6 +554,17 @@ def _ftshare_market_api(timeout: float) -> Any:
     base_url = base_url or FTSHARE_GATEWAY_BASE_URL
     if base_url.rstrip("/") == "https://market.ft.tech/gateway":
         base_url = FTSHARE_GATEWAY_BASE_URL
+    if not key and ftai_oauth.signed_in():
+        if base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/"):
+            raise RuntimeError("FtAi login requires the official FtShare gateway")
+        token = ftai_oauth.access_token()
+        if token:
+            market = ft.market_api(base_url=FTSHARE_GATEWAY_BASE_URL, timeout=timeout,
+                                   headers={"Authorization": "Bearer " + token})
+            market.headers.pop("FTSHARE_API_KEY", None)
+            market.session.trust_env = False
+            market.session.max_redirects = 0
+            return market
     return ft.market_api(base_url=base_url, timeout=timeout, headers=headers)
 
 
@@ -767,7 +779,9 @@ def ftshare_status() -> dict[str, Any]:
     info: dict[str, Any] = {
         "available": ok,
         "configured": credential_source != "none",
-        "persistent": credential_source in {"plugin_store", "external_file", "settings_bridge", "shared"},
+        "oauth": ftai_oauth.status(),
+        "persistent": (ftai_oauth.status()["persistent"] if credential_source == "oauth" else
+                       credential_source in {"plugin_store", "external_file", "settings_bridge", "shared"}),
         "credential_source": credential_source,
         # Only a key explicitly saved by this running plugin can be safely
         # removed from this UI.  Environment, externally supplied files, and a
@@ -1017,10 +1031,9 @@ def test_ftshare_connection() -> dict[str, Any]:
         _set_ftshare_capabilities(capabilities)
         return {
             "ok": True,
-            "message": _ftshare_capability_message(
-                capabilities, persistent=bool(_read_persisted_ftshare_key())
-            ),
-            "configured": bool((os.environ.get("FTSHARE_API_KEY") or "").strip()),
+            "message": ("FtAi 登录有效，已验证日 K 行情。" if _ftshare_credential_source() == "oauth"
+                        else _ftshare_capability_message(capabilities, persistent=bool(_read_persisted_ftshare_key()))),
+            "configured": _ftshare_credential_source() != "none",
             "capabilities": capabilities,
             "status": "available" if capabilities["minute"] == "available" else "partial",
         }
@@ -1031,7 +1044,7 @@ def test_ftshare_connection() -> dict[str, Any]:
             "ok": False,
             "error": error,
             "message": message,
-            "configured": bool((os.environ.get("FTSHARE_API_KEY") or "").strip()),
+            "configured": _ftshare_credential_source() != "none",
             "capabilities": capabilities,
         }
 
@@ -1052,9 +1065,11 @@ def _classify_ftshare_error(exc: Exception) -> tuple[str, str]:
     if status in {"401", "403"}:
         limited = re.search(r"额度|配额|quota|permission|route_not_allowed|权限|订阅|套餐|upgrade|plan", safe_raw, re.IGNORECASE)
         if limited:
-            if not configured_key:
+            if not configured_key and not ftai_oauth.signed_in():
                 return "capability_limited", "FtShare 当前匿名访问无权使用此接口；可配置具备相应权限的 Key，或使用其他数据源。"
             return "capability_limited", "FtShare 当前凭据或套餐无权访问此项数据，请检查该接口的访问权限。"
+        if not configured_key and ftai_oauth.signed_in():
+            return "auth_required", "FtAi 登录已失效或权限不足，请重新登录并检查权限。"
         if not configured_key:
             return "auth_required", "本次请求未使用 FtShare Key。请在当前图表设置中配置，或检查插件进程的凭据配置。"
         if re.search(r"未携带|缺少|missing|required|not provided", safe_raw, re.IGNORECASE):
@@ -4732,7 +4747,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
                     rate_limited_until = time.monotonic() + 3.0
                 failure: dict[str, Any] = {"code": code, "message": message}
                 if code in {"capability_limited", "auth_required"}:
-                    failure["ftshare_key_configured"] = bool(_valid_ftshare_key(os.environ.get("FTSHARE_API_KEY")))
+                    failure["ftshare_key_configured"] = _ftshare_credential_source() != "none"
                 # Only label a transport status as HTTP. SDK business error
                 # codes can use 5xx numbers inside an HTTP-200 response.
                 http_status = getattr(exc, "status_code", None)

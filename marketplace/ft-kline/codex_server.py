@@ -355,9 +355,12 @@ async def _latest_release() -> dict[str, Any]:
 def _data_source_payload(credential_source: str = "none", *, chart_scope: bool = False) -> dict[str, Any]:
     """Describe the active process credential state without ever returning it."""
     ftshare = ftshare_status()
+    if credential_source == "none" and ftshare.get("credential_source") == "oauth":
+        credential_source = "oauth"
     return {"ok": True, "providers": {"ftshare": {"available": bool(ftshare.get("available")),
             "configured": bool(ftshare.get("configured")), "credential_source": credential_source,
-            "persistent": credential_source in LOCAL_SOURCES | {"shared"}, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
+            "oauth": ftshare.get("oauth"),
+            "persistent": bool(ftshare.get("persistent")) if credential_source == "oauth" else credential_source in LOCAL_SOURCES | {"shared"}, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
             "index_kline": ftshare_index_kline_available(), "contracts": ftshare.get("contracts", {})}},
             "capability_contract": data_source_capability_contract(),
             "anonymous_mode": not bool(ftshare.get("configured")),
@@ -711,7 +714,7 @@ if not IS_CLI:
                              "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
                              "calculate_chart_indicators", "calc_range", "analyze_key_levels", "test_ftshare_connection",
-                             "configure_session_key", "clear_session_key", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
+                             "configure_session_key", "clear_session_key", "ftai_oauth", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
                              "workbench_prepare_edit", "workbench_apply_edit", "workbench_edit_status", "workbench_draw_many", "ack_render"})
 
     @mcp.tool(name="ft_kline_app_action", meta={"ui": {"resourceUri": APP_RESOURCE_URI, "visibility": ["app"]}}, structured_output=True)
@@ -828,6 +831,10 @@ if not IS_CLI:
                         del tabs[next(iter(tabs))]
                 if WORKBUDDY and hasattr(STORE, "save_view"):
                     STORE.save_view(state)
+            elif action == "ftai_oauth":
+                _app_context(arguments, app_instance)
+                from core import ftai_oauth
+                data = await asyncio.to_thread(ftai_oauth.action, arguments.get("operation"))
             elif action == "share_ftshare":
                 _app_context(arguments, app_instance)
                 data = credential_sharing.change(SHARE_TARGET, arguments)

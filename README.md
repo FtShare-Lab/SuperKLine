@@ -124,6 +124,8 @@
 <details>
 <summary>需要 FtShare Key 吗？</summary>
 
+在图表「设置 → 数据源」点 **使用 FtAi 账号登录**，按浏览器提示授权即可。已配置的 FtShare Key 优先使用。系统钥匙串不可用时，登录仅在当前进程有效。
+
 可以先用免 Key 日 K。分钟线、新闻和公司资料取决于数据源和账号权限。需要更多行情时，[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)，在图表「设置 → 数据源」中配置并测试。请勿把 Key 发到对话里。
 
 </details>
@@ -175,6 +177,8 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 若已添加 FtShare 市场，可在 Codex 的 **Plugins** 中选择 **Super K-Line → Install**。也可将 `codex://plugins/install/superkline?marketplace=ftshare` 粘贴到浏览器地址栏，打开 Codex 的安装确认页。该地址依赖已添加的市场源。[Codex 安装链接说明](https://learn.chatgpt.com/docs/app/commands#plugin-install)
 
 在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。首次开图会自动请求右栏，展开后内嵌图卡会收起。若未展开，可点击图卡的展开箭头。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
+
+画线、编辑和撤销需要 Codex 桌面端的交互图表。Codex CLI 支持行情查询和分析。安装名为 `superkline`，MCP 服务保留 `ft-kline` 以兼容已有配置，无需再装一份。
 
 在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到本机 Codex 检查 MCP 工具目录。返回 `runtime_preparing` 时，等待依赖就绪后重试只读请求。绘图结果未知时先查状态。[上游反馈](https://github.com/openai/codex/issues/68527)
 

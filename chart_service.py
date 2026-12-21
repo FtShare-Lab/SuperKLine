@@ -123,6 +123,7 @@ CHART_API_ACTIONS = frozenset(
         "symbol_directory",
         "data_source_status",
         "configure_ftshare",
+        "ftai_oauth",
         "share_ftshare",
         "test_ftshare_connection",
     }
@@ -219,6 +220,10 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
         return parsed
 
     try:
+        peers = args.get("compare_symbols")
+        if peers is not None and (not isinstance(peers, list) or len(peers) > 4
+                                  or not all(isinstance(item, str) for item in peers)):
+            return {"ok": False, "error": "invalid_arguments", "message": "compare_symbols expects up to four symbols"}
         symbol = str(args.get("symbol") or "").strip()
         if not symbol:
             return {"ok": False, "error": "invalid_arguments", "message": "symbol is required"}
@@ -311,6 +316,16 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
                 **{key: fetched[key] for key in ("source_url", "notice", "volume_unit", "volume_adjustment", "price_adjustment", "timestamp_convention", "history_complete", "history_start", "history_end", "coverage_reason", "source_symbol", "requested_count") if key in fetched},
             }
         )
+        if peers:
+            from tools.comparisons import attach_comparisons
+            comparison = dict(ok=True, symbol=fetched.get("symbol") or resolved_symbol or symbol,
+                              name=payload.get("name"), interval=interval, adjust=effective_adjust,
+                              exchange_timezone=fetched.get("exchange_timezone"),
+                              chart={"rows": rows}, chart_payload=payload)
+            attach_comparisons(comparison, peers, resolve_symbol=_resolve_symbol_input,
+                               fetch_candles=fetch_candles, limit=requested,
+                               interval_value=interval_value, session_count=session_count)
+            payload.update({k: comparison[k] for k in ("comparisons", "comparison_period") if k in comparison})
         return payload
     except TypeError as exc:
         return {"ok": False, "error": "invalid_arguments", "message": str(exc)}
@@ -389,12 +404,16 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "symbol_directory":
         return symbol_directory(force_refresh=bool(args.get("refresh") or args.get("force_refresh")))
     from tools import credential_sharing
+    if name == "ftai_oauth":
+        from core import ftai_oauth
+        return ftai_oauth.action(args.get("operation"))
     if name == "share_ftshare":
         return credential_sharing.change("dsh", args)
     if name == "data_source_status":
         ftshare = ftshare_status()
         providers: dict[str, Any] = {
             "ftshare": {
+                "oauth": ftshare.get("oauth"),
                 "available": bool(ftshare.get("available")),
                 "configured": bool(ftshare.get("configured")),
                 "persistent": bool(ftshare.get("persistent")),

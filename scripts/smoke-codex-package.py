@@ -101,6 +101,8 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert ("prepare_chart_edit" in names) is desktop
         health = request("tools/call", {"name": "health", "arguments": {}})["structuredContent"]
         assert health["interactive_chart"] is desktop
+        ready = request("tools/call", {"name": "ft_kline_runtime_status", "arguments": {}})["structuredContent"]
+        assert ready["request_ready"] and ready["phase"] == ready["runtime"]["stage"] == "ready"
         assert health["client"] == ("desktop" if desktop else "cli")
         rows = [{"time": 1700000000 + i * 86400, "open": 100 + i, "high": 102 + i,
                  "low": 99 + i, "close": 101 + i, "volume": 1000 + i} for i in range(40)]
@@ -123,6 +125,10 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
         assert not chart.get("isError") and chart["structuredContent"]["chart_ready"] is desktop
         if desktop:
             context_ref = chart["structuredContent"]["context_ref"]
+            state = request("tools/call", {"name": "ft_kline_app_action", "arguments": {
+                "action": "ftai_oauth", "app_instance": "packed-signin-view",
+                "arguments": {"operation": "status", "context_ref": context_ref}}})["structuredContent"]
+            assert set(state) == {"ok", "phase", "persistent", "connected"}, list(state)
             observation = request("tools/call", {"name": "get_chart_context", "arguments": {"context_ref": context_ref, "detail": "full"}})
             assert not (observation.get("_meta") or {}).get("ui"), "a read must not spawn an empty chart"
             context = observation["structuredContent"]

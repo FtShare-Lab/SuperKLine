@@ -42,6 +42,7 @@ const CHART_ACTIONS = new Set([
   'symbol_directory',
   'data_source_status',
   'configure_ftshare',
+  'ftai_oauth',
   'share_ftshare',
   'test_ftshare_connection',
   'workbench_run_ta',
@@ -257,7 +258,7 @@ async function serveRuntimeSession(request: IncomingMessage, response: ServerRes
         sendJson(response, 404, { ok: false, error: 'unsupported_chart_action' })
         return
       }
-      if ((action.startsWith('workbench_') || action === 'share_ftshare') && (
+      if ((action.startsWith('workbench_') || action === 'share_ftshare' || action === 'ftai_oauth') && (
         request.headers['content-type']?.split(';')[0] !== 'application/json'
         || request.headers.origin && new URL(request.headers.origin).host !== request.headers.host
         || request.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(String(request.headers['sec-fetch-site']))

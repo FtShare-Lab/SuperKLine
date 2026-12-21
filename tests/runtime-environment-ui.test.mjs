@@ -111,3 +111,36 @@ test('sharing requires confirmation and refreshes both DSH and MCP App responses
     } finally { dom.window.close() }
   }
 })
+
+test('FtAi welcome and settings share sign-in, pending, switch and logout states', async () => {
+  const dom = new JSDOM(html)
+  const document = dom.window.document
+  const byId = id => document.getElementById(id)
+  let poll, connected = false
+  const source = html.slice(html.indexOf('let ftaiPollTimer'), html.indexOf('function renderDataSourceStatus('))
+  const action = runInNewContext(source+';ftaiAction', {
+    document, t:key=>key, clearTimeout(){poll=undefined}, setTimeout(fn){poll=fn},
+    lastFtshareSourceData:null, refreshDataSourceStatus(){},
+    async callTool(name,{operation}) {
+      assert.equal(name,'ftai_oauth')
+      if (operation==='status') connected=true
+      if (operation==='logout') connected=false
+      return {ok:true, connected, persistent:false, phase:['login','switch'].includes(operation)?'pending':'idle'}
+    }
+  })
+  try {
+    await action('login')
+    assert.equal(byId('welcomeFtaiLogin').dataset.operation,'cancel')
+    await poll()
+    assert.equal(byId('ftaiMessage').textContent,'ftaiTemporary')
+    assert.equal(byId('ftaiLogin').dataset.operation,'switch')
+    await action('switch')
+    assert.equal(byId('ftaiLogout').hidden,true)
+    await action('cancel')
+    assert.equal(poll,undefined)
+    assert.equal(byId('ftaiLogout').hidden,false)
+    await action('logout')
+    assert.equal(byId('welcomeFtaiLogin').dataset.operation,'login')
+    assert.equal(byId('ftaiMessage').textContent,'ftaiDisconnected')
+  } finally {dom.window.close()}
+})

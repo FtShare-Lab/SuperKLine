@@ -526,6 +526,7 @@ async def data_source_status() -> types.CallToolResult:
         "ftshare": {
             "available": bool(ftshare.get("available")),
             "configured": bool(ftshare.get("configured")),
+            "oauth": ftshare.get("oauth"),
             "persistent": bool(ftshare.get("persistent")),
             "credential_source": ftshare.get("credential_source", "none"),
             "can_clear": bool(ftshare.get("can_clear")),
