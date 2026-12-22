@@ -956,7 +956,13 @@ async def analyze_kline(
         atr_period=atr_period,
     )
     chart_payload["adjust"] = effective_adjust
-    chart_payload["interval_value"] = interval_value
+    chart_payload["interval_value"] = fetched.get("interval_value", interval_value)
+    if normalized_interval == "minute":
+        chart_payload["minute_session_count"] = fetched.get("available_sessions")
+        chart_payload.setdefault("data_meta", {}).update({
+            key: fetched[key] for key in ("source_interval_value", "timestamp_convention", "exchange_timezone",
+                                        "volume_unit", "volume_adjustment", "price_adjustment") if key in fetched
+        })
     provider_metadata = {key: fetched[key] for key in ("source_url", "notice", "volume_unit", "volume_adjustment", "price_adjustment", "timestamp_convention", "history_complete", "history_start", "history_end", "coverage_reason", "source_symbol", "requested_count", "requested_symbol", "resolved_symbol", "fallback_from", "fallback_reason", "bar_time_convention", "data_freshness", "trading_date", "exchange_timezone") if key in fetched}
     chart_payload.update(provider_metadata)
     chart_payload.setdefault("data_meta", {}).update({key: provider_metadata[key] for key in ("bar_time_convention", "trading_date", "exchange_timezone", "data_freshness") if key in provider_metadata})

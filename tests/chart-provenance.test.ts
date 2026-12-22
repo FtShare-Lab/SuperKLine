@@ -141,6 +141,7 @@ test('workspace restoration preserves input provider metadata together with sour
   const remember = html.slice(html.indexOf('function rememberWorkspaceTab('), html.indexOf('async function selectWorkspaceTab('))
   const select = html.slice(html.indexOf('async function selectWorkspaceTab('), html.indexOf('async function closeWorkspaceTab('))
   const context: any = { currentSymbol: 'TEST.X', currentName: '测试', currentRangeKey: 'custom', currentInterval: 'week',
+    selectedMinuteStep: null, minuteSessionCount: null, symbolOpenRequestId: 0,
     sourceCandles: rows, sourceCandleInterval: 'day', localChartDataMeta: { source: 'external' }, workspaceTabs: [],
     activeWorkspaceTabId: '', workspaceTabId: () => 'TEST.X', renderWorkspaceTabs() {}, saveWorkspacePreferences() {},
     securityWorkspaceData: {}, securityWorkspaceLoading: false, securityIntelligenceData: {}, securityIntelligenceLoading: false,

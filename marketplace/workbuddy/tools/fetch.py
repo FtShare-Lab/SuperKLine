@@ -1350,6 +1350,17 @@ def _bare_us_symbol(symbol: str) -> str:
     return _canonical_market_symbol(symbol).removesuffix(".US")
 
 
+def _aggregate_ohlcv(bucket: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "time": int(bucket[-1]["time"]),
+        "open": float(bucket[0]["open"]),
+        "high": max(float(item["high"]) for item in bucket),
+        "low": min(float(item["low"]) for item in bucket),
+        "close": float(bucket[-1]["close"]),
+        "volume": sum(float(item.get("volume") or 0.0) for item in bucket),
+    }
+
+
 def _aggregate_interval(
     rows: list[dict[str, Any]], interval: str, *, timezone_name: str = "America/New_York"
 ) -> list[dict[str, Any]]:
@@ -1374,14 +1385,7 @@ def _aggregate_interval(
     for key in sorted(grouped):
         bucket = sorted(grouped[key], key=lambda item: int(item["time"]))
         aggregated.append(
-            {
-                "time": int(bucket[-1]["time"]),
-                "open": float(bucket[0]["open"]),
-                "high": max(float(item["high"]) for item in bucket),
-                "low": min(float(item["low"]) for item in bucket),
-                "close": float(bucket[-1]["close"]),
-                "volume": sum(float(item.get("volume") or 0.0) for item in bucket),
-            }
+            _aggregate_ohlcv(bucket)
         )
     return aggregated
 
@@ -2946,6 +2950,43 @@ def _complete_intraday_bars(rows: list[dict[str, Any]], *, interval_value: int) 
     return complete
 
 
+def _mainland_minute_bars(
+    rows: list[dict[str, Any]], *, source_step: int, step: int, closed_at: int,
+) -> list[dict[str, Any]]:
+    """Require exact FtShare open/close boundaries and a full set of source bars."""
+    zone = ZoneInfo("Asia/Shanghai")
+    source_seconds, seconds = source_step * 60, step * 60
+    grouped: dict[int, dict[int, dict[str, Any]]] = {}
+    for row in _complete_intraday_bars(rows, interval_value=source_step):
+        if (row.get("open_time") is None or row["time"] > closed_at
+                or not row["low"] <= min(row["open"], row["close"]) <= max(row["open"], row["close"]) <= row["high"]
+                or row["low"] <= 0 or row["volume"] < 0):
+            continue
+        opened = int(row["open_time"])
+        local = datetime.fromtimestamp(opened, zone)
+        if local.weekday() >= 5:
+            continue
+        session = _intraday_session_label(opened, "Asia/Shanghai")
+        if session not in {"morning", "afternoon"}:
+            continue
+        hour, minute = (9, 30) if session == "morning" else (13, 0)
+        start = int(local.replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp())
+        offset = opened - start
+        if offset % source_seconds:
+            continue
+        bar_start = start + offset // seconds * seconds
+        if bar_start + seconds > start + 120 * 60 or bar_start + seconds > closed_at:
+            continue
+        grouped.setdefault(bar_start, {})[opened] = row
+    result = []
+    for start, parts in sorted(grouped.items()):
+        required = range(start, start + seconds, source_seconds)
+        if all(point in parts for point in required):
+            row = parts[start] if source_step == step else _aggregate_ohlcv([parts[point] for point in required])
+            result.append({**row, "open_time": start})
+    return result
+
+
 def _complete_intraday_session_dates(
     rows: list[dict[str, Any]], *, timezone_name: str, interval_value: int,
 ) -> set[Any]:
@@ -3101,6 +3142,13 @@ def _fetch_candles_ftshare(
             "next_action": "Use daily-or-larger candles for the global index, or pass verified minute rows from another provider.",
             "retryable": False,
         }
+    verified_minute = normalized_interval == "minute" and step in {15, 20, 40}
+    source_step = 5 if verified_minute and step in {20, 40} else step
+    if verified_minute and (exchange_timezone != "Asia/Shanghai" or is_index and adj != "none"):
+        return {
+            "ok": False, "error": "minute_period_unverified", "source": "ftshare", "symbol": sym,
+            "message": "FtShare minute bars could not be verified for this exchange or adjustment.",
+        }
     if is_etf:
         contract_name = "etf_minutes" if normalized_interval == "minute" else "etf_candles"
     elif is_index:
@@ -3136,7 +3184,7 @@ def _fetch_candles_ftshare(
                     raw = _fetch_index_history_minutes(
                         market,
                         symbol=sym,
-                        interval_value=step,
+                        interval_value=source_step,
                         adjust_kind=adj,
                         sessions=sessions,
                         limit=lim,
@@ -3217,7 +3265,7 @@ def _fetch_candles_ftshare(
                         page = (_ftshare_etf_minutes if is_etf else _ftshare_stock_minutes)(
                             market,
                             symbol=_etf_minute_symbol(sym) if is_etf else sym,
-                            interval_value=step,
+                            interval_value=source_step,
                             adjust_kind=adj,
                             since_ts_millis=max(
                                 0,
@@ -3227,9 +3275,9 @@ def _fetch_candles_ftshare(
                             limit=min(500, max(lim, sessions * 250)),
                             as_dataframe=False,
                         )
-                        chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=step)
+                        chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=source_step)
                         complete_dates = _complete_intraday_session_dates(
-                            chunk, timezone_name=exchange_timezone, interval_value=step,
+                            chunk, timezone_name=exchange_timezone, interval_value=source_step,
                         )
                     chunk = [
                         row for row in chunk
@@ -3300,6 +3348,8 @@ def _fetch_candles_ftshare(
         }
 
     rows = _normalize_raw(raw)
+    if verified_minute:
+        rows = _mainland_minute_bars(rows, source_step=source_step, step=step, closed_at=fetched_at)
     if normalized_interval == "minute" and rows:
         rows = _annotate_intraday_rows(rows, timezone_name=exchange_timezone, interval_value=step)
         complete_dates = _complete_intraday_session_dates(
@@ -3336,8 +3386,10 @@ def _fetch_candles_ftshare(
             return fallback
         result = {
             "ok": False,
-            "error": "market_data_unavailable" if market_data_unavailable else "insufficient_candles",
-            "message": empty_error,
+            "error": ("minute_period_unverified" if verified_minute else
+                      "market_data_unavailable" if market_data_unavailable else "insufficient_candles"),
+            "message": ("FtShare returned too few verifiable, complete bars for this minute interval."
+                        if verified_minute else empty_error),
             "symbol": sym,
             "source": "ftshare",
             "updated_at": fetched_at,
@@ -3381,6 +3433,10 @@ def _fetch_candles_ftshare(
         sessions_seen = sorted({str(row.get("session") or "") for row in rows if row.get("session")})
         result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FtShare."
         result["sessions"] = sessions_seen
+        if verified_minute:
+            result["timestamp_convention"] = "bar_close"
+            result["source_interval_value"] = source_step
+            result["timestamp_semantics"] = "time is bar close and open_time is bar open in Unix seconds."
     if normalized_interval == "minute":
         record_usage("realtime" if used_realtime else "history")
     elif _is_hk_symbol(sym) or _is_us_symbol(sym):

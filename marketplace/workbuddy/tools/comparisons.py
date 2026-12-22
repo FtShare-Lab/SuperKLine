@@ -55,12 +55,14 @@ def attach_comparisons(data, symbols, *, resolve_symbol, fetch_candles, interval
                 continue
             if (peer.get("symbol") or symbol).upper() != symbol.upper() or (
                     normalize_adjustment(peer.get("adjust", data["adjust"])) != data["adjust"]
-                    or peer.get("interval", data["interval"]) != data["interval"]):
+                    or peer.get("interval", data["interval"]) != data["interval"]
+                    or data["interval"] == "minute" and peer.get("interval_value") != interval_value):
                 item["error"] = "comparison_metadata_mismatch"
                 continue
             rows = validate_rows(peer["rows"], min_len=2)[-limit:]
             label = next((v for v in (peer.get("name"), name) if v and v != symbol), symbol)
             series.append(dict(symbol=symbol, name=label, rows=rows, interval=data["interval"],
+                               interval_value=interval_value if data["interval"] == "minute" else 1,
                                exchange_timezone=peer.get("exchange_timezone"), visible=True))
             item.update(ok=True, name=label, count=len(rows), source=peer.get("source"),
                         last_time=rows[-1]["time"], last_close=rows[-1]["close"])

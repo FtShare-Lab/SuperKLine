@@ -297,6 +297,13 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
             rsi_period=rsi_period,
             atr_period=atr_period,
         )
+        payload["interval_value"] = fetched.get("interval_value", interval_value)
+        if interval == "minute":
+            payload["minute_session_count"] = fetched.get("available_sessions")
+            payload.setdefault("data_meta", {}).update({
+                key: fetched[key] for key in ("source_interval_value", "timestamp_convention", "exchange_timezone",
+                                            "volume_unit", "volume_adjustment", "price_adjustment") if key in fetched
+            })
         previous = float(rows[-2]["close"])
         latest = dict(rows[-1])
         latest["change"] = round(float(latest["close"]) - previous, 6)

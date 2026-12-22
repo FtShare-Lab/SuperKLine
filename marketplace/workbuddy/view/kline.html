@@ -305,6 +305,7 @@
   .ticker-placeholder { padding: 0 13px; font-size: 10px; }
   @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-30%); } }
   .timebar { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 5px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  #minuteInterval { width: auto; min-width: 64px; flex: 0 0 auto; }
   .timebar-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
   .drawing-multi-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; max-height: 88px; overflow: auto; padding: 6px 0; border-top: 1px solid var(--border); }
   .drawing-multi-options[hidden] { display: none; }
@@ -1550,6 +1551,14 @@
     <button class="btn" type="button" data-interval="quarter">Quarterly</button>
     <button class="btn" type="button" data-interval="year">Yearly</button>
   </div>
+  <select class="btn" id="minuteInterval" aria-label="分钟周期">
+    <option value="" disabled>分钟</option>
+    <option value="1">1分钟</option>
+    <option value="5">5分钟</option>
+    <option value="15">15分钟</option>
+    <option value="20">20分钟</option>
+    <option value="40">40分钟</option>
+  </select>
   <div class="overflow-menu" id="timebarOverflow" hidden><button class="btn" id="timebarOverflowBtn" type="button" aria-label="更多时间与周期" aria-expanded="false" aria-controls="timebarOverflowPanel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button><div class="overflow-panel" id="timebarOverflowPanel" role="group" aria-label="更多时间与周期"></div></div>
   <div class="range-custom-popover" id="customRangePopover" role="dialog" aria-label="自定义时间范围">
     <input id="customRangeStart" type="date" aria-label="开始日期" />
@@ -1919,6 +1928,10 @@ let kchart = null;
 let currentSymbol = "";
 let currentName = "";
 let currentInterval = "day";
+let lastNonMinuteInterval = "day";
+let selectedMinuteStep = null; // null keeps the 1D/5D quick defaults.
+const minuteChartCheckpoints = new Map();
+let minuteSessionCount = null; // A host-opened chart can span up to ten sessions.
 let currentRangeKey = "ytd";
 let customRangeStart = "";
 let customRangeEnd = "";
@@ -2734,7 +2747,9 @@ function saveWorkspacePreferences() {
       version: 12,
       symbol: currentSymbol || null,
       name: currentName || null,
-      interval: currentInterval,
+      interval: lastNonMinuteInterval,
+      minuteStep: selectedMinuteStep,
+      minuteSessionCount,
       rangeKey: currentRangeKey,
       customRangeStart,
       customRangeEnd,
@@ -2760,6 +2775,9 @@ function loadWorkspacePreferences() {
     const parsed = JSON.parse(window.localStorage?.getItem(WORKSPACE_STORAGE_KEY) || "null");
     if (!parsed || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(parsed.version)) return;
     if (["day", "week", "month", "quarter", "year"].includes(parsed.interval)) currentInterval = parsed.interval;
+    lastNonMinuteInterval = currentInterval;
+    selectedMinuteStep = validMinuteStep(parsed.minuteStep);
+    minuteSessionCount = Number.isInteger(parsed.minuteSessionCount) ? Math.max(1, Math.min(10, parsed.minuteSessionCount)) : null;
     if (parsed.rangeKey === "10d") currentRangeKey = "30d";
     else if (RANGE_PRESETS[parsed.rangeKey]) currentRangeKey = parsed.rangeKey;
     // v10 makes 今年 (YTD) the opening range again (and MA/VOL/MACD the
@@ -2824,7 +2842,7 @@ function loadWorkspacePreferences() {
       comparisonRestores = parsed.comparisons.filter((item) => item?.symbol).slice(0, MAX_COMPARISONS).map((item) => ({ symbol: String(item.symbol), name: String(item.name || item.symbol), visible: item.visible !== false }));
     }
     if (Array.isArray(parsed.userDrawings)) {
-      userDrawings = parsed.userDrawings.filter((item) => item?.symbol && item?.type && Array.isArray(item?.points)).slice(0, MAX_USER_DRAWINGS).map((item) => ({ id: String(item.id || `${item.type}:${item.symbol}`), symbol: String(item.symbol), type: String(item.type), name: String(item.name || "").slice(0, 32), points: item.points.slice(0, 2).map((point) => ({ time: Number(point.time), price: Number(point.price) })).filter((point) => Number.isFinite(point.time) && Number.isFinite(point.price)) })).filter((item) => item.points.length >= (item.type === "horizontal" ? 1 : 2));
+      userDrawings = parsed.userDrawings.filter((item) => item?.symbol && item?.type && Array.isArray(item?.points)).slice(0, MAX_USER_DRAWINGS).map((item) => ({ id: String(item.id || `${item.type}:${item.symbol}`), symbol: String(item.symbol), minuteStep: validMinuteStep(item.minuteStep), type: String(item.type), name: String(item.name || "").slice(0, 32), points: item.points.slice(0, 2).map((point) => ({ time: Number(point.time), price: Number(point.price) })).filter((point) => Number.isFinite(point.time) && Number.isFinite(point.price)) })).filter((item) => item.points.length >= (item.type === "horizontal" ? 1 : 2));
     }
     if (Array.isArray(parsed.customLevels)) customLevels = normalizeCustomLevels(parsed.customLevels);
     if (Array.isArray(parsed.analysisLevels)) analysisLevels = normalizeAutoLevels(parsed.analysisLevels);
@@ -3254,7 +3272,7 @@ function chartColors() {
 }
 function chartStyles() {
   const c = chartColors();
-  const intraday = isIntradayPresentation();
+  const intraday = isIntradayPresentation() && !selectedMinuteStep && isIntradayRange();
   const opening = Number(currentCandles[0]?.close);
   const latest = Number(currentCandles.at(-1)?.close);
   const intradayColor = Number.isFinite(opening) && Number.isFinite(latest) && latest < opening ? c.down : c.up;
@@ -3374,11 +3392,11 @@ function visibleCandles() {
 function captureChartContext(sourceSession) {
   const sourceInterval = typeof sourceCandleInterval === "string" ? sourceCandleInterval : currentInterval;
   const displayInterval = sourceInterval === "minute" ? "minute" : currentInterval;
-  // Intraday source bars can be shown while the disabled UI interval control still says day.
   const sourceStep = typeof sourceCandleIntervalValue === "undefined" ? null : sourceCandleIntervalValue;
   const intervalValue = displayInterval !== "minute" ? 1
     : Number.isInteger(sourceStep) && sourceStep >= 1 && sourceStep <= 240 ? sourceStep : null;
   const aligned = lastChartPayload?.symbol === currentSymbol && lastChartPayload?.interval === currentInterval
+    && (displayInterval !== "minute" || (lastChartPayload?.interval_value ?? null) === intervalValue)
     && (!lastChartPayload?.range_key || lastChartPayload.range_key === currentRangeKey);
   const state = activeSecurityTab !== "chart" ? "not_chart" : openingSymbol || currentCandles.length && !aligned
     ? "loading" : currentSymbol && currentCandles.length ? "ready" : "empty";
@@ -4926,7 +4944,7 @@ function snapshotCandle(candle) {
 }
 function selectionBannerMarkup(selection) {
   if (!selection) return "";
-  const intervalLabel = sourceCandleInterval === "minute" ? t("intraday") : t(currentInterval || "day");
+  const intervalLabel = sourceCandleInterval === "minute" ? minutePeriodLabel(sourceCandleIntervalValue) : t(currentInterval || "day");
   const name = currentName || currentSymbol || "K 线";
   const header = `<div class="selection-banner-header"><span class="selection-banner-title">${escapeHtml(name)}</span><span class="selection-banner-state">${escapeHtml(intervalLabel)}</span></div>`;
   if (selection.kind === "candle") {
@@ -6147,7 +6165,7 @@ function comparisonSessionKey(time, zone, minute) {
   return minute ? String(Number(time)) : comparisonDateKey(time, zone);
 }
 function comparisonLookup(series) {
-  const minute = isIntradayRange();
+  const minute = comparisonInterval() === "minute";
   const zone = comparisonTimezone(series);
   const cached = comparisonLookupCache.get(series.rows);
   if (cached?.zone === zone && cached.minute === minute) return cached.values;
@@ -6191,8 +6209,8 @@ function comparisonAlignedRows(primaryRows, series, primaryZone, minute, sharedB
   });
 }
 function comparisonBaseline(primaryRows = cropRowsForRange(currentCandles)) {
-  const minute = isIntradayRange();
-  const active = comparisonSeries.filter((series) => series.visible !== false && series.interval === comparisonInterval());
+  const minute = comparisonInterval() === "minute";
+  const active = comparisonSeries.filter((series) => series.visible !== false && series.periodKey === comparisonPeriodKey());
   const shared = comparisonSharedBase(primaryRows, active, exchangeTimezone, minute);
   return { minute, active, shared };
 }
@@ -6227,7 +6245,7 @@ function renderComparisonLegend(candle = crosshairCandle || currentCandles.at(-1
     }
     comparisonLegendStructureKey = structureKey;
   }
-  const minute = isIntradayRange();
+  const minute = comparisonInterval() === "minute";
   const key = candle ? comparisonSessionKey(candle.time, exchangeTimezone, minute) : "";
   const primary = legend.querySelector(".comparison-primary");
   const base = baseline.shared;
@@ -6242,7 +6260,7 @@ function renderComparisonLegend(candle = crosshairCandle || currentCandles.at(-1
     if (!item) return;
     item.setAttribute("aria-pressed", String(series.visible !== false));
     const aligned = comparisonAlignedRows(primaryRows, series, exchangeTimezone, minute, baseline.shared);
-    const latest = series.interval === comparisonInterval() && candle
+    const latest = series.periodKey === comparisonPeriodKey() && candle
       ? aligned.filter((point) => point && point.time <= candle.time).at(-1) : null;
     const raw = latest?.raw;
     const price = Number.isFinite(raw) ? formatTickerNumber(raw) : "--";
@@ -6263,14 +6281,14 @@ function drawComparisonLayer() {
     first: currentCandles[0]?.time,
     last: currentCandles.at(-1)?.time,
     range: currentRangeKey,
-    interval: comparisonInterval(),
+    periodKey: comparisonPeriodKey(),
     timezone: exchangeTimezone,
-    series: comparisonSeries.map((item) => ({ symbol: item.symbol, rows: item.rows, visible: item.visible, interval: item.interval, color: item.color })),
+    series: comparisonSeries.map((item) => ({ symbol: item.symbol, rows: item.rows, visible: item.visible, periodKey: item.periodKey, color: item.color })),
   };
   const previous = comparisonRenderState;
-  if (previous && previous.candles === nextState.candles && previous.first === nextState.first && previous.last === nextState.last && previous.range === nextState.range && previous.interval === nextState.interval && previous.timezone === nextState.timezone && previous.series.length === nextState.series.length && previous.series.every((item, index) => {
+  if (previous && previous.candles === nextState.candles && previous.first === nextState.first && previous.last === nextState.last && previous.range === nextState.range && previous.periodKey === nextState.periodKey && previous.timezone === nextState.timezone && previous.series.length === nextState.series.length && previous.series.every((item, index) => {
     const next = nextState.series[index];
-    return item.symbol === next.symbol && item.rows === next.rows && item.visible === next.visible && item.interval === next.interval && item.color === next.color;
+    return item.symbol === next.symbol && item.rows === next.rows && item.visible === next.visible && item.periodKey === next.periodKey && item.color === next.color;
   })) return;
   comparisonRenderState = nextState;
   for (const name of activeComparisonIndicators) {
@@ -6282,7 +6300,7 @@ function drawComparisonLayer() {
   const baseline = comparisonBaseline(primaryRows);
   const minute = baseline.minute;
   comparisonSeries.forEach((series, index) => {
-    if (series.visible === false || series.interval !== nextState.interval) return;
+    if (series.visible === false || series.periodKey !== nextState.periodKey) return;
     const aligned = comparisonAlignedRows(primaryRows, series, exchangeTimezone, minute, baseline.shared);
     if (aligned.filter(Boolean).length < 2) return;
     const map = Object.fromEntries(aligned.filter(Boolean).map((point) => [point.time * 1000, point.value]));
@@ -6311,19 +6329,28 @@ function renderComparisons() {
   drawComparisonLayer();
   refreshPercentAxis();
 }
-function comparisonInterval() { return isIntradayRange() ? "minute" : currentInterval; }
+function comparisonInterval() { return sourceCandleInterval === "minute" ? "minute" : currentInterval; }
+function comparisonPeriodKey() {
+  return comparisonInterval() === "minute"
+    ? `minute:${sourceCandleIntervalValue}:${intradaySessionCount()}:${currentAdjust}`
+    : comparisonInterval();
+}
 async function fetchComparisonSeries(symbol) {
   const interval = comparisonInterval();
+  const periodKey = comparisonPeriodKey();
   const intraday = interval === "minute";
   const tool = intraday || interval !== "day" ? "fetch_candles" : "fetch_comparison_candles";
   const args = intraday
-    ? { symbol, interval: "minute", interval_value: intradayIntervalValue(), session_count: intradaySessionCount(), limit: rangeFetchLimit(), adjust: "none" }
+    ? { symbol, interval: "minute", interval_value: sourceCandleIntervalValue, session_count: intradaySessionCount(), limit: Math.max(260, intradaySessionCount() * 240), adjust: currentAdjust }
     : interval === "day" ? { symbol, limit: Math.max(120, rangeFetchLimit()) }
       : { symbol, interval, limit: Math.max(120, rangeFetchLimit()), adjust: "none" };
   const result = await callMarketTool(tool, args);
   const data = result?.structuredContent || result || {};
   if (!data.ok || !Array.isArray(data.rows) || data.rows.length < 2) throw new Error(data.message || data.error || "comparison data unavailable");
-  return { rows: data.rows, name: data.name, symbol: data.symbol, exchange_timezone: data.exchange_timezone, interval, requestedLimit: args.limit };
+  if (intraday && (data.interval !== "minute" || data.interval_value !== args.interval_value || data.adjust !== args.adjust)) {
+    throw new Error(minutePeriodLabel(args.interval_value));
+  }
+  return { rows: data.rows, name: data.name, symbol: data.symbol, exchange_timezone: data.exchange_timezone, periodKey, requestedLimit: args.limit };
 }
 async function resolveComparisonInput(input) {
   const raw = String(input || "").trim();
@@ -6352,7 +6379,7 @@ async function addComparison(symbol, name = "", visible = true) {
     const normalized = resolved.symbol;
     if (normalized === currentSymbol || comparisonSeries.some((item) => item.symbol === normalized)) { finishActivityNotice(""); return; }
     const data = await fetchComparisonSeries(normalized);
-    comparisonSeries.push({ symbol: String(data.symbol || normalized), name: String(resolved.name || name || data.name || normalized), rows: data.rows, exchange_timezone: data.exchange_timezone, interval: data.interval, requestedLimit: data.requestedLimit, color: nextComparisonColor(), visible });
+    comparisonSeries.push({ symbol: String(data.symbol || normalized), name: String(resolved.name || name || data.name || normalized), rows: data.rows, exchange_timezone: data.exchange_timezone, periodKey: data.periodKey, requestedLimit: data.requestedLimit, color: nextComparisonColor(), visible });
     document.getElementById("compareSymbolInput").value = "";
     closeCompareSearchResults();
     renderComparisons();
@@ -6386,13 +6413,14 @@ function removeAllComparisons() {
 }
 async function refreshComparisonIntervals() {
   const interval = comparisonInterval();
-  const neededLimit = interval === "minute" ? rangeFetchLimit() : Math.max(120, rangeFetchLimit());
-  await Promise.all(comparisonSeries.filter((series) => series.interval !== interval || Number(series.requestedLimit || 0) < neededLimit).map(async (series) => {
+  const periodKey = comparisonPeriodKey();
+  const neededLimit = interval === "minute" ? Math.max(260, intradaySessionCount() * 240) : Math.max(120, rangeFetchLimit());
+  await Promise.all(comparisonSeries.filter((series) => series.periodKey !== periodKey || Number(series.requestedLimit || 0) < neededLimit).map(async (series) => {
     try {
       const data = await fetchComparisonSeries(series.symbol);
-      if (!comparisonSeries.includes(series) || interval !== comparisonInterval()) return;
+      if (!comparisonSeries.includes(series) || data.periodKey !== comparisonPeriodKey()) return;
       series.rows = data.rows;
-      series.interval = interval;
+      series.periodKey = data.periodKey;
       series.exchange_timezone = data.exchange_timezone;
       series.requestedLimit = data.requestedLimit;
       renderComparisons();
@@ -6403,7 +6431,10 @@ function restoreComparisons() {
   const queued = comparisonRestores.splice(0, MAX_COMPARISONS);
   for (const item of queued) addComparison(item.symbol, item.name, item.visible).catch(console.warn);
 }
-function activeUserDrawings() { return userDrawings.filter((item) => item.symbol === currentSymbol); }
+function activeUserDrawings() {
+  const step = sourceCandleInterval === "minute" ? sourceCandleIntervalValue : null;
+  return userDrawings.filter(item => item.symbol === currentSymbol && (item.minuteStep ?? null) === step);
+}
 function drawingLabel(drawing) { return drawing.name || t(`drawing${drawing.type[0].toUpperCase()}${drawing.type.slice(1)}`); }
 function clearUserDrawingVisuals() {
   try { kchart?.removeOverlay({ groupId: "userDrawings" }); } catch {}
@@ -6429,7 +6460,10 @@ function activeAutoLevels() {
     return true;
   });
 }
-function activeCustomLevels() { return customLevels.filter((item) => item && item.symbol === currentSymbol); }
+function activeCustomLevels() {
+  const step = currentInterval === "minute" ? sourceCandleIntervalValue : null;
+  return customLevels.filter(item => item?.symbol === currentSymbol && (item.minuteStep ?? null) === step);
+}
 function defaultAutoLabel(entry) {
   const side = String(entry.side || "support") === "resistance" ? "压力" : "支撑";
   let label = `${side} ${formatPrice(entry.price)}`;
@@ -6444,6 +6478,7 @@ function normalizeCustomLevels(items) {
     .map((item) => ({
       id: String(item.id || `${item.kind}:${item.symbol}:${Date.now()}`),
       symbol: String(item.symbol),
+      minuteStep: validMinuteStep(item.minuteStep),
       kind: item.kind === "line" ? "line" : "marker",
       price: Number(item.price),
       time: Number.isFinite(Number(item.time)) && Number(item.time) > 0 ? Number(item.time) : 0,
@@ -6515,7 +6550,8 @@ function levelPayloadFromForm(candle) {
   };
 }
 function addCustomLevelEntry(entry) {
-  customLevels = [...customLevels.filter((item) => item.id !== entry.id), entry].slice(-MAX_CUSTOM_LEVELS);
+  const minuteStep = currentInterval === "minute" ? sourceCandleIntervalValue : null;
+  customLevels = [...customLevels.filter((item) => item.id !== entry.id), { ...entry, minuteStep }].slice(-MAX_CUSTOM_LEVELS);
   renderLevelsPanel();
   drawLevelOverlays();
   saveWorkspacePreferences();
@@ -6612,7 +6648,8 @@ function cycleLevelColor(id) {
   saveWorkspacePreferences();
 }
 function clearCurrentCustomLevels(silent = false) {
-  customLevels = customLevels.filter((item) => item.symbol !== currentSymbol);
+  const active = new Set(activeCustomLevels());
+  customLevels = customLevels.filter(item => !active.has(item));
   renderLevelsPanel();
   drawLevelOverlays();
   saveWorkspacePreferences();
@@ -6652,7 +6689,7 @@ function closeClearPopover() {
   clearConfirmationScope = null;
   clearConfirmationInventory = null;
 }
-function currentClearScope() { return `${currentSymbol}|${currentInterval}|${currentAdjust}|${currentRangeKey}`; }
+function currentClearScope() { return `${currentSymbol}|${currentInterval}|${currentInterval === "minute" ? sourceCandleIntervalValue : ""}|${currentAdjust}|${currentRangeKey}`; }
 function chartClearInventory() {
   const state = captureChartContext(lastChartPayload?._live_chart_session || window.__DSH_KLINE_INITIAL_CHART_SESSION__);
   const ai = state.state === "ready" ? state.drawings.filter(item => item.origin === "ai" && item.interval === currentInterval) : [];
@@ -7072,7 +7109,7 @@ function finishDrawing(candle) {
     if (drawingMode !== "horizontal") { setChartStatus(t("drawingHintTwo")); return; }
   }
   const name = String(document.getElementById("drawingNameInput")?.value || "").trim().slice(0, 32);
-  const drawing = { id: `${currentSymbol}:${drawingMode}:${Date.now()}`, symbol: currentSymbol, type: drawingMode, name, points: drawingMode === "horizontal" ? [drawingDraft || point] : [drawingDraft, point] };
+  const drawing = { id: `${currentSymbol}:${drawingMode}:${Date.now()}`, symbol: currentSymbol, minuteStep: sourceCandleInterval === "minute" ? sourceCandleIntervalValue : null, type: drawingMode, name, points: drawingMode === "horizontal" ? [drawingDraft || point] : [drawingDraft, point] };
   userDrawings.push(drawing);
   userDrawings = userDrawings.slice(-MAX_USER_DRAWINGS);
   drawingMode = "";
@@ -7091,7 +7128,8 @@ function removeUserDrawing(id) {
   saveWorkspacePreferences();
 }
 function clearCurrentUserDrawings(silent = false) {
-  userDrawings = userDrawings.filter((item) => item.symbol !== currentSymbol);
+  const active = new Set(activeUserDrawings());
+  userDrawings = userDrawings.filter(item => !active.has(item));
   drawingMode = "";
   drawingDraft = null;
   setDrawingCaptureActive(false);
@@ -7106,7 +7144,7 @@ const workbenchState = { anchors: [], picking: false, replaceIndex: null, pendin
 let previewFocusBarSpace = null;
 let lastFocusedDrawing = null;
 const autoDrawingIds = new Map();
-function autoDrawingKey(type) { return `${currentSymbol}|${currentInterval}|${type}`; }
+function autoDrawingKey(type) { return `${currentSymbol}|${currentInterval}|${currentInterval === "minute" ? sourceCandleIntervalValue : ""}|${type}`; }
 let workbenchEditTimer = null;
 function scheduleWorkbenchEdit() {
   window.clearTimeout(workbenchEditTimer);
@@ -9370,6 +9408,7 @@ function applyLiveDrawingCommands(candidate, token) {
     drawAgentPatternGroupCommands(commands, true);
   };
   if (!kchart || !previous || openingSymbol || candidate.symbol !== currentSymbol
+    || previous.interval === "minute" && (candidate.interval !== "minute" || candidate.interval_value !== previous.interval_value)
     || !Array.isArray(candidate.chartCommands) || candidate.chartCommands.some(c => !ai.has(c.type))) {
     const error = new Error("当前图无法安全应用绘图指令"); error.rolledBack = true; throw error;
   }
@@ -9963,7 +10002,11 @@ async function applyChartCommands(payload) {
     comparisonSeries = directComparison.series
       .filter((item) => item && item.symbol && Array.isArray(item.rows) && item.rows.length >= 2)
       .slice(0, MAX_COMPARISONS)
-      .map((item, index) => ({ symbol: String(item.symbol), name: String(item.name || item.symbol), rows: item.rows, exchange_timezone: item.exchange_timezone, interval: item.interval || comparisonInterval(), requestedLimit: item.rows.length, color: COMPARISON_COLORS[index % COMPARISON_COLORS.length], visible: item.visible !== false }));
+      .map((item, index) => ({ symbol: String(item.symbol), name: String(item.name || item.symbol), rows: item.rows,
+        exchange_timezone: item.exchange_timezone, requestedLimit: item.rows.length,
+        periodKey: comparisonInterval() !== "minute" ? (item.interval || comparisonInterval())
+          : item.interval === "minute" && item.interval_value === sourceCandleIntervalValue ? comparisonPeriodKey() : null,
+        color: COMPARISON_COLORS[index % COMPARISON_COLORS.length], visible: item.visible !== false }));
     comparisonRestores = [];
     renderComparisons();
   }
@@ -10169,7 +10212,7 @@ function renderRangeStatsCard(data) {
   if (!card) return;
   const percent = (value) => Number.isFinite(Number(value)) ? `${Number(value) >= 0 ? "+" : ""}${Number(value).toFixed(2)}%` : "--";
   const tone = (value) => Number(value) > 0 ? "up" : Number(value) < 0 ? "down" : "";
-  const intervalLabel = sourceCandleInterval === "minute" ? t("intraday") : t(currentInterval || "day");
+  const intervalLabel = sourceCandleInterval === "minute" ? minutePeriodLabel(sourceCandleIntervalValue) : t(currentInterval || "day");
   const start = Number(data.start_time ?? rangePickStart?.time);
   const end = Number(data.end_time ?? rangePickEnd?.time);
   const item = (label, value, cls = "") => `<div class="selection-candle-value"><dt>${escapeHtml(label)}</dt><dd${cls ? ` class="${cls}"` : ""}>${escapeHtml(value)}</dd></div>`;
@@ -10214,6 +10257,12 @@ function showError(msg) {
   el.textContent = msg;
 }
 function dataFetchFailureDetail(error) {
+  if (error?.code === "minute_history_incomplete") return viewLanguage === "en"
+    ? "Fewer than five trading sessions are available for this interval. Try 1D."
+    : "该周期可用行情不足 5 个交易日，请尝试 1D。";
+  if (error?.code === "minute_period_unverified") return viewLanguage === "en"
+    ? "The source did not return enough verifiable bars for this minute interval."
+    : "当前数据源未提供足够的可验证分钟 K 线。";
   const code = String(error?.code || error?.error_code || "").toLowerCase();
   if (code === "free_index_unavailable") return t("freeIndexUnavailable");
   if (code === "free_stock_unavailable") return t("freeStockUnavailable");
@@ -10275,7 +10324,7 @@ function isIntradayKeyRequired(error) {
 async function retryLastDataFetch() {
   const request = lastDataFetchRequest;
   if (!request?.symbol || openingSymbol) return;
-  await openSymbol(request.symbol, request.name || request.symbol, { preserveOnFailure: Boolean(currentCandles.length) });
+  await openSymbol(request.symbol, request.name || request.symbol, request.options);
 }
 
 /* ---------- ranges, intervals and watchlist ---------- */
@@ -10328,19 +10377,25 @@ function isFtshareIntradayUnsupportedSymbol(symbol = currentSymbol) {
 function isFtshareIntradayUnavailable(symbol = currentSymbol, rangeKey = currentRangeKey) {
   return isIntradayRange(rangeKey) && isFtshareIntradayUnsupportedSymbol(symbol);
 }
-function isIntradayPresentation() { return sourceCandleInterval === "minute" && isIntradayRange(); }
-function intradayIntervalValue(key = currentRangeKey) { return key === "1d" ? 1 : 5; }
-function intradaySessionCount(key = currentRangeKey) { return key === "1d" ? 1 : 5; }
-function candleFetchArgs(symbol, { rangeKey = currentRangeKey, fullHistory = false } = {}) {
-  const intraday = isIntradayRange(rangeKey);
+function validMinuteStep(value) { return Number.isInteger(value) && value >= 1 && value <= 240 ? value : null; }
+function minutePeriodLabel(step, compact = false) {
+  return step ? (viewLanguage === "en" ? (compact ? `${step}m` : `${step} min`) : `${step}分钟`)
+    : viewLanguage === "en" ? "Minutes" : "分钟";
+}
+function isIntradayPresentation() { return sourceCandleInterval === "minute"; }
+function intradayIntervalValue(key = currentRangeKey) { return selectedMinuteStep ?? (key === "1d" ? 1 : 5); }
+function intradaySessionCount(key = currentRangeKey) { return key === "1d" ? 1 : key === "5d" ? 5 : minuteSessionCount || 5; }
+function candleFetchArgs(symbol, { rangeKey = currentRangeKey, fullHistory = false,
+  minuteStep = rangeKey === currentRangeKey ? selectedMinuteStep : null } = {}) {
+  const intraday = Boolean(minuteStep) || isIntradayRange(rangeKey);
   const request = {
     symbol: String(symbol || "").trim(),
     // Retain daily source bars for every non-intraday view. The app aggregates
     // them locally for week/month/quarter/year, which makes period switches
     // immediate and keeps all indicators on one aligned source series.
     interval: intraday ? "minute" : "day",
-    interval_value: intraday ? intradayIntervalValue(rangeKey) : 1,
-    limit: intraday ? rangeFetchLimit(rangeKey) : (fullHistory ? PREFETCH_DAILY_LIMIT : rangeFetchLimit(rangeKey)),
+    interval_value: intraday ? (minuteStep ?? (rangeKey === "1d" ? 1 : 5)) : 1,
+    limit: intraday ? (minuteStep ? Math.max(260, intradaySessionCount(rangeKey) * 240) : rangeFetchLimit(rangeKey)) : (fullHistory ? PREFETCH_DAILY_LIMIT : rangeFetchLimit(rangeKey)),
     adjust: currentAdjust,
   };
   if (intraday) request.session_count = intradaySessionCount(rangeKey);
@@ -10624,11 +10679,12 @@ function buildLocalChartPayload(rows, overrides = {}, indicatorResult = {}) {
   const previousRows = lastChartPayload?.chartCommands?.find(cmd => cmd.type === "SET_CANDLES")?.rows;
   if (lastChartPayload?.symbol && lastChartPayload?.interval && Array.isArray(previousRows)
     && lastChartPayload.chartCommands.some(cmd => ["DRAW_AGENT_SERIES_LINE", "DRAW_AGENT_PRICE_BAND", "DRAW_AGENT_PRICE_STICKS"].includes(cmd.type) && !cmd.row_hash)) {
-    legacySequenceRowHashes.set(`${lastChartPayload.symbol}|${lastChartPayload.interval}`, candleSequenceHash(previousRows));
+    legacySequenceRowHashes.set(`${lastChartPayload.symbol}|${lastChartPayload.interval}|${lastChartPayload.interval === "minute" ? lastChartPayload.interval_value : ""}`, candleSequenceHash(previousRows));
     if (legacySequenceRowHashes.size > 12) legacySequenceRowHashes.delete(legacySequenceRowHashes.keys().next().value);
   }
   const sequenceStillAligned = lastChartPayload?.symbol === (overrides.symbol || currentSymbol)
     && lastChartPayload?.interval === (overrides.interval || currentInterval)
+    && (currentInterval !== "minute" || lastChartPayload?.interval_value === sourceCandleIntervalValue)
     && Array.isArray(previousRows) && previousRows.length === chartRows.length
     && chartRows.every((row, index) => ["time", "open", "high", "low", "close", "volume"]
       .every(key => row[key] === previousRows[index][key]));
@@ -10638,21 +10694,25 @@ function buildLocalChartPayload(rows, overrides = {}, indicatorResult = {}) {
     && (cmd.interval !== (overrides.interval || currentInterval)
     || cmd.bar_count === chartRows.length && (cmd.row_hash
       ? cmd.row_hash === sequenceRowHash
-      : sequenceStillAligned || legacySequenceRowHashes.get(`${overrides.symbol || currentSymbol}|${overrides.interval || currentInterval}`) === sequenceRowHash));
+      : sequenceStillAligned || legacySequenceRowHashes.get(`${overrides.symbol || currentSymbol}|${overrides.interval || currentInterval}|${currentInterval === "minute" ? sourceCandleIntervalValue : ""}`) === sequenceRowHash));
   const contextRows = sourceRowsForCurrentInterval();
   const dataMeta = overrides.dataMeta || localChartDataMeta || { source: "mcp", updated_at: Math.floor(Date.now() / 1000), status: "delayed" };
   const sourceStep = typeof sourceCandleIntervalValue === "undefined" ? null : sourceCandleIntervalValue;
+  const inheritDrawingSession = lastChartPayload?.symbol === (overrides.symbol || currentSymbol)
+    && (currentInterval !== "minute" && lastChartPayload.interval !== "minute"
+      || currentInterval === lastChartPayload.interval && sourceStep === lastChartPayload.interval_value);
   return {
     local_render: true,
     calculation_engine: indicatorResult.calculation_engine,
-    _live_chart_session: lastChartPayload?.symbol === (overrides.symbol || currentSymbol) ? lastChartPayload._live_chart_session : undefined,
-    _live_application_pending: lastChartPayload?.symbol === (overrides.symbol || currentSymbol) ? lastChartPayload._live_application_pending : undefined,
+    _live_chart_session: inheritDrawingSession ? lastChartPayload._live_chart_session : undefined,
+    _live_application_pending: inheritDrawingSession ? lastChartPayload._live_application_pending : undefined,
     symbol: overrides.symbol || currentSymbol,
     name: overrides.name || currentName || currentSymbol,
     interval: overrides.interval || currentInterval,
     interval_value: sourceCandleInterval !== "minute" ? 1
       : Number.isInteger(sourceStep) && sourceStep >= 1 && sourceStep <= 240 ? sourceStep : null,
     range_key: currentRangeKey,
+    minute_session_count: sourceCandleInterval === "minute" ? minuteSessionCount : undefined,
     adjust: currentAdjust,
     fit_to_data: Boolean(overrides.fitToData),
     indicator_state_version: indicatorStateVersion,
@@ -10697,10 +10757,12 @@ async function renderCurrentViewLocally(options = {}) {
   const rows = rowsForCurrentView();
   if (rows.length < 2) throw new Error("数据不足以绘制所选时间范围");
   const sourceRows = sourceRowsForCurrentInterval();
-  const identity = [currentSymbol, currentInterval, currentRangeKey, currentAdjust, indicatorStateVersion].join("|");
+  const identity = () => [currentSymbol, currentInterval, currentRangeKey, currentAdjust, indicatorStateVersion,
+    currentInterval === "minute" ? sourceCandleIntervalValue : null].join("|");
+  const requestedView = identity();
   const indicatorResult = await requestTaIndicatorCommands(sourceRows);
   if (requestId !== localIndicatorRequestId
-    || identity !== [currentSymbol, currentInterval, currentRangeKey, currentAdjust, indicatorStateVersion].join("|")
+    || requestedView !== identity()
     || candleSequenceHash(sourceRowsForCurrentInterval()) !== indicatorResult.source_hash) return false;
   const payload = buildLocalChartPayload(rows, options, indicatorResult);
   await handleToolResult({ structuredContent: payload });
@@ -10752,12 +10814,22 @@ function syncTimeControls() {
     button.setAttribute("aria-disabled", String(unavailable));
     button.title = unavailable ? t("ftshareIntradayUnavailable") : "";
   });
+  const minute = document.getElementById("minuteInterval");
+  if (minute) {
+    const step = sourceCandleInterval === "minute" ? sourceCandleIntervalValue : null;
+    const steps = [...new Set([1, 5, 15, 20, 40, ...(step ? [step] : [])])].sort((a, b) => a - b);
+    minute.replaceChildren(new Option(minutePeriodLabel(null), "", false, !step),
+      ...steps.map(value => new Option(minutePeriodLabel(value, true), String(value), false, value === step)));
+    minute.options[0].disabled = true;
+    minute.setAttribute("aria-label", viewLanguage === "en" ? "Minute interval" : "分钟周期");
+    minute.classList.toggle("active", sourceCandleInterval === "minute");
+  }
   document.querySelectorAll("[data-interval]").forEach((button) => {
     const active = button.dataset.interval === currentInterval;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
-    button.disabled = isIntradayRange();
-    button.title = isIntradayRange() ? t("intradayUnavailable") : "";
+    button.disabled = false;
+    button.title = "";
   });
   queueOverflowLayout();
 }
@@ -10789,28 +10861,41 @@ async function setRange(key) {
     syncTimeControls();
     return;
   }
-  const switchingIntoIntraday = isIntradayRange(key) && !isIntradayRange(currentRangeKey);
-  const switchingOutOfIntraday = !isIntradayRange(key) && isIntradayRange(currentRangeKey);
-  if (switchingIntoIntraday) applyIntradayPresentationDefaults();
-  if (switchingOutOfIntraday) restorePreIntradayIndicators();
-  currentRangeKey = key;
   document.getElementById("customRangePopover")?.classList.remove("open");
+  if (currentSymbol && (isIntradayRange(key) || sourceCandleInterval === "minute")) {
+    await openSymbol(currentSymbol, currentName, {
+      rangeKey: key, minuteStep: isIntradayRange(key) ? selectedMinuteStep : null,
+      interval: lastNonMinuteInterval,
+    });
+    return;
+  }
+  currentRangeKey = key;
   syncTimeControls();
   saveWorkspacePreferences();
   if (!currentSymbol) return;
-  if (isIntradayRange() || sourceCandleInterval === "minute") {
-    await openSymbol(currentSymbol, currentName);
-  } else if (hasLocalRowsForRange(key)) {
-    await renderLocalChartWithFeedback();
-  } else {
-    await openSymbol(currentSymbol, currentName, { preserveOnFailure: true });
+  if (hasLocalRowsForRange(key)) await renderLocalChartWithFeedback();
+  else await openSymbol(currentSymbol, currentName, { preserveOnFailure: true });
+}
+async function setMinuteInterval(step) {
+  if (!validMinuteStep(step) || step === sourceCandleIntervalValue && sourceCandleInterval === "minute") return;
+  const rangeKey = isIntradayRange() || sourceCandleInterval === "minute" ? currentRangeKey : "5d";
+  if (currentSymbol) await openSymbol(currentSymbol, currentName, { rangeKey, minuteStep: step });
+  else {
+    selectedMinuteStep = step;
+    currentRangeKey = rangeKey;
+    saveWorkspacePreferences();
   }
 }
 async function setInterval(interval) {
-  if (isIntradayRange()) { setChartStatus(t("intradayUnavailable")); return; }
-  if (!new Set(["day", "week", "month", "quarter", "year"]).has(interval)) return;
-  if (currentInterval === interval) return;
-  currentInterval = interval;
+  if (!["day", "week", "month", "quarter", "year"].includes(interval)) return;
+  if (currentInterval === interval && sourceCandleInterval !== "minute") return;
+  if (currentSymbol && (sourceCandleInterval === "minute" || isIntradayRange())) {
+    await openSymbol(currentSymbol, currentName, {
+      rangeKey: isIntradayRange() ? "30d" : currentRangeKey, minuteStep: null, interval,
+    });
+    return;
+  }
+  currentInterval = lastNonMinuteInterval = interval;
   syncTimeControls();
   saveWorkspacePreferences();
   if (!currentSymbol) return;
@@ -11048,6 +11133,7 @@ function normalizeImportedDrawings(items) {
   return (Array.isArray(items) ? items : []).filter((item) => item && item.symbol && item.type && Array.isArray(item.points)).slice(0, MAX_USER_DRAWINGS).map((item) => ({
     id: String(item.id || `${item.type}:${item.symbol}`),
     symbol: normalizeSymbolInput(item.symbol),
+    minuteStep: validMinuteStep(item.minuteStep),
     type: String(item.type),
     name: String(item.name || "").slice(0, 32),
     points: item.points.slice(0, 2).map((point) => ({ time: Number(point.time), price: Number(point.price) })).filter((point) => Number.isFinite(point.time) && Number.isFinite(point.price)),
@@ -12920,10 +13006,9 @@ async function openTickerSymbolChart(symbol, name) {
     return;
   }
   setSecurityTab("chart");
-  if (isIntradayRange()) {
-    await setRange("1y");
-  }
-  await openSymbol(symbol, name);
+  const quickRange = isIntradayRange() && !selectedMinuteStep;
+  await openSymbol(symbol, name, quickRange && isFtshareIntradayUnsupportedSymbol(identity.symbol || symbol)
+    ? { rangeKey: "1y", minuteStep: null } : {});
 }
 async function openLauncherDefaultChart() {
   const launcher = window.__DSH_CHART_SESSION__ || {};
@@ -12949,7 +13034,7 @@ function renderWorkspaceTabs() {
   bar.hidden = workspaceTabs.length < 2;
   el.innerHTML = workspaceTabs.map((tab) => {
     const active = tab.id === activeWorkspaceTabId;
-    const timeLabel = `${rangeLabel(tab.rangeKey)} · ${tab.sourceInterval === "minute" ? t("intraday") : t(tab.interval || "day")}`;
+    const timeLabel = `${rangeLabel(tab.rangeKey)} · ${tab.sourceInterval === "minute" ? minutePeriodLabel(tab.sourceIntervalValue) : t(tab.interval || "day")}`;
     const label = `${tab.name || tab.symbol} · ${tab.symbol} · ${timeLabel}`;
     return `<div class="workspace-tab ${active ? "active" : ""}" role="presentation">` +
       `<button class="workspace-tab-select" type="button" role="tab" aria-selected="${active}" data-tab-id="${escapeHtml(tab.id)}" title="${escapeHtml(label)}">${escapeHtml(tab.name || tab.symbol)} <span class="muted">${escapeHtml(timeLabel)}</span></button>` +
@@ -12970,6 +13055,7 @@ function rememberWorkspaceTab(payload) {
     payload,
     sourceRows: sourceCandles.slice(),
     sourceInterval: sourceCandleInterval,
+    minuteStep: selectedMinuteStep, minuteSessionCount,
     sourceIntervalValue: typeof sourceCandleIntervalValue === "undefined" ? null : sourceCandleIntervalValue,
     sourceDataMeta: localChartDataMeta,
     workspace: currentSymbol === id ? securityWorkspaceData : (existing?.workspace || null),
@@ -13011,6 +13097,8 @@ function restoreWorkBuddyTabs(snapshots) {
 async function selectWorkspaceTab(id) {
   const tab = workspaceTabs.find((item) => item.id === id);
   if (!tab || tab.id === activeWorkspaceTabId) return;
+  symbolOpenRequestId += 1;
+  openingSymbol = false;
   clearRangePick();
   if (typeof window !== "undefined" && window.__FT_KLINE_APP__?.workBuddy) {
     const input = document.getElementById("symbolSearchInput");
@@ -13019,6 +13107,9 @@ async function selectWorkspaceTab(id) {
   activeWorkspaceTabId = tab.id;
   currentRangeKey = tab.rangeKey || currentRangeKey;
   currentInterval = tab.payload?.interval || currentInterval;
+  selectedMinuteStep = Object.hasOwn(tab, "minuteStep") ? tab.minuteStep
+    : tab.sourceInterval === "minute" ? validMinuteStep(tab.sourceIntervalValue) : null;
+  minuteSessionCount = tab.minuteSessionCount ?? tab.payload?.minute_session_count ?? null;
   currentAdjust = typeof tab.payload?.adjust === "string" ? tab.payload.adjust : "";
   if (Array.isArray(tab.sourceRows) && tab.sourceRows.length) sourceCandles = tab.sourceRows.slice();
   sourceCandleInterval = tab.sourceInterval || currentInterval;
@@ -13381,27 +13472,62 @@ async function searchSymbols(query) {
     }
   }
 }
+function viewDrawingCheckpointKey(payload) {
+  const meta = payload?.data_meta;
+  if (!payload?.symbol || !meta?.source || payload._live_application_pending) return "";
+  return JSON.stringify([payload.symbol, payload.interval, payload.interval_value ?? null,
+    payload.adjust, meta.source, meta.timestamp_convention, meta.volume_unit, meta.volume_adjustment,
+    meta.price_adjustment]);
+}
+function restoreMinuteChartCommands(previousPayload) {
+  const previousKey = viewDrawingCheckpointKey(previousPayload);
+  if (previousKey) {
+    minuteChartCheckpoints.delete(previousKey);
+    minuteChartCheckpoints.set(previousKey, previousPayload);
+    if (minuteChartCheckpoints.size > 16) minuteChartCheckpoints.delete(minuteChartCheckpoints.keys().next().value);
+  }
+  const key = viewDrawingCheckpointKey({ symbol: currentSymbol, interval: currentInterval,
+    interval_value: currentInterval === "minute" ? sourceCandleIntervalValue : 1,
+    adjust: currentAdjust, data_meta: localChartDataMeta });
+  const checkpoint = minuteChartCheckpoints.get(key);
+  const savedRows = checkpoint?.chartCommands?.find(cmd => cmd.type === "SET_CANDLES")?.rows;
+  const rows = rowsForCurrentView();
+  const sameRows = savedRows?.length === rows.length && candleSequenceHash(savedRows) === candleSequenceHash(rows);
+  rememberAnalysisCommands(sameRows ? checkpoint : { chartCommands: [] });
+}
 async function openSymbol(symbol, name, options = {}) {
   const identity = resolveSymbolIdentity(symbol, name);
   const requestedSymbol = identity.symbol || String(symbol || "").trim().toUpperCase();
   if (!requestedSymbol) return;
-  if (isFtshareIntradayUnavailable(requestedSymbol, currentRangeKey)) {
+  const rangeKey = options.rangeKey ?? currentRangeKey;
+  const minuteStep = Object.hasOwn(options, "minuteStep") ? options.minuteStep : selectedMinuteStep;
+  if (sourceCandleInterval === "minute" && !sourceCandleIntervalValue && !Object.hasOwn(options, "minuteStep")) {
+    showDataFetchError({code: "minute_period_unverified"}, null);
+    return false;
+  }
+  const candleRequest = candleFetchArgs(requestedSymbol, { rangeKey, minuteStep });
+  if (candleRequest.interval === "minute" && isFtshareIntradayUnsupportedSymbol(requestedSymbol)) {
     showFtshareIntradayUnavailable();
     syncTimeControls();
     return false;
   }
   const requestId = ++symbolOpenRequestId;
   const previousSymbol = String(currentSymbol || "").trim().toUpperCase();
+  const previousMinute = sourceCandleInterval === "minute";
+  const previousStep = sourceCandleIntervalValue;
+  const previousPayload = lastChartPayload;
+  const intraday = candleRequest.interval === "minute";
+  const loadingDetail = intraday ? `${t("fetchingData")} · ${minutePeriodLabel(candleRequest.interval_value)}` : t("fetchingData");
   openingSymbol = true;
+  localIndicatorRequestId += 1;
+  let rollback;
   closeSearchResults();
   setChartStatus(t("loading"));
   if (options.showLoading !== false) {
-    showChartLoading(t("fetchingData"));
-    showActivityNotice(t("fetchingData"));
+    showChartLoading(loadingDetail);
+    showActivityNotice(loadingDetail);
   }
   try {
-    const intraday = isIntradayRange();
-    const candleRequest = candleFetchArgs(requestedSymbol);
     let fetched = options.refresh ? null : freshPrefetchedCandle(candleRequest);
     if (!fetched && !options.refresh) {
       const pending = pendingCandlePrefetch(candleRequest);
@@ -13419,20 +13545,51 @@ async function openSymbol(symbol, name, options = {}) {
       });
     }
     if (window.__DSH_KLINE_DISPOSED__ || requestId !== symbolOpenRequestId) return;
+    if (intraday && (fetched.interval !== "minute" || fetched.interval_value !== candleRequest.interval_value
+      || candleRequest.adjust && fetched.adjust !== candleRequest.adjust)) {
+      throw Object.assign(new Error("minute interval mismatch"), { code: "minute_period_unverified" });
+    }
     const requestedSessions = Number(fetched.requested_sessions || fetched.requestedSessions || 0);
     const availableSessions = Number(fetched.available_sessions || fetched.availableSessions || 0);
     // Never leave the 5D control selected while the provider supplied only
     // one session. Reload the genuine 1D minute series instead of stretching
     // five-minute bars across a label that promises five days.
-    if (intraday && currentRangeKey === "5d" && requestedSessions > 1 && availableSessions < requestedSessions && !options.rangeFallbackFrom) {
-      currentRangeKey = "1d";
-      syncTimeControls();
+    if (intraday && rangeKey === "5d" && requestedSessions > 1 && availableSessions < requestedSessions && !options.rangeFallbackFrom) {
+      if (minuteStep) throw Object.assign(new Error("minute history incomplete"), { code: "minute_history_incomplete" });
       return await openSymbol(requestedSymbol, name, {
         ...options,
-        rangeFallbackFrom: "5D",
-        showLoading: false,
+        rangeKey: "1d", minuteStep: null, rangeFallbackFrom: "5D",
       });
     }
+    const previous = { symbol: currentSymbol, name: currentName, rangeKey: currentRangeKey, interval: currentInterval,
+      step: selectedMinuteStep, sessions: minuteSessionCount, rows: sourceCandles, sourceInterval: sourceCandleInterval,
+      sourceStep: sourceCandleIntervalValue, adjust: currentAdjust, meta: localChartDataMeta, payload: lastChartPayload };
+    rollback = () => {
+      currentSymbol = previous.symbol;
+      currentName = previous.name;
+      currentRangeKey = previous.rangeKey;
+      currentInterval = previous.interval;
+      selectedMinuteStep = previous.step;
+      minuteSessionCount = previous.sessions;
+      sourceCandles = previous.rows;
+      sourceCandleInterval = previous.sourceInterval;
+      sourceCandleIntervalValue = previous.sourceStep;
+      currentAdjust = previous.adjust;
+      localChartDataMeta = previous.meta;
+      if (previous.payload) rememberAnalysisCommands(previous.payload);
+      if (previousMinute !== intraday) {
+        if (previousMinute) applyIntradayPresentationDefaults();
+        else restorePreIntradayIndicators();
+      }
+      applyMarketPalette(currentSymbol);
+      syncTimeControls();
+    };
+    currentRangeKey = rangeKey;
+    selectedMinuteStep = intraday ? minuteStep : null;
+    minuteSessionCount = intraday ? candleRequest.session_count : null;
+    currentInterval = intraday ? "minute" : (options.interval || lastNonMinuteInterval);
+    if (intraday && !previousMinute) applyIntradayPresentationDefaults();
+    if (!intraday && previousMinute) restorePreIntradayIndicators();
     sourceCandles = fetched.rows.slice();
     sourceCandleInterval = String(fetched.interval || (intraday ? "minute" : currentInterval) || "day");
     sourceCandleIntervalValue = Number.isInteger(fetched.interval_value) && fetched.interval_value >= 1 && fetched.interval_value <= 240 ? fetched.interval_value : null;
@@ -13445,6 +13602,11 @@ async function openSymbol(symbol, name, options = {}) {
       market_status: fetched.market_status || "",
       exchange_timezone: fetched.exchange_timezone || "Asia/Shanghai",
       range_fallback: options.rangeFallbackFrom || "",
+      timestamp_convention: fetched.timestamp_convention,
+      source_interval_value: fetched.source_interval_value,
+      volume_unit: fetched.volume_unit,
+      volume_adjustment: fetched.volume_adjustment,
+      price_adjustment: fetched.price_adjustment,
     };
     currentSymbol = fetched.symbol || requestedSymbol;
     // The local directory result carries the human-readable name. Prefer it
@@ -13461,22 +13623,22 @@ async function openSymbol(symbol, name, options = {}) {
       securityIntelligenceData = remembered?.intelligence || null;
       securityIntelligenceLoading = Boolean(remembered?.intelligenceLoading);
       clearRangePick();
-      lastMarks = [];
-      lastLines = [];
-      lastHorizontalLines = [];
-      lastAgentTrendLines = [];
-      lastAgentChannels = [];
-      lastAgentRectangles = [];
-      lastAgentFibonacci = [];
-      lastAgentPolylines = [];
-      lastAgentAnnotations = [];
-      lastAgentSeriesLines = [];
-      lastAgentPriceBands = [];
-      lastAgentPriceSticks = [];
-      lastAgentPricePatterns = [];
-      lastAgentNineCounts = [];
     }
-    await renderCurrentViewLocally({ fitToData: true });
+    if (previousSymbol !== nextSymbol || previousMinute !== intraday || intraday && (
+      previousStep !== sourceCandleIntervalValue || previous.adjust !== currentAdjust
+      || previous.meta?.source !== localChartDataMeta.source)) {
+      clearRangePick();
+      currentSelection = null;
+      drawingDraft = null;
+      drawingMode = "";
+      setDrawingCaptureActive(false);
+      Object.assign(workbenchState, { anchors: [], picking: false, replaceIndex: null, selectedId: null });
+      workbenchInvalidate();
+      clearWorkbenchCandidate();
+      restoreMinuteChartCommands(previousPayload);
+    }
+    if (!await renderCurrentViewLocally({ fitToData: true }) || requestId !== symbolOpenRequestId) return;
+    rollback = null;
     clearDataFetchError();
     if (requestId === symbolOpenRequestId && options.showLoading !== false) {
       finishChartLoading(t("dataReady"));
@@ -13495,8 +13657,9 @@ async function openSymbol(symbol, name, options = {}) {
     return true;
   } catch (error) {
     if (window.__DSH_KLINE_DISPOSED__ || requestId !== symbolOpenRequestId) return;
+    if (rollback && lastChartPayload === previousPayload) rollback();
     const preserve = Boolean(options.preserveOnFailure) && currentSymbol === requestedSymbol && currentCandles.length;
-    const request = { symbol: requestedSymbol, name: name || currentName || requestedSymbol, rangeKey: currentRangeKey, interval: currentInterval };
+    const request = { symbol: requestedSymbol, name: name || currentName || requestedSymbol, options: { ...options, rangeKey, minuteStep } };
     showDataFetchError(error, request);
     if (preserve) {
       updateChartDataState({}, true);
@@ -13513,6 +13676,7 @@ async function openSymbol(symbol, name, options = {}) {
     if (requestId === symbolOpenRequestId) {
       openingSymbol = false;
       setChartStatus("");
+      window.__DSH_KLINE_REPORT_CONTEXT__?.();
     }
   }
 }
@@ -13576,7 +13740,17 @@ async function handleToolResult(result) {
     currentName = preferredSymbolName(structured.name, currentName, identity.name, currentSymbol);
     applyMarketPalette(currentSymbol);
     currentInterval = structured.interval || currentInterval;
+    if (currentInterval !== "minute") {
+      lastNonMinuteInterval = currentInterval;
+      if (structured.range_key && !isIntradayRange(structured.range_key)) selectedMinuteStep = null;
+    }
     currentRangeKey = structured.range_key || currentRangeKey;
+    if (!structured.local_render && !structured.drawing_only && sourceCandleInterval === "minute") {
+      selectedMinuteStep = sourceCandleIntervalValue;
+      const sessions = structured.minute_session_count ?? structured.session_count;
+      minuteSessionCount = Number.isInteger(sessions) ? Math.max(1, Math.min(10, sessions)) : null;
+      if (!structured.range_key) currentRangeKey = minuteSessionCount === 1 ? "1d" : minuteSessionCount === 5 ? "5d" : "custom";
+    }
     updateChartDataState(structured.data_meta || structured.dataMeta || { source: "mcp", updated_at: Math.floor(Date.now() / 1000) });
     syncTimeControls();
     // Sync provider-supplied state, but never let an older local render undo a
@@ -14635,6 +14809,11 @@ document.getElementById("timebar").addEventListener("click", (event) => {
 document.getElementById("chartZoomOutBtn").addEventListener("click", () => zoomChartViewport(-1));
 document.getElementById("chartZoomInBtn").addEventListener("click", () => zoomChartViewport(1));
 document.getElementById("customRangePopover").addEventListener("click", (event) => event.stopPropagation());
+document.getElementById("minuteInterval").addEventListener("change", (event) => {
+  const step = Number(event.target.value);
+  syncTimeControls();
+  setMinuteInterval(step).catch(console.warn);
+});
 document.getElementById("applyCustomRangeBtn").addEventListener("click", () => {
   const start = document.getElementById("customRangeStart")?.value || "";
   const end = document.getElementById("customRangeEnd")?.value || "";
@@ -14644,6 +14823,10 @@ document.getElementById("applyCustomRangeBtn").addEventListener("click", () => {
   }
   customRangeStart = start;
   customRangeEnd = end;
+  if (sourceCandleInterval === "minute") {
+    selectedMinuteStep = sourceCandleIntervalValue;
+    minuteSessionCount = intradaySessionCount();
+  }
   currentRangeKey = "custom";
   document.getElementById("customRangePopover").classList.remove("open");
   syncTimeControls();
