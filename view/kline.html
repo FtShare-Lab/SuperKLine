@@ -346,7 +346,12 @@
     position: absolute; z-index: 42; top: calc(100% + 5px); left: 12px; display: none; width: min(330px, calc(100vw - 28px));
     padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow);
   }
-  .range-custom-popover.open { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; }
+  .range-custom-popover.open { display: grid; gap: 8px; }
+  .range-custom-popover .window-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 105px); gap: 4px 8px; }
+  .range-custom-popover .window-field > span { grid-column: 1 / -1; }
+  .range-custom-popover .window-field:has(input[type=time][hidden]) input[type=date] { grid-column: 1 / -1; }
+  .range-custom-popover button { justify-self: end; }
+  .chart-window-summary { margin: 3px 0; font-size: 11px; color: var(--text-soft); }
   .range-custom-popover input { min-width: 0; height: 28px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-soft); color: var(--text); font: inherit; }
   .toolbar { position: relative; z-index: 35; padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
   .market-data-status { display: flex; align-items: center; gap: 7px; min-height: 27px; padding: 4px 12px; border-bottom: 1px solid var(--border); color: var(--text-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -1561,10 +1566,15 @@
   </select>
   <div class="overflow-menu" id="timebarOverflow" hidden><button class="btn" id="timebarOverflowBtn" type="button" aria-label="更多时间与周期" aria-expanded="false" aria-controls="timebarOverflowPanel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button><div class="overflow-panel" id="timebarOverflowPanel" role="group" aria-label="更多时间与周期"></div></div>
   <div class="range-custom-popover" id="customRangePopover" role="dialog" aria-label="自定义时间范围">
-    <input id="customRangeStart" type="date" aria-label="开始日期" />
-    <input id="customRangeEnd" type="date" aria-label="结束日期" />
+    <div class="window-field"><span id="windowStartLabel">开始</span><input id="customRangeStart" type="date" aria-label="开始日期" /><input id="customRangeStartTime" type="time" aria-label="开始时间" /></div>
+    <div class="window-field"><span id="windowEndLabel">结束</span><input id="customRangeEnd" type="date" aria-label="结束日期" /><input id="customRangeEndTime" type="time" aria-label="结束时间" /></div>
+    <div id="windowTimezone" class="muted"></div>
     <button class="btn primary" id="applyCustomRangeBtn" type="button">Apply</button>
   </div>
+</div>
+<div class="chart-window-summary" id="customWindowSummary" role="status" hidden>
+  <div id="customWindowRequested"></div>
+  <div id="customWindowBars"></div>
 </div>
 <div class="toolbar">
   <div class="toolbar-hint" id="toolbarHint">单击引用 K 线 · 再点选区间 · 点击标记引用分析</div>
@@ -1935,6 +1945,7 @@ let minuteSessionCount = null; // A host-opened chart can span up to ten session
 let currentRangeKey = "ytd";
 let customRangeStart = "";
 let customRangeEnd = "";
+let customWindow = null;
 let currentCandles = []; // [{time(close sec), open_time?(sec), session?, open, high, low, close, volume}]
 let sourceCandles = [];
 let sourceCandleInterval = "day";
@@ -2753,6 +2764,7 @@ function saveWorkspacePreferences() {
       rangeKey: currentRangeKey,
       customRangeStart,
       customRangeEnd,
+      customWindow,
       language: languagePreference,
       theme: userThemeOverride || "host",
       colorMode,
@@ -2786,6 +2798,7 @@ function loadWorkspacePreferences() {
     if (Number(parsed.version) < 10) currentRangeKey = "ytd";
     customRangeStart = typeof parsed.customRangeStart === "string" ? parsed.customRangeStart : "";
     customRangeEnd = typeof parsed.customRangeEnd === "string" ? parsed.customRangeEnd : "";
+    customWindow = currentRangeKey === "custom" ? normalizeCustomWindow(parsed.customWindow) : null;
     // v0.3.2 begins following DSH by default.  Older saved preferences did
     // not distinguish an explicit choice from their one-time browser default,
     // so migrate them to host-following instead of silently pinning either.
@@ -3999,8 +4012,22 @@ function chartSeriesValue(series, candle) {
 function renderChartWindow() {
   const row = document.getElementById("chartMetaWindow");
   if (!row) return;
+  const warmup = lastChartPayload?.data_meta?.chart_context?.warmup_bars;
+  if (lastChartPayload?.display_window) {
+    const labels = document.getElementById("customWindowBars");
+    if (labels) {
+      const first = currentCandles[0], last = currentCandles.at(-1);
+      const time = value => exchangeClockValue(value).slice(0, 16).replace("T", " ");
+      const en = viewLanguage === "en";
+      const text = lastChartPayload.interval === "minute" && first?.open_time && last?.time
+        ? `${en ? "First bar open" : "首根开盘"} ${time(first.open_time)} · ${en ? "Last bar close" : "末根收盘"} ${time(last.time)}` : "";
+      if (labels.textContent !== text) labels.textContent = text;
+    }
+  }
+  const history = Number.isInteger(warmup) && warmup > 0
+    ? (viewLanguage === "zh" ? ` · 指标使用 ${warmup} 根前置 K 线` : ` · ${warmup} earlier bars used for indicators`) : "";
   row.textContent = currentCandles.length
-    ? `${viewLanguage === "zh" ? `图表数据：${currentCandles.length} 根` : `Chart data: ${currentCandles.length} bars`} · ${fmtCandleTimestamp(currentCandles[0])} — ${fmtCandleTimestamp(currentCandles.at(-1))}`
+    ? `${viewLanguage === "zh" ? `图表数据：${currentCandles.length} 根` : `Chart data: ${currentCandles.length} bars`} · ${fmtCandleTimestamp(currentCandles[0])} — ${fmtCandleTimestamp(currentCandles.at(-1))}${history}`
     : "";
   // Keep the loaded range available on hover without spending a permanent row above the chart.
   row.hidden = true;
@@ -4909,6 +4936,8 @@ function colorFor(name) {
 }
 function nearestCandle(tSec) {
   if (!currentCandles.length) return null;
+  if (currentRangeKey === "custom" && typeof customWindow !== "undefined" && customWindow)
+    return currentCandles.find(row => Number(row.time) === tSec) || null;
   let best = currentCandles[0], bestDt = Math.abs(Number(best.time) - tSec);
   for (const c of currentCandles) {
     const dt = Math.abs(Number(c.time) - tSec);
@@ -6332,7 +6361,7 @@ function renderComparisons() {
 function comparisonInterval() { return sourceCandleInterval === "minute" ? "minute" : currentInterval; }
 function comparisonPeriodKey() {
   return comparisonInterval() === "minute"
-    ? `minute:${sourceCandleIntervalValue}:${intradaySessionCount()}:${currentAdjust}`
+    ? `minute:${sourceCandleIntervalValue}:${intradaySessionCount()}:${currentAdjust}:${activeCustomWindow()?.end_date || ""}`
     : comparisonInterval();
 }
 async function fetchComparisonSeries(symbol) {
@@ -6341,13 +6370,14 @@ async function fetchComparisonSeries(symbol) {
   const intraday = interval === "minute";
   const tool = intraday || interval !== "day" ? "fetch_candles" : "fetch_comparison_candles";
   const args = intraday
-    ? { symbol, interval: "minute", interval_value: sourceCandleIntervalValue, session_count: intradaySessionCount(), limit: Math.max(260, intradaySessionCount() * 240), adjust: currentAdjust }
+    ? candleFetchArgs(symbol, { minuteStep: sourceCandleIntervalValue, window: activeCustomWindow() })
     : interval === "day" ? { symbol, limit: Math.max(120, rangeFetchLimit()) }
       : { symbol, interval, limit: Math.max(120, rangeFetchLimit()), adjust: "none" };
   const result = await callMarketTool(tool, args);
   const data = result?.structuredContent || result || {};
   if (!data.ok || !Array.isArray(data.rows) || data.rows.length < 2) throw new Error(data.message || data.error || "comparison data unavailable");
-  if (intraday && (data.interval !== "minute" || data.interval_value !== args.interval_value || data.adjust !== args.adjust)) {
+  if (intraday && (data.interval !== "minute" || data.interval_value !== args.interval_value || data.adjust !== args.adjust
+    || args.history_end_date && data.history_end_date !== args.history_end_date)) {
     throw new Error(minutePeriodLabel(args.interval_value));
   }
   return { rows: data.rows, name: data.name, symbol: data.symbol, exchange_timezone: data.exchange_timezone, periodKey, requestedLimit: args.limit };
@@ -10257,6 +10287,12 @@ function showError(msg) {
   el.textContent = msg;
 }
 function dataFetchFailureDetail(error) {
+  if (error?.code === "custom_window_unavailable") return viewLanguage === "en"
+    ? "The source does not cover both dates in the requested window. Choose dates with available trading data."
+    : "当前数据源无法覆盖所选窗口的两个日期，请选择有行情的交易日。";
+  if (error?.code === "custom_window_empty") return viewLanguage === "en"
+    ? "The requested window contains fewer than two complete candles at this interval."
+    : "所选窗口内当前周期的完整 K 线不足两根。";
   if (error?.code === "minute_history_incomplete") return viewLanguage === "en"
     ? "Fewer than five trading sessions are available for this interval. Try 1D."
     : "该周期可用行情不足 5 个交易日，请尝试 1D。";
@@ -10333,18 +10369,97 @@ function rangeLabel(key = currentRangeKey) {
   if (key === "custom") return t("custom");
   return t(RANGE_PRESETS[key]?.labelKey || "range1y");
 }
-function dateInputValue(timestamp) {
+function exchangeClockValue(timestamp, zone = exchangeTimezone) {
   if (!Number.isFinite(Number(timestamp))) return "";
-  const date = new Date(Number(timestamp) * 1000);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  try {
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    });
+    const parts = Object.fromEntries(formatter.formatToParts(new Date(Number(timestamp) * 1000))
+      .map(part => [part.type, part.value]));
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+  } catch { return ""; }
 }
-function dateInputTimestamp(value, endOfDay = false) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return null;
-  const suffix = endOfDay ? "T23:59:59" : "T00:00:00";
-  const stamp = new Date(`${value}${suffix}`).getTime();
-  return Number.isFinite(stamp) ? Math.floor(stamp / 1000) : null;
+function dateInputValue(timestamp, zone = exchangeTimezone) {
+  return exchangeClockValue(timestamp, zone).slice(0, 10);
+}
+function dateInputTimestamp(day, endOfDay = false, clock = "", zone = exchangeTimezone) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || "")) || clock && !/^\d{2}:\d{2}$/.test(clock)) return null;
+  const wallTime = `${day}T${clock ? `${clock}:00` : endOfDay ? "23:59:59" : "00:00:00"}`;
+  const stamp = Date.parse(wallTime + "Z");
+  if (!Number.isFinite(stamp) || new Date(stamp).toISOString().slice(0, 19) !== wallTime) return null;
+  // Round-trip both offsets around DST transitions. Overlapping and skipped
+  // wall times are ambiguous or invalid and must not pick an arbitrary bar.
+  const matches = new Set();
+  for (const delta of [-86400, 86400]) {
+    const sample = stamp / 1000 + delta;
+    const parsed = Date.parse(exchangeClockValue(sample, zone) + "Z") / 1000;
+    const candidate = stamp / 1000 - (parsed - sample);
+    if (exchangeClockValue(candidate, zone) === wallTime) matches.add(candidate);
+  }
+  return matches.size === 1 ? matches.values().next().value : null;
+}
+function normalizeCustomWindow(value) {
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  if (!date.test(value?.start_date || "") || !date.test(value?.end_date || "")) return null;
+  if ([value.start_time, value.end_time].some(clock => clock && !time.test(clock))) return null;
+  return { start_date: value.start_date, end_date: value.end_date,
+    start_time: value.start_time || "", end_time: value.end_time || "" };
+}
+function customWindowBounds(window, minute, zone = exchangeTimezone) {
+  const start = dateInputTimestamp(window.start_date, false, minute ? window.start_time : "", zone);
+  const end = dateInputTimestamp(window.end_date, true, minute ? window.end_time : "", zone);
+  return start != null && end != null && start <= end ? { start, end } : null;
+}
+function rowsInCustomWindow(rows, window, minute, zone = exchangeTimezone) {
+  const bounds = customWindowBounds(window, minute, zone);
+  if (!bounds) return [];
+  const timed = minute && Boolean(window.start_time || window.end_time);
+  return rows.filter(row => {
+    const close = Number(row.time);
+    const open = Number(row.open_time);
+    if (!timed) return close >= bounds.start && close <= bounds.end;
+    return open > 0 && open < close && open >= bounds.start && close <= bounds.end;
+  });
+}
+function customWindowCoverage(rows, window, zone) {
+  const first = dateInputValue(rows[0]?.time, zone), last = dateInputValue(rows.at(-1)?.time, zone);
+  return first && first <= window.start_date && last >= window.end_date;
+}
+function activeCustomWindow() {
+  return currentRangeKey === "custom" ? customWindow : null;
+}
+function renderCustomWindowControls(fill = false) {
+  const en = viewLanguage === "en";
+  const minute = sourceCandleInterval === "minute";
+  const first = currentCandles[0], last = currentCandles.at(-1);
+  const window = activeCustomWindow();
+  const values = {
+    customRangeStart: window?.start_date || dateInputValue(first?.time),
+    customRangeEnd: window?.end_date || dateInputValue(last?.time),
+    customRangeStartTime: window?.start_time ?? "",
+    customRangeEndTime: window?.end_time ?? "",
+  };
+  const names = en ? ["Start date", "End date", "Start time", "End time"] : ["开始日期", "结束日期", "开始时间", "结束时间"];
+  Object.entries(values).forEach(([id, value], index) => {
+    const input = document.getElementById(id);
+    if (fill) input.value = value;
+    input.hidden = index >= 2 && !minute;
+    input.setAttribute("aria-label", names[index]);
+  });
+  document.getElementById("windowStartLabel").textContent = en ? "Start" : "开始";
+  document.getElementById("windowEndLabel").textContent = en ? "End" : "结束";
+  document.getElementById("windowTimezone").textContent = exchangeTimezone;
+  document.getElementById("customRangePopover").setAttribute("aria-label", en ? "Custom time window" : "自定义时间窗口");
+  const summary = document.getElementById("customWindowSummary");
+  summary.hidden = !window;
+  if (window) {
+    const start = minute && window.start_time ? `${window.start_date} ${window.start_time}` : window.start_date;
+    const end = minute && window.end_time ? `${window.end_date} ${window.end_time}` : window.end_date;
+    document.getElementById("customWindowRequested").textContent = `${start} — ${end} · ${exchangeTimezone}`;
+  }
 }
 function rangeDisplayLimit(key = currentRangeKey) {
   if (key === "1d") return 250;
@@ -10386,7 +10501,7 @@ function isIntradayPresentation() { return sourceCandleInterval === "minute"; }
 function intradayIntervalValue(key = currentRangeKey) { return selectedMinuteStep ?? (key === "1d" ? 1 : 5); }
 function intradaySessionCount(key = currentRangeKey) { return key === "1d" ? 1 : key === "5d" ? 5 : minuteSessionCount || 5; }
 function candleFetchArgs(symbol, { rangeKey = currentRangeKey, fullHistory = false,
-  minuteStep = rangeKey === currentRangeKey ? selectedMinuteStep : null } = {}) {
+  minuteStep = rangeKey === currentRangeKey ? selectedMinuteStep : null, window = null } = {}) {
   const intraday = Boolean(minuteStep) || isIntradayRange(rangeKey);
   const request = {
     symbol: String(symbol || "").trim(),
@@ -10398,7 +10513,16 @@ function candleFetchArgs(symbol, { rangeKey = currentRangeKey, fullHistory = fal
     limit: intraday ? (minuteStep ? Math.max(260, intradaySessionCount(rangeKey) * 240) : rangeFetchLimit(rangeKey)) : (fullHistory ? PREFETCH_DAILY_LIMIT : rangeFetchLimit(rangeKey)),
     adjust: currentAdjust,
   };
-  if (intraday) request.session_count = intradaySessionCount(rangeKey);
+  if (intraday) {
+    request.session_count = window ? 10 : intradaySessionCount(rangeKey);
+    if (window) {
+      request.history_end_date = window.end_date;
+      request.limit = 2400;
+    }
+  } else if (window) {
+    const first = Date.parse(window.start_date + "T00:00:00Z");
+    request.limit = Math.max(request.limit, Math.min(4000, Math.ceil((Date.now() - first) / 86400000) + INDICATOR_HISTORY_BUFFER_DAYS));
+  }
   return request;
 }
 function candleRequestMatches(candidate, request) {
@@ -10406,6 +10530,7 @@ function candleRequestMatches(candidate, request) {
     && String(candidate?.interval || "").toLowerCase() === String(request?.interval || "").toLowerCase()
     && Number(candidate?.interval_value || 1) === Number(request?.interval_value || 1)
     && Number(candidate?.session_count || 0) === Number(request?.session_count || 0)
+    && (candidate?.history_end_date || "") === (request?.history_end_date || "")
     && String(candidate?.adjust || "none").toLowerCase() === String(request?.adjust || "none").toLowerCase()
     && Number(candidate?.limit || 0) >= Number(request?.limit || 0);
 }
@@ -10429,7 +10554,7 @@ function pendingCandlePrefetch(request) {
   return best?.promise || null;
 }
 function candlePrefetchKey(request) {
-  return [request.symbol, request.interval, request.interval_value || 1, request.session_count || 0, request.limit, request.adjust || "none"]
+  return [request.symbol, request.interval, request.interval_value || 1, request.session_count || 0, request.history_end_date || "", request.limit, request.adjust || "none"]
     .map((value) => String(value).toUpperCase()).join("|");
 }
 async function prefetchCandleData(request) {
@@ -10558,6 +10683,8 @@ function restorePreIntradayIndicators() {
 function cropRowsForRange(rows) {
   const source = Array.isArray(rows) ? rows.slice() : [];
   if (!source.length) return source;
+  if (currentRangeKey === "custom" && typeof customWindow !== "undefined" && customWindow)
+    return rowsInCustomWindow(source, customWindow, sourceCandleInterval === "minute");
   if (sourceCandleInterval === "minute" && isIntradayRange()) return source;
   if (["5d", "10d", "30d"].includes(currentRangeKey) && currentInterval === "day") {
     return source.slice(-Number(currentRangeKey.replace("d", "")));
@@ -10671,7 +10798,8 @@ function rowsForCurrentView() {
   // Sequence values are indexed by the immutable SET_CANDLES basis. A shorter
   // range is viewport-only while that exact basis is still available; changed
   // OHLCV never inherits old values merely because timestamps overlap.
-  return windowRows.length < rows.length && hasAlignedSequenceBasis(rows) ? rows : windowRows;
+  return currentRangeKey === "custom" && typeof customWindow !== "undefined" && customWindow ? windowRows
+    : windowRows.length < rows.length && hasAlignedSequenceBasis(rows) ? rows : windowRows;
 }
 function buildLocalChartPayload(rows, overrides = {}, indicatorResult = {}) {
   const chartRows = Array.isArray(rows) ? rows : [];
@@ -10695,7 +10823,7 @@ function buildLocalChartPayload(rows, overrides = {}, indicatorResult = {}) {
     || cmd.bar_count === chartRows.length && (cmd.row_hash
       ? cmd.row_hash === sequenceRowHash
       : sequenceStillAligned || legacySequenceRowHashes.get(`${overrides.symbol || currentSymbol}|${overrides.interval || currentInterval}|${currentInterval === "minute" ? sourceCandleIntervalValue : ""}`) === sequenceRowHash));
-  const contextRows = sourceRowsForCurrentInterval();
+  const contextRows = overrides.calculationRows || sourceRowsForCurrentInterval();
   const dataMeta = overrides.dataMeta || localChartDataMeta || { source: "mcp", updated_at: Math.floor(Date.now() / 1000), status: "delayed" };
   const sourceStep = typeof sourceCandleIntervalValue === "undefined" ? null : sourceCandleIntervalValue;
   const inheritDrawingSession = lastChartPayload?.symbol === (overrides.symbol || currentSymbol)
@@ -10712,6 +10840,7 @@ function buildLocalChartPayload(rows, overrides = {}, indicatorResult = {}) {
     interval_value: sourceCandleInterval !== "minute" ? 1
       : Number.isInteger(sourceStep) && sourceStep >= 1 && sourceStep <= 240 ? sourceStep : null,
     range_key: currentRangeKey,
+    display_window: currentRangeKey === "custom" && typeof customWindow !== "undefined" ? customWindow : undefined,
     minute_session_count: sourceCandleInterval === "minute" ? minuteSessionCount : undefined,
     adjust: currentAdjust,
     fit_to_data: Boolean(overrides.fitToData),
@@ -10728,7 +10857,9 @@ function buildLocalChartPayload(rows, overrides = {}, indicatorResult = {}) {
         start_time: Number(contextRows[0]?.time),
         end_time: Number(contextRows.at(-1)?.time),
         bars: contextRows.length,
-        warmup_days: INDICATOR_HISTORY_BUFFER_DAYS,
+        ...(currentRangeKey === "custom" && typeof customWindow !== "undefined" && customWindow
+          ? { warmup_bars: contextRows.length - analysisRows.length }
+          : { warmup_days: INDICATOR_HISTORY_BUFFER_DAYS }),
       },
     },
     chartCommands: [
@@ -10756,15 +10887,21 @@ async function renderCurrentViewLocally(options = {}) {
   const requestId = ++localIndicatorRequestId;
   const rows = rowsForCurrentView();
   if (rows.length < 2) throw new Error("数据不足以绘制所选时间范围");
-  const sourceRows = sourceRowsForCurrentInterval();
+  const hasWindow = currentRangeKey === "custom" && typeof customWindow !== "undefined" && customWindow;
+  const calculationBasis = () => {
+    const source = sourceRowsForCurrentInterval();
+    return hasWindow ? source.filter(row => row.time <= rows.at(-1).time) : source;
+  };
+  const sourceRows = calculationBasis();
   const identity = () => [currentSymbol, currentInterval, currentRangeKey, currentAdjust, indicatorStateVersion,
-    currentInterval === "minute" ? sourceCandleIntervalValue : null].join("|");
+    currentInterval === "minute" ? sourceCandleIntervalValue : null,
+    typeof customWindow !== "undefined" ? JSON.stringify(customWindow) : ""].join("|");
   const requestedView = identity();
   const indicatorResult = await requestTaIndicatorCommands(sourceRows);
   if (requestId !== localIndicatorRequestId
     || requestedView !== identity()
-    || candleSequenceHash(sourceRowsForCurrentInterval()) !== indicatorResult.source_hash) return false;
-  const payload = buildLocalChartPayload(rows, options, indicatorResult);
+    || candleSequenceHash(calculationBasis()) !== indicatorResult.source_hash) return false;
+  const payload = buildLocalChartPayload(rows, { ...options, calculationRows: sourceRows }, indicatorResult);
   await handleToolResult({ structuredContent: payload });
   if (requestId === localIndicatorRequestId) await syncRenderedChartView(payload);
   return true;
@@ -10831,6 +10968,7 @@ function syncTimeControls() {
     button.disabled = false;
     button.title = "";
   });
+  if (document.getElementById("customWindowSummary")) renderCustomWindowControls();
   queueOverflowLayout();
 }
 function hasLocalRowsForRange(key) {
@@ -10850,10 +10988,7 @@ async function setRange(key) {
   if (key === "custom") {
     const popover = document.getElementById("customRangePopover");
     popover?.classList.toggle("open");
-    if (!customRangeStart && currentCandles.length) {
-      document.getElementById("customRangeStart").value = dateInputValue(currentCandles[0]?.time);
-      document.getElementById("customRangeEnd").value = dateInputValue(currentCandles[currentCandles.length - 1]?.time);
-    }
+    if (popover?.classList.contains("open")) renderCustomWindowControls(true);
     return;
   }
   if (isFtshareIntradayUnavailable(currentSymbol, key)) {
@@ -10870,6 +11005,7 @@ async function setRange(key) {
     return;
   }
   currentRangeKey = key;
+  if (typeof customWindow !== "undefined") customWindow = null;
   syncTimeControls();
   saveWorkspacePreferences();
   if (!currentSymbol) return;
@@ -10878,7 +11014,7 @@ async function setRange(key) {
 }
 async function setMinuteInterval(step) {
   if (!validMinuteStep(step) || step === sourceCandleIntervalValue && sourceCandleInterval === "minute") return;
-  const rangeKey = isIntradayRange() || sourceCandleInterval === "minute" ? currentRangeKey : "5d";
+  const rangeKey = isIntradayRange() || sourceCandleInterval === "minute" || activeCustomWindow() ? currentRangeKey : "5d";
   if (currentSymbol) await openSymbol(currentSymbol, currentName, { rangeKey, minuteStep: step });
   else {
     selectedMinuteStep = step;
@@ -10889,7 +11025,7 @@ async function setMinuteInterval(step) {
 async function setInterval(interval) {
   if (!["day", "week", "month", "quarter", "year"].includes(interval)) return;
   if (currentInterval === interval && sourceCandleInterval !== "minute") return;
-  if (currentSymbol && (sourceCandleInterval === "minute" || isIntradayRange())) {
+  if (currentSymbol && (sourceCandleInterval === "minute" || isIntradayRange() || activeCustomWindow())) {
     await openSymbol(currentSymbol, currentName, {
       rangeKey: isIntradayRange() ? "30d" : currentRangeKey, minuteStep: null, interval,
     });
@@ -13106,6 +13242,7 @@ async function selectWorkspaceTab(id) {
   }
   activeWorkspaceTabId = tab.id;
   currentRangeKey = tab.rangeKey || currentRangeKey;
+  if (typeof customWindow !== "undefined") customWindow = normalizeCustomWindow(tab.payload?.display_window);
   currentInterval = tab.payload?.interval || currentInterval;
   selectedMinuteStep = Object.hasOwn(tab, "minuteStep") ? tab.minuteStep
     : tab.sourceInterval === "minute" ? validMinuteStep(tab.sourceIntervalValue) : null;
@@ -13500,12 +13637,13 @@ async function openSymbol(symbol, name, options = {}) {
   const requestedSymbol = identity.symbol || String(symbol || "").trim().toUpperCase();
   if (!requestedSymbol) return;
   const rangeKey = options.rangeKey ?? currentRangeKey;
+  const displayWindow = rangeKey === "custom" ? (options.displayWindow ?? customWindow) : null;
   const minuteStep = Object.hasOwn(options, "minuteStep") ? options.minuteStep : selectedMinuteStep;
   if (sourceCandleInterval === "minute" && !sourceCandleIntervalValue && !Object.hasOwn(options, "minuteStep")) {
     showDataFetchError({code: "minute_period_unverified"}, null);
     return false;
   }
-  const candleRequest = candleFetchArgs(requestedSymbol, { rangeKey, minuteStep });
+  const candleRequest = candleFetchArgs(requestedSymbol, { rangeKey, minuteStep, window: displayWindow });
   if (candleRequest.interval === "minute" && isFtshareIntradayUnsupportedSymbol(requestedSymbol)) {
     showFtshareIntradayUnavailable();
     syncTimeControls();
@@ -13528,7 +13666,18 @@ async function openSymbol(symbol, name, options = {}) {
     showActivityNotice(loadingDetail);
   }
   try {
-    let fetched = options.refresh ? null : freshPrefetchedCandle(candleRequest);
+    // Browsing a window already covered by this source does not require a
+    // provider round trip. Refresh always asks for the same anchored dates.
+    const local = displayWindow && !options.refresh && requestedSymbol === previousSymbol
+      && candleRequest.interval === sourceCandleInterval && (!intraday || previousStep === candleRequest.interval_value)
+      && (!previousPayload?.display_window || sourceCandles.length > currentCandles.length
+        || JSON.stringify(previousPayload.display_window) === JSON.stringify(displayWindow))
+      && customWindowCoverage(sourceCandles, displayWindow, exchangeTimezone)
+      && rowsInCustomWindow(sourceCandles, displayWindow, intraday, exchangeTimezone).length >= 2;
+    let fetched = local ? { ...localChartDataMeta, ok: true, rows: sourceCandles,
+      symbol: currentSymbol, name: currentName, interval: sourceCandleInterval,
+      interval_value: sourceCandleIntervalValue, adjust: currentAdjust, exchange_timezone: exchangeTimezone }
+      : options.refresh ? null : freshPrefetchedCandle(candleRequest);
     if (!fetched && !options.refresh) {
       const pending = pendingCandlePrefetch(candleRequest);
       if (pending) await pending;
@@ -13549,6 +13698,16 @@ async function openSymbol(symbol, name, options = {}) {
       || candleRequest.adjust && fetched.adjust !== candleRequest.adjust)) {
       throw Object.assign(new Error("minute interval mismatch"), { code: "minute_period_unverified" });
     }
+    const fetchedZone = fetched.exchange_timezone || exchangeTimezone;
+    if (displayWindow) {
+      if (!customWindowCoverage(fetched.rows, displayWindow, fetchedZone)
+        || (!local && intraday && fetched.history_end_date !== displayWindow.end_date)) {
+        throw Object.assign(new Error("history window unavailable"), { code: "custom_window_unavailable" });
+      }
+      if (rowsInCustomWindow(fetched.rows, displayWindow, intraday, fetchedZone).length < 2) {
+        throw Object.assign(new Error("fewer than two bars in requested window"), { code: "custom_window_empty" });
+      }
+    }
     const requestedSessions = Number(fetched.requested_sessions || fetched.requestedSessions || 0);
     const availableSessions = Number(fetched.available_sessions || fetched.availableSessions || 0);
     // Never leave the 5D control selected while the provider supplied only
@@ -13562,12 +13721,14 @@ async function openSymbol(symbol, name, options = {}) {
       });
     }
     const previous = { symbol: currentSymbol, name: currentName, rangeKey: currentRangeKey, interval: currentInterval,
-      step: selectedMinuteStep, sessions: minuteSessionCount, rows: sourceCandles, sourceInterval: sourceCandleInterval,
+      window: customWindow, zone: exchangeTimezone, step: selectedMinuteStep, sessions: minuteSessionCount, rows: sourceCandles, sourceInterval: sourceCandleInterval,
       sourceStep: sourceCandleIntervalValue, adjust: currentAdjust, meta: localChartDataMeta, payload: lastChartPayload };
     rollback = () => {
       currentSymbol = previous.symbol;
       currentName = previous.name;
       currentRangeKey = previous.rangeKey;
+      customWindow = previous.window;
+      exchangeTimezone = previous.zone;
       currentInterval = previous.interval;
       selectedMinuteStep = previous.step;
       minuteSessionCount = previous.sessions;
@@ -13585,6 +13746,9 @@ async function openSymbol(symbol, name, options = {}) {
       syncTimeControls();
     };
     currentRangeKey = rangeKey;
+    customWindow = displayWindow;
+    exchangeTimezone = fetchedZone;
+    const windowChanged = JSON.stringify(customWindow) !== JSON.stringify(previous.window);
     selectedMinuteStep = intraday ? minuteStep : null;
     minuteSessionCount = intraday ? candleRequest.session_count : null;
     currentInterval = intraday ? "minute" : (options.interval || lastNonMinuteInterval);
@@ -13624,9 +13788,10 @@ async function openSymbol(symbol, name, options = {}) {
       securityIntelligenceLoading = Boolean(remembered?.intelligenceLoading);
       clearRangePick();
     }
-    if (previousSymbol !== nextSymbol || previousMinute !== intraday || intraday && (
+    const candleBasisChanged = previousSymbol !== nextSymbol || previousMinute !== intraday || intraday && (
       previousStep !== sourceCandleIntervalValue || previous.adjust !== currentAdjust
-      || previous.meta?.source !== localChartDataMeta.source)) {
+      || previous.meta?.source !== localChartDataMeta.source);
+    if (candleBasisChanged || windowChanged) {
       clearRangePick();
       currentSelection = null;
       drawingDraft = null;
@@ -13635,7 +13800,7 @@ async function openSymbol(symbol, name, options = {}) {
       Object.assign(workbenchState, { anchors: [], picking: false, replaceIndex: null, selectedId: null });
       workbenchInvalidate();
       clearWorkbenchCandidate();
-      restoreMinuteChartCommands(previousPayload);
+      if (candleBasisChanged) restoreMinuteChartCommands(previousPayload);
     }
     if (!await renderCurrentViewLocally({ fitToData: true }) || requestId !== symbolOpenRequestId) return;
     rollback = null;
@@ -13658,8 +13823,11 @@ async function openSymbol(symbol, name, options = {}) {
   } catch (error) {
     if (window.__DSH_KLINE_DISPOSED__ || requestId !== symbolOpenRequestId) return;
     if (rollback && lastChartPayload === previousPayload) rollback();
+    if (displayWindow && ["insufficient_candles", "minute_period_unverified"].includes(error?.code)) {
+      error = Object.assign(new Error("history window unavailable"), { code: "custom_window_unavailable" });
+    }
     const preserve = Boolean(options.preserveOnFailure) && currentSymbol === requestedSymbol && currentCandles.length;
-    const request = { symbol: requestedSymbol, name: name || currentName || requestedSymbol, options: { ...options, rangeKey, minuteStep } };
+    const request = { symbol: requestedSymbol, name: name || currentName || requestedSymbol, options: { ...options, rangeKey, minuteStep, displayWindow } };
     showDataFetchError(error, request);
     if (preserve) {
       updateChartDataState({}, true);
@@ -13745,6 +13913,8 @@ async function handleToolResult(result) {
       if (structured.range_key && !isIntradayRange(structured.range_key)) selectedMinuteStep = null;
     }
     currentRangeKey = structured.range_key || currentRangeKey;
+    if (!structured.drawing_only || structured.range_key) customWindow = currentRangeKey === "custom"
+      ? normalizeCustomWindow(structured.display_window) : null;
     if (!structured.local_render && !structured.drawing_only && sourceCandleInterval === "minute") {
       selectedMinuteStep = sourceCandleIntervalValue;
       const sessions = structured.minute_session_count ?? structured.session_count;
@@ -14814,24 +14984,23 @@ document.getElementById("minuteInterval").addEventListener("change", (event) => 
   syncTimeControls();
   setMinuteInterval(step).catch(console.warn);
 });
-document.getElementById("applyCustomRangeBtn").addEventListener("click", () => {
-  const start = document.getElementById("customRangeStart")?.value || "";
-  const end = document.getElementById("customRangeEnd")?.value || "";
-  if (!dateInputTimestamp(start) || !dateInputTimestamp(end, true) || start > end) {
-    showError("请填写有效的开始与结束日期");
+document.getElementById("applyCustomRangeBtn").addEventListener("click", async () => {
+  const minute = sourceCandleInterval === "minute";
+  const window = normalizeCustomWindow({
+    start_date: document.getElementById("customRangeStart").value,
+    end_date: document.getElementById("customRangeEnd").value,
+    start_time: minute ? document.getElementById("customRangeStartTime").value : "",
+    end_time: minute ? document.getElementById("customRangeEndTime").value : "",
+  });
+  if (!window || !customWindowBounds(window, minute)) {
+    showError(viewLanguage === "en" ? "Enter an ordered, valid time window in the exchange time zone." : "请按交易所时区填写有效且顺序正确的起止时间。");
     return;
   }
-  customRangeStart = start;
-  customRangeEnd = end;
-  if (sourceCandleInterval === "minute") {
-    selectedMinuteStep = sourceCandleIntervalValue;
-    minuteSessionCount = intradaySessionCount();
-  }
-  currentRangeKey = "custom";
   document.getElementById("customRangePopover").classList.remove("open");
-  syncTimeControls();
-  saveWorkspacePreferences();
-  if (currentSymbol) renderLocalChartWithFeedback().catch(console.warn);
+  if (currentSymbol) await openSymbol(currentSymbol, currentName, {
+    rangeKey: "custom", displayWindow: window, minuteStep: minute ? sourceCandleIntervalValue : null,
+    interval: currentInterval, skipWorkspace: true,
+  });
 });
 document.getElementById("searchResults").addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest("[data-search-retry]")) {

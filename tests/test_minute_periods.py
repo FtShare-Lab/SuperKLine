@@ -49,3 +49,35 @@ def test_missing_mislabelled_partial_and_future_rows_cannot_make_complete_bars()
     assert [(row["open_time"], row["time"]) for row in result] == [
         (stamp(18, 9, 50), stamp(18, 10, 10)), (stamp(18, 10, 30), stamp(18, 10, 50)),
     ]
+
+
+def test_historical_end_pins_the_provider_and_candle_cache(monkeypatch):
+    from tools import fetch
+
+    requested = []
+    source = {day: bars(stamp(day, 9, 30), 15, 8) + bars(stamp(day, 13, 0), 15, 8) for day in (17, 18, 22)}
+
+    def history(_market, *, until_ts_millis, since_ts_millis, **_kwargs):
+        requested.append(until_ts_millis)
+        # Simulate an inclusive endpoint also returning a newer stray candle.
+        return [row for rows in source.values() for row in rows if
+                since_ts_millis <= row["time"] * 1000 <= until_ts_millis] + source[22][-1:]
+
+    monkeypatch.setattr(fetch, "ftshare_available", lambda: True)
+    monkeypatch.setattr(fetch, "_ftshare_market_api", lambda **_kwargs: object())
+    monkeypatch.setattr(fetch, "_symbol_name", lambda _, symbol: symbol)
+    monkeypatch.setattr(fetch, "_ftshare_stock_minutes", history)
+    monkeypatch.setattr(fetch, "_latest_session_close_millis", lambda _: stamp(22, 15, 0) * 1000)
+    monkeypatch.setattr(fetch, "_refresh_persisted_ftshare_key", lambda: None)
+    monkeypatch.setattr(fetch, "_ftshare_credential_source", lambda: "none")
+    monkeypatch.setattr(fetch, "_candle_cache", {})
+    options = dict(interval="minute", interval_value=15, session_count=1)
+    for day in (18, 17, 18):
+        result = fetch.fetch_candles("300097.XSHE", history_end_date=f"2026-12-{day}", **options)
+        assert result["ok"]
+        assert result["history_end_date"] == f"2026-12-{day}"
+        assert [row["time"] for row in result["rows"]] == [row["time"] for row in source[day]]
+    latest = fetch.fetch_candles("300097.XSHE", **options)
+    assert latest["ok"] and latest["rows"][-1]["time"] == stamp(22, 15, 0)
+    assert requested == [stamp(day, 15, 0) * 1000 for day in (18, 17, 22)]
+    assert fetch.fetch_candles("300097.XSHE", history_end_date="2026-02-30", **options)["error"] == "invalid_history_end_date"

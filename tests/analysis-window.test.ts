@@ -61,7 +61,7 @@ test('window summary reports actual plotted rows and clears when no chart remain
   const row: any = {hidden:true,textContent:''}
   const meta: any = {title:''}
   const state: any = {document:{getElementById:(id:string)=>id==='chartMetaWindow'?row:meta},viewLanguage:'zh',
-    currentCandles:[{time:100},{time:200}],fmtCandleTimestamp:(value:any)=>String(value.time)}
+    lastChartPayload: null, currentCandles:[{time:100},{time:200}],fmtCandleTimestamp:(value:any)=>String(value.time)}
   const renderSource = html.slice(html.indexOf('function renderChartWindow('),html.indexOf('function renderChartMeta('))
   const render = runInNewContext(renderSource + '; renderChartWindow',state)
   render()

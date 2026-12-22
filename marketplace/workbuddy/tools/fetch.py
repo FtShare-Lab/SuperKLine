@@ -26,7 +26,7 @@ import threading
 import time
 import zipfile
 from copy import deepcopy
-from datetime import datetime, time as clock_time, timedelta, timezone
+from datetime import date, datetime, time as clock_time, timedelta, timezone
 from importlib.metadata import PackageNotFoundError, version as distribution_version
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -105,7 +105,8 @@ _security_intelligence_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 # substitute for live provider data.
 _CANDLE_CACHE_FRESH_SECONDS = 45.0
 _CANDLE_CACHE_TTL_SECONDS = 15 * 60.0
-_candle_cache: dict[tuple[str, str, int, int, int, str, str], tuple[float, dict[str, Any]]] = {}
+CandleCacheKey = tuple[str, str, int, int, int, str, str, str]
+_candle_cache: dict[CandleCacheKey, tuple[float, dict[str, Any]]] = {}
 _LAST_FTSHARE_CAPABILITIES: dict[str, str] = {}
 _FTSHARE_TRANSPORT_STATE: dict[str, dict[str, Any]] = {}
 FTSHARE_GATEWAY_BASE_URL = "https://ftai.chat/ftshare-gateway/"
@@ -1619,13 +1620,15 @@ def _fetch_index_history_minutes(
     sessions: int,
     limit: int,
     exchange_timezone: str,
+    cutoff: int | None = None,
 ) -> list[dict[str, Any]]:
     """Page A-share index minute history session-by-session (SDK index_minutes).
 
     Mirrors the stock minute walker; availability depends on the plan (the free
     tier returns 401 auth_required and is surfaced as a capability message).
     """
-    cutoff = _latest_session_close_millis(exchange_timezone)
+    historical = cutoff is not None
+    cutoff = cutoff if historical else _latest_session_close_millis(exchange_timezone)
     unique: dict[int, dict[str, Any]] = {}
     page_window_days = 2
     max_pages = max(8, sessions * 3 + 2)
@@ -1640,6 +1643,8 @@ def _fetch_index_history_minutes(
             as_dataframe=False,
         )
         chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=interval_value)
+        if historical:
+            chunk = [row for row in chunk if row["time"] * 1000 <= cutoff]
         complete_dates = _complete_intraday_session_dates(
             chunk, timezone_name=exchange_timezone, interval_value=interval_value,
         )
@@ -1774,8 +1779,8 @@ def _ftshare_unavailable_result() -> dict[str, Any]:
 
 def _candle_cache_key(
     symbol: str, interval: str, interval_value: int, session_count: int, limit: int, adjust: str,
-    transport: str = "auto",
-) -> tuple[str, str, int, int, int, str, str]:
+    transport: str = "auto", history_end_date: str | None = None,
+) -> CandleCacheKey:
     return (
         str(symbol).strip().upper(),
         str(interval).strip().lower(),
@@ -1784,17 +1789,18 @@ def _candle_cache_key(
         int(limit),
         str(adjust).strip().lower(),
         str(transport or "auto").strip().lower(),
+        history_end_date or "",
     )
 
 
-def _cache_candles(key: tuple[str, str, int, int, int, str, str], payload: dict[str, Any]) -> None:
+def _cache_candles(key: CandleCacheKey, payload: dict[str, Any]) -> None:
     if payload.get("ok") and isinstance(payload.get("rows"), list) and len(payload["rows"]) >= 2:
         _candle_cache[key] = (time.time(), deepcopy(payload))
 
 
 def _compatible_candle_cache_entry(
-    key: tuple[str, str, int, int, int, str, str],
-) -> tuple[tuple[str, str, int, int, int, str, str], tuple[float, dict[str, Any]]] | None:
+    key: CandleCacheKey,
+) -> tuple[CandleCacheKey, tuple[float, dict[str, Any]]] | None:
     """Return the exact or smallest compatible larger candle response."""
     cached = _candle_cache.get(key)
     if cached:
@@ -1807,8 +1813,7 @@ def _compatible_candle_cache_entry(
         (candidate_key, candidate)
         for candidate_key, candidate in _candle_cache.items()
         if candidate_key[:5] == key[:5]
-        and candidate_key[5] == key[5]
-        and candidate_key[6] == key[6]
+        and candidate_key[5:] == key[5:]
         and candidate_key[4] >= key[4]
     ]
     if not compatible:
@@ -1816,7 +1821,7 @@ def _compatible_candle_cache_entry(
     return min(compatible, key=lambda item: (item[0][4] - key[4], -item[1][0]))
 
 
-def _recent_candle_cache(key: tuple[str, str, int, int, int, str, str]) -> dict[str, Any] | None:
+def _recent_candle_cache(key: CandleCacheKey) -> dict[str, Any] | None:
     """Return a compatible provider result only while it is still hot."""
     match = _compatible_candle_cache_entry(key)
     if match is None:
@@ -1841,7 +1846,7 @@ def _recent_candle_cache(key: tuple[str, str, int, int, int, str, str]) -> dict[
 
 
 def _cached_candle_fallback(
-    key: tuple[str, str, int, int, int, str, str], error: Exception | str
+    key: CandleCacheKey, error: Exception | str
 ) -> dict[str, Any] | None:
     match = _compatible_candle_cache_entry(key)
     if match is None:
@@ -3053,6 +3058,7 @@ def _fetch_candles_ftshare(
     session_count: int | None = None,
     limit: int = 220,
     adjust: str = "none",
+    history_end_date: str | None = None,
 ) -> dict[str, Any]:
     """Fetch OHLCV via ftshare SDK (primary implementation).
 
@@ -3157,9 +3163,16 @@ def _fetch_candles_ftshare(
         contract_name = "global_index_daily"
     else:
         contract_name = "history_minute_candles" if normalized_interval == "minute" else "daily_candles"
+    history_cutoff = None
+    if history_end_date is not None:
+        # The historical minute routes above cover mainland exchanges. Start
+        # the existing session walker at the requested trading day's close.
+        zone = ZoneInfo(exchange_timezone)
+        end_close = datetime.combine(date.fromisoformat(history_end_date), clock_time(15, 0), tzinfo=zone)
+        history_cutoff = min(int(end_close.timestamp() * 1000), _latest_session_close_millis(exchange_timezone))
     cache_key = _candle_cache_key(
         sym, normalized_interval, step, sessions, lim, adjust,
-        _preferred_ftshare_transport(contract_name),
+        _preferred_ftshare_transport(contract_name), history_end_date,
     )
     fresh_cache = _recent_candle_cache(cache_key)
     if fresh_cache is not None:
@@ -3189,6 +3202,7 @@ def _fetch_candles_ftshare(
                         sessions=sessions,
                         limit=lim,
                         exchange_timezone=exchange_timezone,
+                        **({"cutoff": history_cutoff} if history_cutoff is not None else {}),
                     )
                 else:
                     raw = _fetch_index_history(
@@ -3220,7 +3234,7 @@ def _fetch_candles_ftshare(
                 # the requested number of *trading* sessions after de-duplication.
                 # This is intentionally not a calendar-day slice: a 5D chart means
                 # five sessions even across a weekend.
-                cutoff = _latest_session_close_millis(exchange_timezone)
+                cutoff = history_cutoff if history_cutoff is not None else _latest_session_close_millis(exchange_timezone)
                 unique: dict[int, dict[str, Any]] = {}
                 # FtShare rejects windows that span more than three natural
                 # days. Keep each page to two days and walk backwards until the
@@ -3236,7 +3250,7 @@ def _fetch_candles_ftshare(
                     # parameter: adjusted requests must use history, including
                     # when history fails; never relabel the raw realtime feed.
                     # Multi-session history, ETFs and indexes also retain v2.
-                    if _page == 0 and not is_etf and sessions == 1 and step == 1 and adj == "none":
+                    if history_cutoff is None and _page == 0 and not is_etf and sessions == 1 and step == 1 and adj == "none":
                         try:
                             realtime_chunk = _complete_intraday_bars(
                                 _normalize_realtime_minute_raw(
@@ -3276,6 +3290,8 @@ def _fetch_candles_ftshare(
                             as_dataframe=False,
                         )
                         chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=source_step)
+                        if history_cutoff is not None:
+                            chunk = [row for row in chunk if row["time"] * 1000 <= cutoff]
                         complete_dates = _complete_intraday_session_dates(
                             chunk, timezone_name=exchange_timezone, interval_value=source_step,
                         )
@@ -3429,6 +3445,8 @@ def _fetch_candles_ftshare(
         result["warning"] = "FtShare US daily history is returned unadjusted; adjust was not applied."
     if is_global_index and adjust != "none":
         result.update(adjust_requested=adjust, warning="FtShare global-index history is unadjusted; adjust was not applied.")
+    if history_end_date is not None:
+        result["history_end_date"] = history_end_date
     if normalized_interval == "minute":
         sessions_seen = sorted({str(row.get("session") or "") for row in rows if row.get("session")})
         result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FtShare."
@@ -3642,7 +3660,16 @@ def _free_foreign_candles_result(
 
 
 def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1,
-                  session_count: int | None = None, limit: int = 220, adjust: str = "none") -> dict[str, Any]:
+                  session_count: int | None = None, limit: int = 220, adjust: str = "none",
+                  history_end_date: str | None = None) -> dict[str, Any]:
+    if history_end_date is not None:
+        try:
+            valid_date = date.fromisoformat(history_end_date).isoformat() == history_end_date
+        except (ValueError, TypeError):
+            valid_date = False
+        if not valid_date or str(interval).strip().lower() != "minute":
+            return {"ok": False, "error": "invalid_history_end_date",
+                    "message": "history_end_date requires a minute interval and an exchange date (YYYY-MM-DD)."}
     from core.symbol_identity import explicit_identity_error
     canonical_adjust = normalize_adjustment(adjust)
     if canonical_adjust is None:
@@ -3656,7 +3683,8 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
     # Resolve host-owned credentials before choosing FtShare versus free routes.
     _refresh_persisted_ftshare_key()
     result = _fetch_candles_provider(canonical, interval=interval, interval_value=interval_value,
-                                    session_count=session_count, limit=limit, adjust=adjust)
+                                    session_count=session_count, limit=limit, adjust=adjust,
+                                    **({"history_end_date": history_end_date} if history_end_date is not None else {}))
     if result.get("ok"):
         actual = _canonical_market_symbol(result.get("symbol") or canonical)
         if "." in canonical and actual != canonical:
@@ -3694,6 +3722,7 @@ def _fetch_candles_provider(
     session_count: int | None = None,
     limit: int = 220,
     adjust: str = "none",
+    history_end_date: str | None = None,
 ) -> dict[str, Any]:
     """Public candle entry with bounded, explicitly scoped free fallbacks.
 
@@ -3742,6 +3771,7 @@ def _fetch_candles_provider(
         session_count=session_count,
         limit=limit,
         adjust=adjust,
+        **({"history_end_date": history_end_date} if history_end_date is not None else {}),
     )
     # Safe, non-secret context for the UI: a missing credential needs different
     # guidance from a configured account that has hit its plan's rate limit.
