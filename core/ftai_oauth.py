@@ -1,5 +1,6 @@
 """Desktop FtAi sign-in. Only status crosses the chart bridge."""
 from __future__ import annotations
+from core.usage_metrics import record as record_usage
 
 import base64
 import hashlib
@@ -258,10 +259,13 @@ def _login(cancel, switching):
                 from tools.fetch import clear_provider_caches
                 clear_provider_caches()
             _phase = "idle" if not cancel.is_set() and signed_in() and authorized else "cancelled"
+            if _phase == "idle":
+                record_usage("oauth_ok")
     except Exception:
         with _guard:
             if cancel is _pending:
                 _phase = "failed"
+                record_usage("oauth_fail")
     finally:
         with _guard:
             if cancel is _pending:
@@ -284,6 +288,7 @@ def action(operation):
             if signed_in() == switching and _pending is None:
                 _pending = threading.Event()
                 _phase = "pending"
+                record_usage("oauth_start")
                 threading.Thread(target=_login, args=(_pending, switching), daemon=True).start()
         elif operation in ("logout", "cancel"):
             if _pending:

@@ -67,6 +67,8 @@ def attach_comparisons(data, symbols, *, resolve_symbol, fetch_candles, interval
         except Exception:
             item["error"] = "comparison_unavailable"
     if series:
+        from core.usage_metrics import record as record_usage
+        record_usage("compare")
         data["chart_payload"]["chartCommands"].append({"type": "SET_COMPARISON_SERIES", "series": series})
 
         primary = dict(symbol=data["symbol"], name=data.get("name") or data["symbol"],

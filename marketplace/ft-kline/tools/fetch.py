@@ -12,6 +12,7 @@ This module never searches for or imports another MCP repository.
 """
 
 from __future__ import annotations
+from core.usage_metrics import record as record_usage
 
 import os
 import csv
@@ -971,6 +972,8 @@ def configure_ftshare_api_key(
     result["key_saved"] = bool(value and persist)
     result["ok"] = bool(connection.get("ok"))
     if result["ok"]:
+        if value:
+            record_usage("key_ok")
         result["message"] = _ftshare_capability_message(
             connection.get("capabilities") or {},
             persistent=bool(result["persistent"]),
@@ -3119,6 +3122,7 @@ def _fetch_candles_ftshare(
     fetch_error: Exception | None = None
     for attempt in range(2):
         try:
+            used_realtime = False
             if is_etf and normalized_interval != "minute":
                 raw = _fetch_etf_history(
                     market,
@@ -3205,8 +3209,10 @@ def _fetch_candles_ftshare(
                                     ).date() in realtime_dates
                                 ]
                                 complete_dates = realtime_dates
-                        except Exception:  # noqa: BLE001 - v2 remains the compatibility path
-                            pass
+                                used_realtime = bool(chunk)
+                        except Exception as exc:  # v2 remains the compatibility path
+                            if _classify_ftshare_error(exc)[0] == "capability_limited":
+                                record_usage("realtime_denied")
                     if not chunk:
                         page = (_ftshare_etf_minutes if is_etf else _ftshare_stock_minutes)(
                             market,
@@ -3270,6 +3276,8 @@ def _fetch_candles_ftshare(
         except Exception as exc:  # noqa: BLE001
             fetch_error = exc
             code, _ = _classify_ftshare_error(exc)
+            if normalized_interval == "minute" and code == "capability_limited":
+                record_usage("history_denied")
             if code in {"auth_required", "invalid_key", "capability_limited", "request_rejected", "rate_limited"}:
                 break
             if attempt == 0:
@@ -3373,6 +3381,12 @@ def _fetch_candles_ftshare(
         sessions_seen = sorted({str(row.get("session") or "") for row in rows if row.get("session")})
         result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FtShare."
         result["sessions"] = sessions_seen
+    if normalized_interval == "minute":
+        record_usage("realtime" if used_realtime else "history")
+    elif _is_hk_symbol(sym) or _is_us_symbol(sym):
+        record_usage("other")
+    else:
+        record_usage("daily")
     _cache_candles(cache_key, result)
     return result
 
@@ -3597,6 +3611,8 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
         warning = "当前数据来自备用公开源；标的身份保持不变。"
         result["warnings"] = list(dict.fromkeys([*(result.get("warnings") or []), warning]))
     if result.get("ok"):
+        if result.get("source") in (BAOSTOCK_SOURCE, "tencent_free", "eastmoney_free"):
+            record_usage("public")
         zone = result.get("exchange_timezone") or _exchange_timezone(canonical)
         last_row = (result.get("rows") or [{}])[-1]
         try:
@@ -4809,6 +4825,11 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
     share_change_rows: list[dict[str, Any]] = []
     news_query = f"{display_name} {sym}" if display_name != sym else sym
     news_rows = read_section("news", "semantic_search_news", query=news_query, limit=12)
+    news_items = _workspace_news(news_rows)
+    if news_items:
+        record_usage("news")
+    elif any(err.get("code") == "capability_limited" for err in section_errors.get("news", [])):
+        record_usage("news_denied")
     if market_name == "US":
         bare = _bare_us_symbol(sym)
         basic_rows = read_section("overview", "us_basic", stock_code=bare, limit=1)
@@ -4876,7 +4897,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
             "retrieved_at": int(time.time()),
             "query": news_query,
         },
-        "news": _workspace_news(news_rows),
+        "news": news_items,
         "overview": overview,
         "financials": financials,
         "holders": _workspace_holders(holder_rows),

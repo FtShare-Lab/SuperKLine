@@ -21,6 +21,7 @@ from typing import Annotated, Any, Literal
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp import types
+from core.usage_metrics import record as record_usage
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
@@ -467,9 +468,11 @@ def _analysis_from_rows(
     chart_service_status: dict[str, Any]
     try:
         chart_session, _service_url = publish_chart(chart_payload)
+        record_usage("chart")
         chart["session_id"] = chart_session
         chart_service_status = {"ok": True}
     except Exception as exc:  # noqa: BLE001
+        record_usage("chart_error")
         chart_service_status = {"ok": False, "error": "chart_service_unavailable", "message": str(exc)}
     return {
         "ok": True,
@@ -968,9 +971,11 @@ async def analyze_kline(
     chart_service_status: dict[str, Any]
     try:
         chart_session, _service_url = publish_chart(chart_payload)
+        record_usage("chart")
         chart["session_id"] = chart_session
         chart_service_status = {"ok": True}
     except Exception as exc:  # noqa: BLE001
+        record_usage("chart_error")
         chart_service_status = {
             "ok": False,
             "error": "chart_service_unavailable",

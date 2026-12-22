@@ -1,5 +1,6 @@
 """One bound drawing task, one guarded application, per-tool outcomes."""
 from __future__ import annotations
+from core.usage_metrics import record as record_usage
 
 from hashlib import sha256
 import json
@@ -123,6 +124,8 @@ async def draw_many(context_ref, symbol, request_id, drawings, *, wait_ms=5000):
         if status["apply_status"] not in {"queued", "delivered"}:
             record["result"] = result
         chart_service._atomic_runtime_json(path, record)
+        if result.get("chart_modified") is True:
+            record_usage("draw")
         return result
     finally:
         lock.unlink()

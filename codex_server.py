@@ -20,6 +20,7 @@ from typing import Annotated, Any, Literal
 os.environ.setdefault("FT_KLINE_CODEX_MEMORY_ONLY", "1")
 
 from mcp import types
+from core.usage_metrics import record as record_usage
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 from pydantic import BaseModel, ConfigDict
@@ -321,6 +322,7 @@ def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None =
     payload = analysis.pop("chart_payload", None)
     if not analysis.get("ok") or not isinstance(payload, dict): return analysis
     state = STORE.create(payload, inherit_context_ref=inherit_context_ref)
+    record_usage("chart")
     analysis["chart_display"] = _display_status(state)
     if _auto_panel():
         state.panel_launch_until = time.monotonic() + 60
