@@ -40,6 +40,7 @@ from core.rows import RowsValidationError, validate_rows
 from core.adjustment import AdjustmentInput, ADJUSTMENT_DESCRIPTION, normalize_adjustment, adjustment_error
 from tools.calc import run_calc_metrics
 from tools.draw import draw_kline
+from tools.ftshare_double_top import FtShareDoubleTop, add_double_top_annotations, resolve_double_top
 from tools.comparisons import attach_comparisons
 from tools.drawing_templates import template_drawings
 from tools.lines import ColorInput, LineError, edit_horizontal_line, horizontal_lines
@@ -311,7 +312,8 @@ def _analysis_summary(data):
     keys = ("ok", "symbol", "name", "interval", "adjust", "source", "status", "count", "as_of", "freshness",
             "latest", "indicator_last", "metrics", "chart_ready", "chart_session", "warnings", "history_warnings", "comparisons", "comparison_period",
             "adjust_requested", "adjustment_warning", "requested_symbol", "resolved_symbol", "fallback_from", "fallback_reason", "notice",
-            "data_freshness", "bar_time_convention", "timestamp_convention", "trading_date", "exchange_timezone")
+            "data_freshness", "bar_time_convention", "timestamp_convention", "trading_date", "exchange_timezone",
+            "interval_value", "shape_import")
     return paged_result({key: data[key] for key in keys if key in data})
 
 
@@ -414,14 +416,25 @@ def _analysis_from_rows(
     data_source: str | None,
     data_source_url: str | None,
     security_workspace: dict[str, Any] | None,
+    ftshare_double_top: FtShareDoubleTop | None = None,
 ) -> dict[str, Any]:
     """Run the complete chart workflow on caller-supplied rows."""
     canonical_adjust = normalize_adjustment(adjust)
     if canonical_adjust is None:
         return adjustment_error()
     adjust = canonical_adjust
-    normalized = validate_rows(rows, min_len=2)
-    selected = normalized[-max(2, min(int(limit), 4000)):]
+    replay = None
+    if ftshare_double_top is not None:
+        if interval != "minute" or adjust != "none":
+            raise ValueError("FtShare double-top replay requires unadjusted 15-minute candles")
+        if len(rows) > 4000:
+            raise ValueError("FtShare double-top replay accepts at most 4000 candles")
+        selected, replay = resolve_double_top(ftshare_double_top, rows, symbol)
+        fetched_count = len(rows)
+    else:
+        normalized = validate_rows(rows, min_len=2)
+        selected = normalized[-max(2, min(int(limit), 4000)):]
+        fetched_count = len(normalized)
     active_indicators, unknown_indicators = _normalized_indicators(indicators)
     periods = _normalized_ma_periods(ma_periods)
     requested_metrics = [str(value).lower() for value in metrics] if metrics is not None else ["rsi"]
@@ -463,6 +476,8 @@ def _analysis_from_rows(
         atr_period=atr_period,
     )
     chart_payload["adjust"] = adjust
+    if replay is not None:
+        chart_payload = add_double_top_annotations(chart_payload, replay, ftshare_double_top.neckline_price)
     chart = _chart_spec(selected, active_indicators, periods, interval, analysis_marks)
     chart_session: str | None = None
     chart_service_status: dict[str, Any]
@@ -485,7 +500,7 @@ def _analysis_from_rows(
         "source": source,
         "status": "provided",
         "count": len(selected),
-        "fetched_count": len(normalized),
+        "fetched_count": fetched_count,
         "freshness": "provided_by_caller",
         "chart_session": chart_session,
         "chart_ready": bool(chart_session and chart_service_status.get("ok")),
@@ -503,6 +518,7 @@ def _analysis_from_rows(
         ),
         "metrics": metric_data,
         "chart": chart,
+        **({"interval_value": 15, "shape_import": replay} if replay is not None else {}),
         "warnings": ([f"ignored unsupported indicators: {', '.join(unknown_indicators)}"] if unknown_indicators else []) + metric_data.get("warnings", []),
     }
 
@@ -817,6 +833,7 @@ async def analyze_kline_rows(
     data_source: Annotated[str | None, Field(description="数据源名称，不要放 API key 或其他秘密")] = None,
     data_source_url: Annotated[str | None, Field(description="可选的 HTTPS 数据源说明链接")] = None,
     security_workspace: Annotated[dict[str, Any] | None, Field(description="可选的标准化新闻/简况数据")] = None,
+    ftshare_double_top: Annotated[FtShareDoubleTop | None, Field(description="可选 FtShare 双重顶回放。需提供未复权 15 分钟 K 及每根开盘时间。形态窗口覆盖原始边界及可验证点位，替代 limit 最近窗口。")] = None,
 ) -> types.CallToolResult:
     """Analyze caller-supplied OHLCV rows and open the native chart sidebar."""
     canonical_adjust = normalize_adjustment(adjust)
@@ -858,6 +875,7 @@ async def analyze_kline_rows(
             data_source=data_source,
             data_source_url=data_source_url,
             security_workspace=security_workspace,
+            ftshare_double_top=ftshare_double_top,
         )
     except (RowsValidationError, TypeError, ValueError) as exc:
         data = {"ok": False, "error": "invalid_external_rows", "message": str(exc)}

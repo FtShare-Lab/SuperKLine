@@ -939,6 +939,95 @@
     {
       "description": "Analyze caller-supplied OHLCV rows and open the native chart sidebar.",
       "inputSchema": {
+        "$defs": {
+          "FtShareDoubleTop": {
+            "properties": {
+              "end_time": {
+                "title": "End Time",
+                "type": "string"
+              },
+              "key_points": {
+                "items": {
+                  "$ref": "#/$defs/FtShareKeyPoint"
+                },
+                "maxItems": 32,
+                "minItems": 2,
+                "title": "Key Points",
+                "type": "array"
+              },
+              "neckline_price": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Neckline Price"
+              },
+              "pattern": {
+                "const": "双重顶",
+                "title": "Pattern",
+                "type": "string"
+              },
+              "start_time": {
+                "title": "Start Time",
+                "type": "string"
+              },
+              "stock_code": {
+                "pattern": "^[0-9]{6}$",
+                "title": "Stock Code",
+                "type": "string"
+              },
+              "time_basis": {
+                "const": "bar_open",
+                "description": "Explicit assumption for this 15-minute replay",
+                "title": "Time Basis",
+                "type": "string"
+              }
+            },
+            "required": [
+              "pattern",
+              "stock_code",
+              "time_basis",
+              "start_time",
+              "end_time",
+              "key_points"
+            ],
+            "title": "FtShareDoubleTop",
+            "type": "object"
+          },
+          "FtShareKeyPoint": {
+            "properties": {
+              "label": {
+                "maxLength": 120,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "price": {
+                "exclusiveMinimum": 0,
+                "title": "Price",
+                "type": "number"
+              },
+              "time": {
+                "description": "Asia/Shanghai bar open, YYYY-MM-DD HH:MM",
+                "title": "Time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "time",
+              "price"
+            ],
+            "title": "FtShareKeyPoint",
+            "type": "object"
+          }
+        },
         "properties": {
           "adjust": {
             "default": "none",
@@ -999,6 +1088,18 @@
             "default": null,
             "description": "可选的 HTTPS 数据源说明链接",
             "title": "Data Source Url"
+          },
+          "ftshare_double_top": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FtShareDoubleTop"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "可选 FtShare 双重顶回放。需提供未复权 15 分钟 K 及每根开盘时间。形态窗口覆盖原始边界及可验证点位，替代 limit 最近窗口。"
           },
           "indicators": {
             "anyOf": [

@@ -1,0 +1,110 @@
+"""Replay an explicitly described FtShare 15-minute double top on supplied OHLCV."""
+
+from datetime import datetime
+from math import isclose
+import re
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, Field
+
+from core.rows import validate_rows
+from tools.annotations import edit_annotation
+from tools.lines import edit_horizontal_line
+
+
+EXCHANGE_ZONE = ZoneInfo("Asia/Shanghai")
+OHLC_FIELDS = ("open", "high", "low", "close")
+SHAPE_TIME_FORMAT = "%Y-%m-%d %H:%M"
+
+
+class FtShareKeyPoint(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    time: str = Field(description="Asia/Shanghai bar open, YYYY-MM-DD HH:MM")
+    price: float = Field(gt=0, allow_inf_nan=False, strict=True)
+
+
+class FtShareDoubleTop(BaseModel):
+    pattern: Literal["双重顶"]
+    stock_code: str = Field(pattern=r"^[0-9]{6}$")
+    time_basis: Literal["bar_open"] = Field(description="Explicit assumption for this 15-minute replay")
+    start_time: str
+    end_time: str
+    key_points: list[FtShareKeyPoint] = Field(min_length=2, max_length=32)
+    neckline_price: float | None = Field(default=None, gt=0, allow_inf_nan=False, strict=True)
+
+
+def _open_timestamp(value: str) -> int:
+    try:
+        parsed = datetime.strptime(value, SHAPE_TIME_FORMAT)
+    except ValueError as exc:
+        raise ValueError("FtShare times require YYYY-MM-DD HH:MM") from exc
+    if parsed.strftime(SHAPE_TIME_FORMAT) != value:
+        raise ValueError("FtShare times require YYYY-MM-DD HH:MM")
+    return int(parsed.replace(tzinfo=EXCHANGE_ZONE).timestamp())
+
+
+def resolve_double_top(record: FtShareDoubleTop, rows: list[dict], symbol: str) -> tuple[list[dict], dict]:
+    """Use the source bar's explicit open and close timestamps as a pair."""
+    if not re.fullmatch(rf"{record.stock_code}\.(XSHE|XSHG|BJSE)", symbol):
+        raise ValueError("FtShare record and exchange-qualified chart symbol must match")
+    candles = validate_rows(rows, strict_prices=True, public_metrics=True)
+    if any(bar["time"] - bar.get("open_time", 0) != 15 * 60 for bar in candles):
+        raise ValueError("FtShare double-top replay requires explicit opens on complete 15-minute bars")
+    by_open = {bar["open_time"]: bar for bar in candles}
+    start = _open_timestamp(record.start_time)
+    end = _open_timestamp(record.end_time)
+    if start >= end or start not in by_open or end not in by_open:
+        raise ValueError("FtShare shape window must match two ordered source bar opens")
+    anchors, unresolved = [], []
+    for index, point in enumerate(record.key_points):
+        opened = _open_timestamp(point.time)
+        candle = by_open.get(opened)
+        anchor = {"index": index, **point.model_dump()}
+        if candle is None:
+            unresolved.append({**anchor, "reason": "missing_bar_open"})
+        elif not any(isclose(point.price, candle[field], rel_tol=0, abs_tol=1e-8) for field in OHLC_FIELDS):
+            unresolved.append({**anchor, "reason": "price_not_in_bar_ohlc"})
+        else:
+            anchors.append({**anchor, "bar_close": candle["time"], "bar_open": opened})
+    if not anchors:
+        raise ValueError("No FtShare double-top points match the supplied 15-minute bars")
+    first = min(start, *(anchor["bar_open"] for anchor in anchors))
+    last = max(by_open[end]["time"], *(anchor["bar_close"] for anchor in anchors))
+    selected = [bar for bar in candles if bar["open_time"] >= first and bar["time"] <= last]
+    first_local = datetime.fromtimestamp(first, EXCHANGE_ZONE)
+    last_local = datetime.fromtimestamp(last, EXCHANGE_ZONE)
+    return selected, {
+        "pattern": record.pattern,
+        "status": "partial" if unresolved else "complete",
+        "time_basis": "bar_open",
+        "shape_start": record.start_time,
+        "shape_end": record.end_time,
+        "display_window": {
+            "start_date": first_local.date().isoformat(),
+            "end_date": last_local.date().isoformat(),
+            "start_time": first_local.strftime("%H:%M"),
+            "end_time": last_local.strftime("%H:%M"),
+        },
+        "anchors": anchors,
+        "unresolved": unresolved,
+    }
+
+
+def add_double_top_annotations(payload: dict, replay: dict, neckline_price: float | None) -> dict:
+    window = replay["display_window"]
+    result = {
+        **payload, "interval_value": 15, "range_key": "custom", "display_window": window,
+        "data_meta": {**payload.get("data_meta", {}), "exchange_timezone": EXCHANGE_ZONE.key},
+    }
+    request = f'ftshare-double-top:{payload["symbol"]}:{replay["shape_start"]}:{replay["shape_end"]}'
+    for point in replay["anchors"]:
+        result, _ = edit_annotation(
+            result, "create", kind="text_annotation", anchor_time=str(point["bar_close"]),
+            anchor_price=point["price"], text=point["label"], request_id=f'{request}:{point["index"]}',
+        )
+    if neckline_price is not None:
+        result, _ = edit_horizontal_line(
+            result, "create", price=neckline_price, name="颈线", request_id=f"{request}:neckline",
+        )
+    return result
