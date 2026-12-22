@@ -990,7 +990,7 @@ def _ftshare_capability_message(capabilities: dict[str, str], *, persistent: boo
     if daily == "available" and minute == "auth_required":
         return "FtShare 日 K 已验证可用；分钟 K 需要配置有效 API Key 及相应数据权限。"
     if daily == "available" and minute in {"insufficient_quota", "capability_limited"}:
-        return f"FtShare API Key {saved}并验证通过。当前套餐可使用日 K；分钟 K 暂未开通，请按需升级对应套餐。"
+        return f"FtShare API Key {saved}并验证通过。日 K 可用，分钟 K 权限或额度受限。"
     if daily == "available" and minute == "available":
         return f"FtShare API Key {saved}并验证通过，当前日 K 与分钟 K 均可用。"
     if daily == "available":
@@ -998,44 +998,85 @@ def _ftshare_capability_message(capabilities: dict[str, str], *, persistent: boo
     return "FtShare 尚未验证到可用行情，请检查连接状态。"
 
 
-def test_ftshare_connection() -> dict[str, Any]:
+def _probe_ftshare_sections(market: Any, *, rate_limited: bool) -> dict[str, str]:
+    """Sample one A-share row per feature, without retries or returning account data."""
+    checks = {
+        "news": ("semantic_search_news", {"query": "贵州茅台"}),
+        "company": ("company_list", {"stock_code": "600519"}),
+        "financials": ("income", {"stock_code": "600519.SH"}),
+        "sectors": ("eastmoney_sector_flow", {}),
+        "dragon_tiger": ("abnormal_trading_details", {}),
+    }
+    states = dict.fromkeys(checks, "not_tested")
+    if rate_limited:
+        return states
+    deadline = time.monotonic() + 8
+    for name, (method, args) in checks.items():
+        if time.monotonic() >= deadline:
+            break
+        endpoint = getattr(market, method, None)
+        if not callable(endpoint):
+            states[name] = "unsupported"
+            continue
+        try:
+            rows = _workspace_rows(endpoint(**args, limit=1, as_dataframe=False))
+            states[name] = "available" if any(rows) else "empty"
+        except Exception as exc:
+            code, _ = _classify_ftshare_error(exc)
+            states[name] = code
+            if code in {"rate_limited", "invalid_key"}:
+                break
+    return states
+
+
+def test_ftshare_connection(*, extended: bool = False) -> dict[str, Any]:
     """Probe basic daily access first, then separately probe minute access."""
     if not ftshare_available():
         return {"ok": False, "error": "ftshare_not_installed", "message": "FtShare SDK 未安装"}
     capabilities: dict[str, str] = {"daily": "unavailable", "minute": "not_tested"}
     try:
-        market = _ftshare_market_api(timeout=8)
+        market = _ftshare_market_api(timeout=4 if extended else 8)
         now = int(time.time() * 1000)
-        daily_rows = _ftshare_stock_candlesticks(
-            market,
-            symbol="600519.XSHG", interval_unit="Day", interval_value=1,
-            adjust_kind="none", since_ts_millis=now - 14 * 86_400_000,
-            until_ts_millis=now, limit=2, as_dataframe=False,
-        )
-        if not _normalize_raw(daily_rows):
+        try:
+            daily_rows = _ftshare_stock_candlesticks(
+                market,
+                symbol="600519.XSHG", interval_unit="Day", interval_value=1,
+                adjust_kind="none", since_ts_millis=now - 14 * 86_400_000,
+                until_ts_millis=now, limit=2, as_dataframe=False,
+            )
+            capabilities["daily"] = "available" if _normalize_raw(daily_rows) else "empty"
+        except Exception as exc:
+            code, _ = _classify_ftshare_error(exc)
+            if not extended or code in {"invalid_key", "rate_limited", "auth_required"}:
+                raise
+            capabilities["daily"] = code
+        if not extended and capabilities["daily"] == "empty":
             _set_ftshare_capabilities(capabilities)
             return {"ok": False, "error": "empty_daily_data", "message": "连接成功，但未返回有效日 K 数据，尚不能确认行情可用。", "capabilities": capabilities}
-        capabilities["daily"] = "available"
         try:
-            _ftshare_stock_minutes(
+            minute_rows = _ftshare_stock_minutes(
                 market, symbol="600519.XSHG", interval_value=1,
                 adjust_kind="none", since_ts_millis=now - 2 * 86_400_000,
                 until_ts_millis=now, limit=1, as_dataframe=False,
             )
-            capabilities["minute"] = "available"
+            capabilities["minute"] = "available" if _normalize_raw(minute_rows) else "empty"
         except Exception as exc:  # noqa: BLE001
             minute_error, _minute_message = _classify_ftshare_error(exc)
             if minute_error == "invalid_key":
                 raise
             capabilities["minute"] = "insufficient_quota" if minute_error == "capability_limited" else minute_error
+        if extended:
+            capabilities.update(_probe_ftshare_sections(market, rate_limited=capabilities["minute"] == "rate_limited"))
         _set_ftshare_capabilities(capabilities)
         return {
             "ok": True,
-            "message": ("FtAi 登录有效，已验证日 K 行情。" if _ftshare_credential_source() == "oauth"
+            "message": ("FtShare 数据检测已完成。" if extended else
+                        "FtAi 登录有效，已验证日 K 行情。" if _ftshare_credential_source() == "oauth"
                         else _ftshare_capability_message(capabilities, persistent=bool(_read_persisted_ftshare_key()))),
             "configured": _ftshare_credential_source() != "none",
+            "credential_source": _ftshare_credential_source(),
             "capabilities": capabilities,
-            "status": "available" if capabilities["minute"] == "available" else "partial",
+            "status": "available" if all(state == "available" for state in capabilities.values()) else "partial",
         }
     except Exception as exc:  # noqa: BLE001
         error, message = _classify_ftshare_error(exc)

@@ -118,7 +118,7 @@ test('packaged MCP links carry the host campaign even before scripts run', async
   for (const host of ['workbuddy', 'codex']) {
     const page = chartResource(host === 'workbuddy')
     const links = [...page.matchAll(/<a\b[^>]*data-ftshare-entry="[^"]+"[^>]*href="([^"]+)"/g)]
-    assert.ok(links.length >= 5)
+    assert.deepEqual(links.map(([tag]) => tag.match(/data-ftshare-destination="([^"]+)"/)[1]).sort(), ['account', 'docs', 'website'])
     for (const [, href] of links) {
       const url = verify(href.replaceAll('&amp;', '&'), host)
       const redirect = url.searchParams.get('redirect_uri')

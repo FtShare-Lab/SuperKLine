@@ -207,6 +207,15 @@
   .search-failure .btn { flex: 0 0 auto; font-size: 11px; }
   .ftshare-website { display: inline-flex; align-items: center; height: 30px; padding-inline: 8px; color: var(--accent); font-weight: 600; text-decoration: none; }
   .ftshare-website:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #ftshareHeaderLink { white-space: nowrap; color: var(--text-soft); }
+  #ftshareHeaderLink[data-connected="true"] { color: var(--accent); border-color: currentColor; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  #ftshareHeaderLink:hover { color: var(--accent); }
+  #settingsSectionSource details { border-top: 1px solid var(--border); padding-top: 10px; }
+  #settingsSectionSource summary { cursor: pointer; font-weight: 600; color: var(--text); }
+  #settingsSectionSource .settings-provider { margin-top: 0; }
+  #settingsSectionSource .settings-provider-status-line { font-weight: 600; color: var(--text); }
+  #settingsSectionSource .settings-provider-note:empty { display: none; }
+  #settingsSectionSource .settings-provider-actions { flex-wrap: wrap; }
   .ftshare-onboarding-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 7px; }
   .ftshare-onboarding-links .btn { display: inline-flex; align-items: center; text-decoration: none; }
   .header-controls { position: absolute; top: 6px; right: 12px; display: flex; align-items: center; gap: 4px; }
@@ -458,17 +467,21 @@
   .settings-heading-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
   .settings-heading-en { color: var(--text-soft); font-size: 11px; font-weight: 600; }
   .settings-close { width: 30px; min-width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; font-size: 20px; line-height: 1; }
-  .settings-menu-list { display: grid; gap: 16px; }
-  .settings-menu-group { display: grid; gap: 2px; min-width: 0; }
-  .settings-group-title { margin: 0 10px 5px; color: var(--text-soft); font-size: 11px; font-weight: 650; letter-spacing: .04em; }
-  .settings-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 9px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 13px; font-weight: 550; }
+  .settings-menu-list { display: grid; gap: 20px; }
+  .settings-menu-group { display: grid; min-width: 0; }
+  .settings-group-title { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; color: var(--text-soft); font-size: 11px; font-weight: 500; letter-spacing: .05em; }
+  .settings-group-title::after { content: ""; flex: 1; height: 1px; background: var(--border); margin-left: 3px; }
+  .settings-group-title svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
+  .settings-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 39px; padding: 8px 13px; border: 0; border-radius: 0; background: var(--bg-soft); color: var(--text); text-align: left; cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; scroll-margin-top: 65px; }
+  .settings-group-title + .settings-menu-item { border-radius: 9px 9px 0 0; }
+  .settings-menu-item:not(:has(~ .settings-menu-item:not([hidden]))) { border-radius: 0 0 9px 9px; }
   .settings-menu-item::after { content: ""; flex: 0 0 6px; width: 6px; height: 6px; margin-right: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: .55; }
-  .settings-menu-item:hover { background: var(--bg-soft); }
+  .settings-menu-item:hover { background: color-mix(in srgb, var(--text) 7%, var(--bg-soft)); }
   .settings-menu-item:focus-visible { outline: none; outline-offset: 1px; box-shadow: inset 3px 0 var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-  .settings-menu-item[aria-expanded="true"] { background: var(--bg-soft); color: var(--text); }
+  .settings-menu-item[aria-expanded="true"] { box-shadow: inset 3px 0 var(--accent); font-weight: 650; }
   .settings-menu-item[aria-expanded="true"]::after { transform: rotate(45deg); color: var(--accent); opacity: 1; }
   .settings-section[hidden], .settings-menu-list[hidden] { display: none; }
-  .settings-menu-group > .settings-section { margin: 0 0 8px; padding: 4px 10px 10px 18px; border-bottom: 0; background: var(--bg); }
+  .settings-menu-group > .settings-section { margin: 0; padding: 10px 13px 14px; border: 1px solid var(--border); border-top: 0; background: var(--bg); min-width: 0; }
   #reuseKeyNotice { position:absolute; top:calc(100% + 6px); right:0; z-index:32; width:max-content; max-width:min(360px,90vw); padding:8px 10px; background:var(--bg); border:1px solid var(--border); border-radius:8px; box-shadow:0 4px 14px #0002; font-size:12px; color:var(--text); white-space:normal; }
   #reuseKeyNotice:not([hidden]) { display:flex; align-items:center; gap:8px; }
   #reuseKeyNotice button { flex:none; }
@@ -537,7 +550,12 @@
   .settings-provider-actions { display: flex; gap: 5px; margin-top: 6px; }
   .settings-provider-actions .btn { min-height: 27px; font-size: 11px; }
   .settings-provider-status { min-height: 17px; margin-top: 5px; color: var(--text-soft); }
-  .settings-provider-status.success { color: var(--up); }
+  .settings-provider-status.success { color: var(--text); }
+  .settings-provider-status.success::before { content: "✓ "; color: var(--success); font-weight: 700; }
+  #ftshareTestStatus.success::before { content: none; }
+  .ftshare-check { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; color: var(--text-soft); }
+  .ftshare-check strong { color: var(--text); font-weight: 500; text-align: right; }
+  .ftshare-check .verified::before { content: "✓ "; color: var(--success); font-weight: 700; }
   .settings-provider-status.error { color: var(--danger); }
   .settings-provider-note { margin-top: 4px; color: var(--text-soft); font-size: 10px; }
   .source-intro { padding: 0; border-bottom: 0; color: var(--text-soft); }
@@ -1121,7 +1139,6 @@
   .welcome-connect { padding-top: 27px; border-top: 1px solid var(--border); }
   .welcome-connect h3 { font-size: 17px; font-weight: 650; letter-spacing: -.25px; margin: 0 0 8px; }
   .welcome-connect p { margin: 0; color: var(--text-soft); font-size: 12px; line-height: 1.8; }
-  #welcomeFtshareAccountLink svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
   #welcomeFtaiMessage:not(:empty) { margin-top: 12px; font-size: 13px; }
   #ftaiLogout[hidden] { display: none; }
   .welcome-entry-actions { display: flex; align-items: stretch; gap: 10px; margin-top: 20px; }
@@ -1311,7 +1328,7 @@
     <div class="search-results" id="searchResults" role="listbox"></div>
   </div>
   <div class="header-controls">
-    <a class="btn ftshare-website" id="ftshareHeaderLink" data-ftshare-entry="header" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" title="FtShare 官网" aria-label="FtShare 官网">FtShare</a>
+    <button class="btn ftshare-website" id="ftshareHeaderLink" type="button" aria-controls="settingsSectionSource">FtShare</button>
     <button class="btn watchlist-rail-toggle" id="watchlistRailToggle" type="button" title="展开自选侧栏" aria-label="展开自选侧栏" aria-expanded="false"><span class="icon-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 3.8 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.82l-5.1 2.68.97-5.68L3.75 9.8l5.7-.83L12 3.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span></button>
     <button class="btn icon-btn market-data-refresh" id="refreshMarketDataBtn" type="button" title="刷新" aria-label="刷新" aria-busy="false"></button>
     <div class="settings-menu-wrap">
@@ -1328,21 +1345,21 @@
         </div>
         <div class="settings-menu-list" id="settingsMenuList">
           <div class="settings-menu-group">
-          <div class="settings-group-title" data-i18n="settingsGroupStart">使用与连接</div>
+          <div class="settings-group-title" role="heading" aria-level="2"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 15l6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></svg><span data-i18n="settingsGroupStart">使用与连接</span></div>
           <button class="settings-menu-item" type="button" data-settings-section="overview" data-i18n="settingsMenuOverview" aria-expanded="false">简介与指引</button>
           <button class="settings-menu-item" id="runtimeMenuBtn" type="button" data-settings-section="environment" data-i18n="runtimeMenu" aria-expanded="false">运行环境</button>
           <button class="settings-menu-item" type="button" data-settings-section="source" data-i18n="dataSource" aria-expanded="false">数据源</button>
-          <button class="settings-menu-item" type="button" data-settings-section="ftshare" data-i18n="ftshareConfigMenuTitle" aria-expanded="false">FtShare 配置</button>
+
           </div>
           <div class="settings-menu-group">
-          <div class="settings-group-title" data-i18n="settingsGroupPreferences">界面偏好</div>
+          <div class="settings-group-title" role="heading" aria-level="2"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span data-i18n="settingsGroupPreferences">界面偏好</span></div>
           <button class="settings-menu-item" type="button" data-settings-section="theme" data-i18n="theme" aria-expanded="false">主题</button>
           <button class="settings-menu-item" type="button" data-settings-section="display" data-i18n="settingsMenuDisplay" aria-expanded="false">图表显示</button>
           <button class="settings-menu-item" id="interfaceSettingsBtn" type="button" data-settings-section="interface" data-i18n="interfaceTitle" aria-expanded="false" aria-controls="settingsSectionInterface" hidden>图表界面</button>
           <button class="settings-menu-item" id="languageSettingsBtn" type="button" data-settings-section="language" data-i18n="language" aria-expanded="false">语言</button>
           </div>
           <div class="settings-menu-group">
-          <div class="settings-group-title" data-i18n="settingsGroupSupport">帮助与更新</div>
+          <div class="settings-group-title" role="heading" aria-level="2"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.2.9-2 1-2 2.8m0 3h.01"/></svg><span data-i18n="settingsGroupSupport">帮助与更新</span></div>
           <button class="settings-menu-item" type="button" data-settings-section="help" data-i18n="help" aria-expanded="false">帮助</button>
           <button class="settings-menu-item" type="button" data-settings-section="updates" data-i18n="versionUpdates" aria-expanded="false">版本与更新</button>
           <button class="settings-menu-item" type="button" data-settings-section="feedback" data-i18n="settingsMenuFeedback" aria-expanded="false">反馈</button>
@@ -1387,35 +1404,41 @@
           </div>
         </section>
         <section class="settings-section" id="settingsSectionSource" hidden>
-          <div class="source-intro"><strong data-i18n="sourceIntroTitle">数据源简介</strong><span data-i18n="sourceIntro">未配置 FtShare Key 时，A 股可尝试 BaoStock，港美股可尝试腾讯免费日 K；分钟 K、新闻等按接口和权限提供。</span></div>
-          <div class="settings-info"><div class="settings-info-title" id="settingsCurrentChartTitle">当前图数据</div><div id="settingsSourceStatus"></div></div>
-          <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。其他应用的 SuperKLine Key 需在这里授权后使用。</span></div>
           <div class="settings-provider">
-            <div class="settings-provider-title" data-i18n="directConnection">插件直连</div>
             <div class="settings-provider-status-line" id="ftshareAdapterStatus"></div>
             <div class="settings-provider-note" id="ftshareAdapterHint"></div>
-            <div class="settings-provider-note" data-i18n="directScope"></div>
-            <div class="settings-provider-actions"><button class="btn primary" id="ftaiLogin" type="button" data-i18n="ftaiLogin">使用 FtAi 账号登录</button><button class="btn" type="button" id="ftaiLogout" hidden data-i18n="ftaiLogout">退出登录</button></div>
+            <div class="settings-provider-actions"><button class="btn primary" id="ftaiLogin" type="button" data-i18n="ftaiLogin">免费注册 / 登录 FtShare</button><button class="btn" type="button" id="ftaiLogout" hidden data-i18n="ftaiLogout">退出登录</button></div>
             <div id="ftaiMessage" class="settings-provider-note" role="status"></div>
-            <div id="ftshareSharing"></div>
-            <div class="settings-provider-actions"><button class="btn" id="ftshareTestBtn" type="button" data-i18n="checkAvailability">检测接口可用性</button><button class="btn" id="ftshareManageBtn" type="button" data-i18n="changeConfig">更改配置</button></div>
-            <div class="settings-provider-status" id="ftshareTestStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareTestNextStep" hidden></div><div class="settings-provider-actions" id="ftshareTestRecoveryActions" hidden></div>
           </div>
-        </section>
-        <section class="settings-section" id="settingsSectionFtshare" hidden>
-          <div class="settings-info">
-            <div class="ftshare-onboarding-links">
-              <a class="btn primary" id="ftshareAccountLink" data-ftshare-entry="settings" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareAccount">免费注册 / 登录</a>
-              <a class="btn" id="ftshareWebsiteLink" data-ftshare-entry="settings" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareWebsite">FtShare 官网</a>
+          <div class="settings-info"><div class="settings-info-title" id="settingsCurrentChartTitle">当前图数据</div><div id="settingsSourceStatus"></div></div>
+          <details id="ftshareKeyDetails">
+            <summary data-i18n="manualKey">手动配置 API Key</summary>
+            <div class="settings-info">
+              <div data-i18n="ftshareConnectSteps" data-settings-copy="ftshareConnectSteps">粘贴已有 Key，或免费注册获取 API Key。</div>
+              <input class="settings-provider-input" id="ftshareApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 FTSHARE_API_KEY（可选）" aria-label="FtShare API Key" />
+              <label class="settings-provider-persist"><input id="ftsharePersistInput" type="checkbox" checked /><span data-i18n="ftsharePersist" data-settings-copy="ftsharePersist">保存到本机（推荐）</span></label>
+              <div class="settings-provider-actions"><button class="btn primary" id="ftshareConfigureBtn" type="button" data-i18n="configureAndTest">配置并测试</button><button class="btn" id="ftshareClearBtn" type="button" data-i18n="clearConfig">清除</button></div>
+              <div class="settings-provider-status" id="ftshareConfigStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareConfigNextStep" hidden></div><div class="settings-provider-actions" id="ftshareConfigRecoveryActions" hidden></div>
+              <div class="ftshare-onboarding-links">
+                <a class="btn" id="ftshareAccountLink" data-ftshare-entry="settings" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer" data-i18n="getKeyLink">免费注册 / 登录</a>
+                <a class="btn" id="ftshareWebsiteLink" data-ftshare-entry="settings" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareWebsite">FtShare 官网</a>
+              </div>
+              <div class="source-autoload"><strong data-i18n="sourceAutoloadTitle">已有 Key</strong><span data-i18n="sourceAutoload" data-settings-copy="sourceAutoload">优先使用 DeepSeek Harness 的 Key，其次使用插件保存的 Key。其他应用的 SuperKLine Key 需在这里授权后使用。</span></div>
+              <div id="ftshareSharing"></div>
+              <div class="settings-link-row"><a data-ftshare-entry="settings-docs" data-ftshare-destination="docs" href="https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareDocs">查看 API 文档</a></div>
             </div>
-            <div data-i18n="ftshareConnectSteps" data-settings-copy="ftshareConnectSteps">粘贴已有 Key，或免费注册获取 API Key。</div>
-            <input class="settings-provider-input" id="ftshareApiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 FTSHARE_API_KEY（可选）" aria-label="FtShare API Key" />
-            <label class="settings-provider-persist"><input id="ftsharePersistInput" type="checkbox" checked /><span data-i18n="ftsharePersist" data-settings-copy="ftsharePersist">保存到本机（推荐）</span></label>
-            <div class="settings-provider-actions"><button class="btn primary" id="ftshareConfigureBtn" type="button" data-i18n="configureAndTest">配置并测试</button><button class="btn" id="ftshareClearBtn" type="button" data-i18n="clearConfig">清除</button></div>
-            <div class="settings-provider-status" id="ftshareConfigStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareConfigNextStep" hidden></div><div class="settings-provider-actions" id="ftshareConfigRecoveryActions" hidden></div>
-            <div class="settings-provider-note" data-i18n="sourceFreeMode">FtShare 可免费注册；免费行情数据覆盖依接口与账号权限而定，分钟 K、新闻等按套餐开放。</div>
-            <div class="settings-link-row"><a data-ftshare-entry="settings-docs" data-ftshare-destination="docs" href="https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareDocs">查看 API 文档</a></div>
-          </div>
+          </details>
+          <details>
+            <summary data-i18n="otherSources">其他行情来源</summary>
+            <div class="source-intro" data-i18n="sourceIntro"></div>
+            <div class="settings-provider-note" data-i18n="directScope"></div>
+          </details>
+          <details>
+            <summary data-i18n="connectionDiagnostics">连接诊断</summary>
+            <div class="settings-provider-note" data-i18n="diagnosticScope">用 A 股样本检测 7 项数据，可能消耗接口额度。</div>
+            <div class="settings-provider-actions"><button class="btn" id="ftshareTestBtn" type="button" data-i18n="checkAvailability">检测数据可用性</button></div>
+            <div class="settings-provider-status" id="ftshareTestStatus" role="status" aria-live="polite"></div><div class="settings-info-hint" id="ftshareTestNextStep" hidden></div><div class="settings-provider-actions" id="ftshareTestRecoveryActions" hidden></div>
+          </details>
         </section>
         <section class="settings-section" id="settingsSectionUpdates" hidden>
           <div class="settings-info"><div class="settings-info-title" data-i18n="helpVersion">当前版本</div><div class="settings-version-value">v<span id="settingsVersionValue">__DSH_KLINE_VERSION__</span></div>
@@ -1805,11 +1828,11 @@
     </div>
     <div class="welcome-connect">
       <h3 data-i18n="welcomeConnectTitle">连接 FtShare 行情</h3>
-      <p data-i18n="welcomeConnectDetail">在浏览器中登录并授权，无需复制 API Key。</p>
+      <p data-i18n="welcomeConnectDetail">用 FtAi 账号授权，无需填写 API Key。</p>
       <p data-i18n="welcomeCoverage">免费数据覆盖依公开源、接口及账号权限而定。</p>
-      <div class="welcome-entry-actions"><button type="button" class="btn primary" id="welcomeFtaiLogin" data-i18n="ftaiLogin">使用 FtAi 账号登录</button><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">已有 Key，去配置</button></div>
+      <div class="welcome-entry-actions"><button type="button" class="btn primary" id="welcomeFtaiLogin" data-i18n="ftaiLogin">免费注册 / 登录 FtShare</button><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">手动配置 API Key</button></div>
       <div id="welcomeFtaiMessage" role="status"></div>
-      <div class="welcome-skip-row"><a class="welcome-skip" id="welcomeFtshareAccountLink" data-ftshare-entry="welcome" data-ftshare-destination="account" href="https://ftai.chat/login?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh&amp;redirect_uri=https%253A%252F%252Fftai.chat%252Fapi-keys%253Futm_source%253Ddsh_kline%2526utm_medium%253DAI%2526utm_campaign%253Ddsh" target="_blank" rel="noopener noreferrer"><span data-i18n="ftshareAccount">免费注册 / 登录</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3h5v5M13 3 6 10M6 4H3v9h9v-3"/></svg></a><button class="welcome-skip" id="welcomeLaterBtn" type="button" data-i18n="welcomeLater">先使用基础行情</button><span class="welcome-skip-caption" data-i18n="welcomeSkipHint">无需填写 Key，也可先体验</span></div>
+      <div class="welcome-skip-row"><button class="welcome-skip" id="welcomeLaterBtn" type="button" data-i18n="welcomeLater">先使用基础行情</button><span class="welcome-skip-caption" data-i18n="welcomeSkipHint">无需填写 Key，也可先体验</span></div>
     </div>
     <div class="welcome-environment"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="9" rx="2"/><path d="M5 14h6M8 11.5V14M5 6l2 1.5L5 9M9 9h2"/></svg><span data-i18n="welcomeRuntimeRequirement">运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装</span><a href="https://www.python.org/downloads/" target="_blank" rel="noopener noreferrer" data-i18n="welcomeRuntimeHelp">安装指引</a></div>
   </section>
@@ -2159,10 +2182,10 @@ const UI_COPY = {
     volume: "量", volumeUnit: "成交量单位", switchVolume: "切换成交量单位", noResults: "未找到标的", searching: "搜索中…", loading: "加载 K 线…", fetchingData: "正在拉取数据…", renderingChart: "正在更新图表…", dataReady: "数据拉取完成", dataFailed: "数据拉取失败", retry: "重试", sessionOpen: "开盘", sessionClose: "收盘", intradayRangeFallback: "{range} 历史分钟数据暂未返回，已切换为 1D",
     switchToLight: "切换至日间模式", switchToDark: "切换至夜间模式", percentAxis: "涨跌幅", resizeCanvas: "调整画布高度",
     closeTab: "关闭标签页", chartTabs: "图表标签页", level: "价位", securityTabs: "标的内容", chart: "图表", news: "新闻", company: "简况", overview: "概览", financials: "财务", holders: "股东", latestFinancials: "核心财务", majorHolders: "主要股东", noWorkspaceData: "该页等待数据源提供标准化信息", workspaceLoading: "正在从当前数据源加载新闻与简况…", workspaceReady: "新闻与简况已更新", workspaceUnavailable: "温馨提示：当前数据源暂未提供新闻与简况数据", workspaceDataHint: "温馨提示：当前数据源暂未提供这部分信息", externalDataHint: "支持接入其他数据源，具体能力取决于数据源提供的内容", marketTickerUnavailable: "大盘行情将在数据源接入后展示", sourceEastmoneyFree: "东方财富免费行情", sourceTencentFree: "腾讯免费行情", openIndexChart: "查看 {name} K 线图", friendlyNotice: "温馨提示", ftshareMinuteKeyRequired: "FtShare 免费数据暂不支持分钟 K，请配置 FTSHARE_API_KEY 后重试。", help: "使用帮助", helpTitle: "使用帮助", helpVersion: "当前版本", helpRelease: "查看版本与更新", localPreview: "本地预览",
-    newsUnavailable: "温馨提示：当前数据源暂未提供新闻数据", newsUnavailableHint: "接入支持新闻的数据源后，即可在这里查看资讯。", newsEmpty: "当前标的暂无新闻数据", newsEmptyHint: "可以稍后重试，或切换到支持新闻的数据源。", companyUnavailable: "温馨提示：当前数据源暂未提供简况数据", companyUnavailableHint: "接入支持公司资料的数据源后，即可在这里查看。", companyEmpty: "当前标的暂无简况数据", companyEmptyHint: "可以稍后重试，或切换到支持公司资料的数据源。", settingsTitle: "设置", closeSettings: "关闭设置", language: "语言", theme: "主题", dataSource: "数据源", settingsSourceHint: "能力取决于当前数据源。", sourceConnected: "已连接", sourceUnavailable: "等待数据源", localDataTitle: "本机数据", localDataDescription: "自选与分组跨对话保留。绘图保存在桌面应用内。导出不含工作台或 AI 绘图。", exportLocalData: "导出本机数据", importLocalData: "导入本机数据", localDataExported: "本机数据已导出", localDataImported: "本机数据已导入", localDataInvalid: "文件格式不正确，未导入任何数据。", ftshareConfigTitle: "FtShare 连接", ftshareManage: "管理 FtShare 配置", testCurrentConnection: "测试当前连接", configureAndTest: "配置并测试", clearConfig: "清除", ftshareApiKeyPlaceholder: "粘贴 FTSHARE_API_KEY（可选）", ftshareApiKeyLabel: "FtShare API Key", ftsharePersist: "保存到本机（推荐）", ftshareConfigNote: "仅复用当前 DeepSeek Harness 服务可读取的配置；不会扫描其他应用、.env、shell 配置或钥匙串。", ftshareConfigured: "FtShare API Key 已配置并连接成功", ftshareConfiguredSaved: "已配置并保存，下次启动自动使用", ftshareCleared: "已清除插件保存的 FtShare 配置", ftshareStatusConfigured: "已安装 · API Key 已配置", ftshareStatusConfiguredSaved: "已安装 · 已保存，下次启动自动使用", ftshareStatusEnvironment: "已自动连接 · 使用宿主环境配置", ftshareStatusExternalFile: "已自动连接 · 使用指定凭据文件", ftshareStatusSettingsBridge: "已自动连接 · 使用 DeepSeek Harness FtShare 设置", ftshareStatusSession: "已连接 · 仅当前进程", ftshareStatusAnonymous: "已安装 · 使用免费数据", ftshareStatusMissing: "未安装 FtShare SDK", ftshareHintEnvironment: "当前 DeepSeek Harness 服务已读取 FTSHARE_API_KEY。Key 不会显示、保存或被插件清除。", ftshareHintExternalFile: "当前 DeepSeek Harness 服务从指定凭据文件读取 Key；请在宿主侧管理它。", ftshareHintSettingsBridge: "当前 Key 来自 DeepSeek Harness 的 FtShare 设置页；插件不会显示或清除它，请在设置中管理。", ftshareHintPluginStore: "此 Key 由插件安全保存到本机；可在这里清除。", ftshareHintSession: "此 Key 只在当前 DeepSeek Harness 进程有效，重启后失效。", ftshareHintAnonymous: "未检测到可由当前 DeepSeek Harness 服务读取的 FtShare Key；基础免费能力仍可使用。", ftshareConfigTesting: "正在测试 FtShare 连接…", ftshareConfigFailed: "FtShare 连接失败，请检查 API Key 或稍后重试。", ftshareConfigInvalid: "请输入 API Key，或点击清除恢复免费模式。", ftshareConfigProcessOnly: "配置仅对当前 DeepSeek Harness 进程生效", ftshareAccount: "免费注册 / 登录", ftshareConnectSteps: "免费注册 / 登录官网，在 API Key 管理页获取 Key，粘贴到下方连接。已有 Key 可直接填写。", ftshareWebsite: "FtShare 官网", ftshareDocs: "查看 API 文档", welcomeTitle: "欢迎使用超级K线助手", welcomeLead: "用自然语言查看行情、K 线、指标和标的信息。", welcomeItemChart: "先选择标的，再按需加载数据和分析图表。", welcomeItemSource: "支持 FtShare，也支持其他数据源提供标准化 OHLCV 数据。", welcomeItemWatchlist: "自选和分组会跨对话保留。", welcomeFtshareTitle: "免费注册 FtShare，获取 API Key", welcomeFtshareDetail: "FtShare 按套餐提供不同数据权限，具体可用能力以当前套餐和接口为准。", welcomeConfigure: "已有 Key，去配置", welcomeLater: "先使用基础行情",
+    newsUnavailable: "温馨提示：当前数据源暂未提供新闻数据", newsUnavailableHint: "接入支持新闻的数据源后，即可在这里查看资讯。", newsEmpty: "当前标的暂无新闻数据", newsEmptyHint: "可以稍后重试，或切换到支持新闻的数据源。", companyUnavailable: "温馨提示：当前数据源暂未提供简况数据", companyUnavailableHint: "接入支持公司资料的数据源后，即可在这里查看。", companyEmpty: "当前标的暂无简况数据", companyEmptyHint: "可以稍后重试，或切换到支持公司资料的数据源。", settingsTitle: "设置", closeSettings: "关闭设置", language: "语言", theme: "主题", dataSource: "数据源", settingsSourceHint: "能力取决于当前数据源。", sourceConnected: "已连接", sourceUnavailable: "等待数据源", localDataTitle: "本机数据", localDataDescription: "自选与分组跨对话保留。绘图保存在桌面应用内。导出不含工作台或 AI 绘图。", exportLocalData: "导出本机数据", importLocalData: "导入本机数据", localDataExported: "本机数据已导出", localDataImported: "本机数据已导入", localDataInvalid: "文件格式不正确，未导入任何数据。", ftshareConfigTitle: "FtShare 连接", ftshareManage: "管理 FtShare 配置", testCurrentConnection: "测试当前连接", configureAndTest: "配置并测试", clearConfig: "清除", ftshareApiKeyPlaceholder: "粘贴 FTSHARE_API_KEY（可选）", ftshareApiKeyLabel: "FtShare API Key", ftsharePersist: "保存到本机（推荐）", ftshareConfigNote: "仅复用当前 DeepSeek Harness 服务可读取的配置；不会扫描其他应用、.env、shell 配置或钥匙串。", ftshareConfigured: "FtShare API Key 已配置并连接成功", ftshareConfiguredSaved: "已配置并保存，下次启动自动使用", ftshareCleared: "已清除插件保存的 FtShare 配置", ftshareStatusConfigured: "已安装 · API Key 已配置", ftshareStatusConfiguredSaved: "已配置 API Key", ftshareStatusEnvironment: "已自动连接 · 使用宿主环境配置", ftshareStatusExternalFile: "已自动连接 · 使用指定凭据文件", ftshareStatusSettingsBridge: "已自动连接 · 使用 DeepSeek Harness FtShare 设置", ftshareStatusSession: "已连接 · 仅当前进程", ftshareStatusAnonymous: "已安装 · 使用免费数据", ftshareStatusMissing: "未安装 FtShare SDK", ftshareHintEnvironment: "当前 DeepSeek Harness 服务已读取 FTSHARE_API_KEY。Key 不会显示、保存或被插件清除。", ftshareHintExternalFile: "当前 DeepSeek Harness 服务从指定凭据文件读取 Key；请在宿主侧管理它。", ftshareHintSettingsBridge: "当前 Key 来自 DeepSeek Harness 的 FtShare 设置页；插件不会显示或清除它，请在设置中管理。", ftshareHintPluginStore: "登录后仍优先使用此 Key。", ftshareHintSession: "此 Key 只在当前 DeepSeek Harness 进程有效，重启后失效。", ftshareHintAnonymous: "未检测到可由当前 DeepSeek Harness 服务读取的 FtShare Key；基础免费能力仍可使用。", ftshareConfigTesting: "正在测试 FtShare 连接…", ftshareConfigFailed: "FtShare 连接失败，请检查 API Key 或稍后重试。", ftshareConfigInvalid: "请输入 API Key，或点击清除恢复免费模式。", ftshareConfigProcessOnly: "配置仅对当前 DeepSeek Harness 进程生效", ftshareAccount: "免费注册 / 登录", ftshareConnectSteps: "免费注册 / 登录官网，在 API Key 管理页获取 Key，粘贴到下方连接。已有 Key 可直接填写。", ftshareWebsite: "FtShare 官网", ftshareDocs: "查看 API 文档", welcomeTitle: "欢迎使用超级K线助手", welcomeLead: "用自然语言查看行情、K 线、指标和标的信息。", welcomeItemChart: "先选择标的，再按需加载数据和分析图表。", welcomeItemSource: "支持 FtShare，也支持其他数据源提供标准化 OHLCV 数据。", welcomeItemWatchlist: "自选和分组会跨对话保留。", welcomeFtshareTitle: "免费注册 FtShare，获取 API Key", welcomeFtshareDetail: "FtShare 按套餐提供不同数据权限，具体可用能力以当前套餐和接口为准。", welcomeConfigure: "手动配置 API Key", welcomeLater: "先使用基础行情",
     watchlist: "自选", watchlistEmpty: "尚未添加自选标的", addWatch: "加入自选", removeWatch: "移出自选", defaultGroup: "默认分组", newGroup: "新建分组", renameGroup: "重命名分组", save: "保存", groupName: "分组名称", groupNameRequired: "请输入分组名称", groupNameExists: "该分组已存在", create: "创建", cancel: "取消", deleteGroup: "删除分组", deleteGroupConfirm: "删除此分组及其中全部标的？", openWatchlistRail: "展开自选侧栏", closeWatchlistRail: "收起自选侧栏",
     rangeLabel: "时间范围", intervalLabel: "K 线周期", custom: "自定义", apply: "应用", resetZoom: "重置缩放", alert: "预警", alertPrice: "价格", alertNote: "备注（可选）", alertEmpty: "当前标的暂无预警", alertAdded: "已添加价格预警", alertRemoved: "已移除价格预警", addWatchAtCandle: "加入自选", analyzeCandle: "分析此 K 线", marketUpdated: "更新", beijingTime: "北京时间", delayed: "延迟", closed: "收盘", stale: "过期", open: "开市", source: "数据源", refresh: "刷新", refreshing: "正在刷新", retrying: "刷新失败，保留上一份有效数据并自动重试", compare: "对比", comparePlaceholder: "搜索股票、指数或 ETF", compareEmpty: "暂无对比标的", compareLimit: "最多同时添加 12 条对比走势", compareAmbiguous: "找到多个标的，请输入完整名称或代码", compareNotFound: "未找到标的，请检查名称或代码", comparisonRemove: "移除对比", comparisonAligned: "对齐走势", comparisonToggle: "显示或隐藏", compareIndexUnavailable: "当前数据源暂不支持指数 K 线对比", compareReturn: "相对收益", compareAbsolute: "绝对价格", relativeStrength: "相对强弱", excessReturn: "超额收益", correlation: "收益相关性", lastPrice: "最新价", comparisonPerformance: "区间涨跌", comparisonPerformanceHint: "以首个共同交易点为 0%", comparisonAbsoluteHint: "各标的独立归一化至 0-100", intraday: "分时", intradayUnavailable: "分时范围内仅支持分钟 K", ftshareIntradayUnavailable: "当前接入的 FtShare 接口不支持此标的的分钟 K，并非 Key 无效。请切换到 30日或更长范围。", drawing: "画线", drawingName: "名称（可选）", drawingEmpty: "暂无保存的画线", drawingTrend: "趋势线", drawingHorizontal: "水平线", drawingRect: "矩形", drawingFibonacci: "斐波那契", drawingHintOne: "点击一根 K 线设置价位", drawingHintTwo: "再点击一根 K 线完成绘制", drawingSaved: "画线已保存", drawingCleared: "已清除画线", sortManual: "手动排序", sortChangeDesc: "涨幅从高到低", sortChangeAsc: "涨幅从低到高", batchOpen: "打开所选", batchSelectAll: "全选", batchDelete: "删除所选", batchMoveTo: "移动到…", batchRemoved: "已删除 {count} 只", batchMoved: "已移动 {count} 只", importDone: "已导入 {count} 只", groupSummary: "分组总览", noQuote: "暂无行情",
-    sourceIntroTitle: "数据源简介", sourceIntro: "FtShare 是默认数据源；日 K 与常用指标可直接使用，分钟 K、新闻和其他内容取决于接口与套餐。", sourceAutoloadTitle: "自动使用已有的 FtShare Key", sourceAutoload: "本插件会先复用当前 DeepSeek Harness 可读取的 Key（宿主环境、指定凭据文件或 DeepSeek Harness 的 FtShare 设置）；若没有，再使用本插件此前保存到本机的 Key。Key 不会显示或上传。", ftshareConfigTitle: "当前连接", checkAvailability: "检测接口可用性", changeConfig: "更改配置", ftshareConfigDialogTitle: "更改 FtShare 配置", ftshareConfigMenuTitle: "FtShare 配置", sourceCapabilities: "接口可用性检测",
+    sourceIntroTitle: "数据源简介", sourceIntro: "FtShare 是默认数据源；日 K 与常用指标可直接使用，分钟 K、新闻和其他内容取决于接口与套餐。", sourceAutoloadTitle: "自动使用已有的 FtShare Key", sourceAutoload: "本插件会先复用当前 DeepSeek Harness 可读取的 Key（宿主环境、指定凭据文件或 DeepSeek Harness 的 FtShare 设置）；若没有，再使用本插件此前保存到本机的 Key。Key 不会显示或上传。", ftshareConfigTitle: "当前连接", checkAvailability: "检测数据可用性", changeConfig: "更改配置", ftshareConfigDialogTitle: "更改 FtShare 配置", sourceCapabilities: "接口可用性检测",
     day: "日线", week: "周线", month: "月线", quarter: "季线", year: "年线", productName: "超级K线助手",
   },
   en: {
@@ -2180,10 +2203,10 @@ const UI_COPY = {
     volume: "Vol", volumeUnit: "Volume unit", switchVolume: "Switch volume unit", noResults: "No matching symbols", searching: "Searching…", loading: "Loading candles…", fetchingData: "Fetching market data…", renderingChart: "Updating chart…", dataReady: "Market data ready", dataFailed: "Market data unavailable", retry: "Retry", sessionOpen: "Open", sessionClose: "Close", intradayRangeFallback: "{range} minute history is unavailable; switched to 1D",
     switchToLight: "Switch to light mode", switchToDark: "Switch to dark mode", percentAxis: "Change %", resizeCanvas: "Resize chart height",
     closeTab: "Close tab", chartTabs: "Chart tabs", level: "Level", securityTabs: "Security content", chart: "Chart", news: "News", company: "Company", overview: "Overview", financials: "Financials", holders: "Holders", latestFinancials: "Key financials", majorHolders: "Major holders", noWorkspaceData: "This view is waiting for normalized data from the source", workspaceLoading: "Loading news and company information from the current source…", workspaceReady: "News and company information updated", workspaceUnavailable: "Notice: the current source has not provided news or company data", workspaceDataHint: "Notice: the current source has not provided this information", externalDataHint: "Other sources can be connected; available features depend on what they provide", marketTickerUnavailable: "Market data will appear when a source is connected", sourceEastmoneyFree: "Eastmoney free quotes", sourceTencentFree: "Tencent free quotes", openIndexChart: "Open {name} chart", friendlyNotice: "Notice", ftshareMinuteKeyRequired: "FtShare free data does not include minute bars. Set FTSHARE_API_KEY and retry.", help: "Help", helpTitle: "How to use", helpVersion: "Current version", helpRelease: "View releases and updates", localPreview: "Local preview",
-    newsUnavailable: "Notice: the current source has not provided news data", newsUnavailableHint: "Connect a source that supports news to view updates here.", newsEmpty: "No news is available for this symbol", newsEmptyHint: "Try again later or switch to a source that supports news.", companyUnavailable: "Notice: the current source has not provided company data", companyUnavailableHint: "Connect a source that supports company information to view it here.", companyEmpty: "No company information is available for this symbol", companyEmptyHint: "Try again later or switch to a source that supports company information.", settingsTitle: "Settings", closeSettings: "Close settings", language: "Language", theme: "Theme", dataSource: "Data source", settingsSourceHint: "Capabilities depend on the active source.", sourceConnected: "Connected", sourceUnavailable: "Waiting for source", localDataTitle: "Local data", localDataDescription: "Watchlists and groups carry across chats. Drawings are saved in the desktop app. Exports exclude workbench and AI drawings.", exportLocalData: "Export local data", importLocalData: "Import local data", localDataExported: "Local data exported", localDataImported: "Local data imported", localDataInvalid: "The file format is invalid; nothing was imported.", ftshareConfigTitle: "FtShare connection", ftshareManage: "Manage FtShare configuration", testCurrentConnection: "Test current connection", configureAndTest: "Configure & test", clearConfig: "Clear", ftshareApiKeyPlaceholder: "Paste FTSHARE_API_KEY (optional)", ftshareApiKeyLabel: "FtShare API Key", ftsharePersist: "Save on this device (recommended)", ftshareConfigNote: "Only configurations readable by the current DeepSeek Harness service are reused. The plugin does not scan other apps, .env files, shell configuration, or keychains.", ftshareConfigured: "FtShare API Key configured and connection succeeded", ftshareConfiguredSaved: "Configured and saved; it will be reused after restart", ftshareCleared: "The FtShare configuration saved by this plugin was cleared", ftshareStatusConfigured: "Installed · API Key configured", ftshareStatusConfiguredSaved: "Installed · Saved for reuse after restart", ftshareStatusEnvironment: "Connected automatically · Host environment", ftshareStatusExternalFile: "Connected automatically · Specified credential file", ftshareStatusSettingsBridge: "Connected automatically · DeepSeek Harness FtShare settings", ftshareStatusSession: "Connected · Current process only", ftshareStatusAnonymous: "Installed · Free data mode", ftshareStatusMissing: "FtShare SDK not installed", ftshareHintEnvironment: "The current DeepSeek Harness service already has FTSHARE_API_KEY. It is never shown, saved, or cleared by the plugin.", ftshareHintExternalFile: "The current DeepSeek Harness service reads the key from a specified credential file; manage it in the host.", ftshareHintSettingsBridge: "The key comes from the DeepSeek Harness FtShare settings page; the plugin never shows or clears it.", ftshareHintPluginStore: "This key was securely saved locally by the plugin and can be cleared here.", ftshareHintSession: "This key works only for the current DeepSeek Harness process and is lost after restart.", ftshareHintAnonymous: "No FtShare key readable by the current DeepSeek Harness service was detected; basic free capability remains available.", ftshareConfigTesting: "Testing FtShare connection…", ftshareConfigFailed: "FtShare connection failed. Check the API Key or try again later.", ftshareConfigInvalid: "Enter an API Key, or click Clear to restore free mode.", ftshareConfigProcessOnly: "This configuration applies only to the current DeepSeek Harness process", ftshareAccount: "Register for free / Sign in", ftshareConnectSteps: "Register for free or sign in on the website, get a key from API Key management, then paste it below. Already have a key? Enter it directly.", ftshareWebsite: "FtShare website", ftshareDocs: "View API docs", welcomeTitle: "Welcome to Super K-Line", welcomeLead: "Use natural language to explore quotes, K-lines, indicators, and symbol information.", welcomeItemChart: "Choose a symbol first, then load data and chart analysis when needed.", welcomeItemSource: "FtShare is supported, and other sources can provide normalized OHLCV rows.", welcomeItemWatchlist: "Watchlists and groups are saved in this browser.", welcomeFtshareTitle: "Register for free and get an FtShare API key", welcomeFtshareDetail: "FtShare access is tiered; minute bars, news, market data, and fundamentals depend on the specific API and plan.", welcomeConfigure: "Have a key? Configure", welcomeLater: "Try basic charts first",
+    newsUnavailable: "Notice: the current source has not provided news data", newsUnavailableHint: "Connect a source that supports news to view updates here.", newsEmpty: "No news is available for this symbol", newsEmptyHint: "Try again later or switch to a source that supports news.", companyUnavailable: "Notice: the current source has not provided company data", companyUnavailableHint: "Connect a source that supports company information to view it here.", companyEmpty: "No company information is available for this symbol", companyEmptyHint: "Try again later or switch to a source that supports company information.", settingsTitle: "Settings", closeSettings: "Close settings", language: "Language", theme: "Theme", dataSource: "Data source", settingsSourceHint: "Capabilities depend on the active source.", sourceConnected: "Connected", sourceUnavailable: "Waiting for source", localDataTitle: "Local data", localDataDescription: "Watchlists and groups carry across chats. Drawings are saved in the desktop app. Exports exclude workbench and AI drawings.", exportLocalData: "Export local data", importLocalData: "Import local data", localDataExported: "Local data exported", localDataImported: "Local data imported", localDataInvalid: "The file format is invalid; nothing was imported.", ftshareConfigTitle: "FtShare connection", ftshareManage: "Manage Data source", testCurrentConnection: "Test current connection", configureAndTest: "Configure & test", clearConfig: "Clear", ftshareApiKeyPlaceholder: "Paste FTSHARE_API_KEY (optional)", ftshareApiKeyLabel: "FtShare API Key", ftsharePersist: "Save on this device (recommended)", ftshareConfigNote: "Only configurations readable by the current DeepSeek Harness service are reused. The plugin does not scan other apps, .env files, shell configuration, or keychains.", ftshareConfigured: "FtShare API Key configured and connection succeeded", ftshareConfiguredSaved: "Configured and saved; it will be reused after restart", ftshareCleared: "The Data source saved by this plugin was cleared", ftshareStatusConfigured: "Installed · API Key configured", ftshareStatusConfiguredSaved: "API key saved", ftshareStatusEnvironment: "Connected automatically · Host environment", ftshareStatusExternalFile: "Connected automatically · Specified credential file", ftshareStatusSettingsBridge: "Connected automatically · DeepSeek Harness FtShare settings", ftshareStatusSession: "Connected · Current process only", ftshareStatusAnonymous: "Installed · Free data mode", ftshareStatusMissing: "FtShare SDK not installed", ftshareHintEnvironment: "The current DeepSeek Harness service already has FTSHARE_API_KEY. It is never shown, saved, or cleared by the plugin.", ftshareHintExternalFile: "The current DeepSeek Harness service reads the key from a specified credential file; manage it in the host.", ftshareHintSettingsBridge: "The key comes from the DeepSeek Harness FtShare settings page; the plugin never shows or clears it.", ftshareHintPluginStore: "This key takes priority after sign-in.", ftshareHintSession: "This key works only for the current DeepSeek Harness process and is lost after restart.", ftshareHintAnonymous: "No FtShare key readable by the current DeepSeek Harness service was detected; basic free capability remains available.", ftshareConfigTesting: "Testing FtShare connection…", ftshareConfigFailed: "FtShare connection failed. Check the API Key or try again later.", ftshareConfigInvalid: "Enter an API Key, or click Clear to restore free mode.", ftshareConfigProcessOnly: "This configuration applies only to the current DeepSeek Harness process", ftshareAccount: "Register for free / Sign in", ftshareConnectSteps: "Register for free or sign in on the website, get a key from API Key management, then paste it below. Already have a key? Enter it directly.", ftshareWebsite: "FtShare website", ftshareDocs: "View API docs", welcomeTitle: "Welcome to Super K-Line", welcomeLead: "Use natural language to explore quotes, K-lines, indicators, and symbol information.", welcomeItemChart: "Choose a symbol first, then load data and chart analysis when needed.", welcomeItemSource: "FtShare is supported, and other sources can provide normalized OHLCV rows.", welcomeItemWatchlist: "Watchlists and groups are saved in this browser.", welcomeFtshareTitle: "Register for free and get an FtShare API key", welcomeFtshareDetail: "FtShare access is tiered; minute bars, news, market data, and fundamentals depend on the specific API and plan.", welcomeConfigure: "Have a key? Configure", welcomeLater: "Try basic charts first",
     watchlist: "Watchlist", watchlistEmpty: "No symbols in watchlist", addWatch: "Add to watchlist", removeWatch: "Remove from watchlist", defaultGroup: "Default", newGroup: "New group", renameGroup: "Rename group", save: "Save", groupName: "Group name", groupNameRequired: "Enter a group name", groupNameExists: "That group already exists", create: "Create", cancel: "Cancel", deleteGroup: "Delete group", deleteGroupConfirm: "Delete this group and all of its symbols?", openWatchlistRail: "Open watchlist sidebar", closeWatchlistRail: "Close watchlist sidebar",
     rangeLabel: "Range", intervalLabel: "Interval", custom: "Custom", apply: "Apply", resetZoom: "Reset zoom", alert: "Alerts", alertPrice: "Price", alertNote: "Note (optional)", alertEmpty: "No alerts for this symbol", alertAdded: "Price alert added", alertRemoved: "Price alert removed", addWatchAtCandle: "Add to watchlist", analyzeCandle: "Analyze this candle", marketUpdated: "Updated", beijingTime: "Beijing time", delayed: "Delayed", closed: "Closed", stale: "Stale", open: "Open", source: "Source", refresh: "Refresh", refreshing: "Refreshing", retrying: "Refresh failed; keeping the last valid data and retrying", compare: "Compare", comparePlaceholder: "Search stocks, indexes or ETFs", compareEmpty: "No comparison symbols", compareLimit: "Up to 12 comparison lines", compareAmbiguous: "Multiple symbols found; enter a full name or ticker", compareNotFound: "Symbol not found; check the name or ticker", comparisonRemove: "Remove comparison", comparisonAligned: "Aligned trends", comparisonToggle: "Show or hide", compareIndexUnavailable: "Index comparison is unavailable with the current data source", compareReturn: "Relative return", compareAbsolute: "Absolute price", relativeStrength: "Relative strength", excessReturn: "Excess return", correlation: "Return correlation", lastPrice: "Last price", comparisonPerformance: "Period return", comparisonPerformanceHint: "First shared point = 0%", comparisonAbsoluteHint: "Each symbol normalized to 0-100", intraday: "Intraday", intradayUnavailable: "Minute candles only for this range", ftshareIntradayUnavailable: "The connected FtShare endpoint does not support minute bars for this symbol; this does not mean the key is invalid. Choose 30-day or longer.", drawing: "Draw", drawingName: "Name (optional)", drawingEmpty: "No saved drawings", drawingTrend: "Trend line", drawingHorizontal: "Horizontal line", drawingRect: "Rectangle", drawingFibonacci: "Fibonacci", drawingHintOne: "Click a candle to set the level", drawingHintTwo: "Click another candle to finish", drawingSaved: "Drawing saved", drawingCleared: "Drawings cleared", sortManual: "Manual order", sortChangeDesc: "Change: high to low", sortChangeAsc: "Change: low to high", batchOpen: "Open selected", batchSelectAll: "Select all", batchDelete: "Delete selected", batchMoveTo: "Move to…", batchRemoved: "Removed {count}", batchMoved: "Moved {count}", importDone: "Imported {count}", groupSummary: "Group overview", noQuote: "No quote",
-    sourceIntroTitle: "Data source", sourceIntro: "FtShare is the default source. Daily bars and common indicators are available; minute bars, news, and other data depend on the endpoint and plan.", sourceAutoloadTitle: "Automatically reuse an existing FtShare key", sourceAutoload: "At startup, Super K-Line first reuses a key readable by the current DeepSeek Harness service (host environment, a specified credential file, or the DeepSeek Harness FtShare settings); if none is available, it uses a key previously saved by this plugin. Keys are never shown or uploaded.", ftshareConfigTitle: "Current connection", checkAvailability: "Check API availability", changeConfig: "Change configuration", ftshareConfigDialogTitle: "Change FtShare configuration", ftshareConfigMenuTitle: "FtShare configuration", sourceCapabilities: "API availability checks",
+    sourceIntroTitle: "Data source", sourceIntro: "FtShare is the default source. Daily bars and common indicators are available; minute bars, news, and other data depend on the endpoint and plan.", sourceAutoloadTitle: "Automatically reuse an existing FtShare key", sourceAutoload: "At startup, Super K-Line first reuses a key readable by the current DeepSeek Harness service (host environment, a specified credential file, or the DeepSeek Harness FtShare settings); if none is available, it uses a key previously saved by this plugin. Keys are never shown or uploaded.", ftshareConfigTitle: "Current connection", checkAvailability: "Check data access", changeConfig: "Change configuration", ftshareConfigDialogTitle: "Change Data source", sourceCapabilities: "API availability checks",
     day: "Daily", week: "Weekly", month: "Monthly", quarter: "Quarterly", year: "Yearly", productName: "Super K-Line",
   },
 };
@@ -2191,7 +2214,7 @@ function t(key) { return UI_COPY[viewLanguage]?.[key] || UI_COPY.zh[key] || key;
 Object.assign(UI_COPY.zh, {
   searchUnavailable: "搜索暂不可用，请重试。",
   settingsMenuOverview: "简介与指引", settingsMenuFeedback: "反馈", settingsMenuDisplay: "图表显示", settingsPriceColors: "涨跌颜色", settingsColorsChina: "红涨绿跌（A股）", settingsColorsGlobal: "绿涨红跌（国际）",
-  ftshareProbeBoth: "日 K 和分钟 K 均可用。", ftshareProbeDailyKey: "日 K 可用；分钟 K 需要有效 API Key 和相应权限。", ftshareProbeDailyPlan: "日 K 可用；当前套餐未开通分钟 K。", ftshareProbeDailyOnly: "日 K 可用；分钟 K 尚未验证成功。", ftshareProbeNone: "尚未验证到可用行情，请检查连接。", ftshareProbeInvalidKey: "API Key 校验失败，请检查后重试。", ftshareProbeAuthRequired: "请配置有效 API Key 后重试。", ftshareProbePlanLimited: "当前套餐未开通此项数据能力。", ftshareProbeRateLimited: "请求过于频繁，请稍后重试。", ftshareProbeUnavailable: "FtShare 暂时无法连接，请稍后重试。", ftshareProbeMissingSdk: "FtShare SDK 未安装。", ftshareProbeSaveFailed: "无法保存本机配置。", ftshareProbeExternalKey: "此凭据由宿主管理，请在宿主设置中修改。",
+  ftshareProbeBoth: "日 K 和分钟 K 均可用。", ftshareProbeDailyKey: "日 K 可用；分钟 K 需要有效 API Key 和相应权限。", ftshareProbeDailyPlan: "日 K 可用，分钟 K 权限或额度受限。", ftshareProbeDailyOnly: "日 K 可用；分钟 K 尚未验证成功。", ftshareProbeNone: "尚未验证到可用行情，请检查连接。", ftshareProbeInvalidKey: "API Key 校验失败，请检查后重试。", ftshareProbeAuthRequired: "请配置有效 API Key 后重试。", ftshareProbePlanLimited: "当前套餐未开通此项数据能力。", ftshareProbeRateLimited: "请求过于频繁，请稍后重试。", ftshareProbeUnavailable: "FtShare 暂时无法连接，请稍后重试。", ftshareProbeMissingSdk: "FtShare SDK 未安装。", ftshareProbeSaveFailed: "无法保存本机配置。", ftshareProbeExternalKey: "此凭据由宿主管理，请在宿主设置中修改。",
   market: "市场",
   sector: "板块", marketPulse: "市场脉搏", marketPulseHint: "涨跌停、资金流与热门板块，按当前数据权限展示。", sectorLinkage: "板块与同类股", sectorLinkageHint: "行业归属、行业资金与可用的同类公司。", capitalEvents: "资金与事件", capitalEventsHint: "个股资金流与涨跌停等交易事件。", intelligenceLoading: "正在加载市场与标的情报…", intelligenceUnavailable: "当前数据源暂未返回板块、资金或事件信息。", intelligenceNotApplicable: "该类标的不适用个股板块与资金事件分析。",
   marketLoading: "正在加载全市场信息…", marketUnavailable: "当前数据源暂未返回全市场信息。", marketIndices: "主要指数", marketIndicesHint: "中国内地、香港与美国的核心市场指数；点击即可打开对应 K 线。", marketIndicesUnavailable: "主要指数暂未返回；请稍后使用顶部刷新重试。", marketCN: "中国内地", marketCNHint: "A股", marketHK: "香港", marketHKHint: "港股", marketUS: "美国", marketUSHint: "美股", marketIndustryHint: "按主力资金和涨跌表现排序的热门行业。", sectorLoading: "正在加载当前标的的板块信息…", peerStocksUnavailable: "当前数据源已返回行业，但暂未提供可用的同类公司名单。", industryFlowUnavailable: "当前数据源暂未返回该行业的资金记录。",
@@ -2208,7 +2231,7 @@ Object.assign(UI_COPY.zh, {
   workspaceReloading: "正在重新加载…",
   workspaceReloadingHint: "正在向数据源请求最新资料，请稍候。",
   workspaceRefreshCompany: "刷新资料",
-  workspaceKeyInvalid: "API Key 校验失败，请在 FtShare 配置中更新 Key。",
+  workspaceKeyInvalid: "API Key 校验失败，请在数据源中更新 Key。",
   workspaceAccessDenied: "当前请求无权访问此项资料，请确认该接口的权限或配额。",
   workspaceTimeout: "资料请求超时，请重试；若持续超时，请检查数据服务运行状态。",
   workspaceLastAttempt: "最近请求",
@@ -2239,7 +2262,7 @@ Object.assign(UI_COPY.zh, {
 Object.assign(UI_COPY.en, {
   searchUnavailable: "Search is unavailable. Try again.",
   settingsMenuOverview: "Overview & guide", settingsMenuFeedback: "Feedback", settingsMenuDisplay: "Chart layout", settingsPriceColors: "Price colors", settingsColorsChina: "Red up, green down (China)", settingsColorsGlobal: "Green up, red down (global)",
-  ftshareProbeBoth: "Daily and minute bars are available.", ftshareProbeDailyKey: "Daily bars are available; minute bars require a valid API key and access.", ftshareProbeDailyPlan: "Daily bars are available; minute bars are not included in the current plan.", ftshareProbeDailyOnly: "Daily bars are available; minute bars could not be verified.", ftshareProbeNone: "No market data could be verified. Check the connection.", ftshareProbeInvalidKey: "API key validation failed. Check the key and try again.", ftshareProbeAuthRequired: "Configure a valid API key and try again.", ftshareProbePlanLimited: "This data is not included in the current plan.", ftshareProbeRateLimited: "Too many requests. Try again later.", ftshareProbeUnavailable: "FtShare is temporarily unavailable. Try again later.", ftshareProbeMissingSdk: "FtShare SDK is not installed.", ftshareProbeSaveFailed: "Could not save the local configuration.", ftshareProbeExternalKey: "This credential is managed by the host. Change it in the host settings.",
+  ftshareProbeBoth: "Daily and minute bars are available.", ftshareProbeDailyKey: "Daily bars are available; minute bars require a valid API key and access.", ftshareProbeDailyPlan: "Daily bars are available. Minute access or quota is limited.", ftshareProbeDailyOnly: "Daily bars are available; minute bars could not be verified.", ftshareProbeNone: "No market data could be verified. Check the connection.", ftshareProbeInvalidKey: "API key validation failed. Check the key and try again.", ftshareProbeAuthRequired: "Configure a valid API key and try again.", ftshareProbePlanLimited: "This data is not included in the current plan.", ftshareProbeRateLimited: "Too many requests. Try again later.", ftshareProbeUnavailable: "FtShare is temporarily unavailable. Try again later.", ftshareProbeMissingSdk: "FtShare SDK is not installed.", ftshareProbeSaveFailed: "Could not save the local configuration.", ftshareProbeExternalKey: "This credential is managed by the host. Change it in the host settings.",
   market: "Market",
   sector: "Sector", marketPulse: "Market pulse", marketPulseHint: "Breadth, capital flow and hot sectors, subject to the active data plan.", sectorLinkage: "Sector & peers", sectorLinkageHint: "Industry, industry flow and available peer companies.", capitalEvents: "Capital & events", capitalEventsHint: "Stock capital flow and trading-event context.", intelligenceLoading: "Loading market and security intelligence…", intelligenceUnavailable: "The current source has not returned sector, capital-flow or event data.", intelligenceNotApplicable: "This instrument does not use equity sector or event analysis.",
   marketLoading: "Loading market overview…", marketUnavailable: "The current source has not returned market-wide information.", marketIndices: "Major indices", marketIndicesHint: "Core mainland China, Hong Kong and US indices. Select one to open its chart.", marketIndicesUnavailable: "Major indices are temporarily unavailable. Use the refresh button above to retry.", marketCN: "Mainland China", marketCNHint: "A-shares", marketHK: "Hong Kong", marketHKHint: "HK equities", marketUS: "United States", marketUSHint: "US equities", marketIndustryHint: "Hot industries ranked by capital flow and price performance.", sectorLoading: "Loading this symbol's sector context…", peerStocksUnavailable: "The source returned the industry, but no usable peer-company list is available.", industryFlowUnavailable: "The source has not returned capital-flow records for this industry.",
@@ -2256,7 +2279,7 @@ Object.assign(UI_COPY.en, {
   workspaceReloading: "Reloading…",
   workspaceReloadingHint: "Requesting the latest information from the data provider. Please wait.",
   workspaceRefreshCompany: "Refresh information",
-  workspaceKeyInvalid: "API key validation failed. Update the key in FtShare configuration.",
+  workspaceKeyInvalid: "API key validation failed. Update the key in Data source.",
   workspaceAccessDenied: "Access to this data is restricted. Check the endpoint permissions or quota.",
   workspaceTimeout: "The information request timed out. Retry, or check the data service if this continues.",
   workspaceLastAttempt: "Last request",
@@ -2384,7 +2407,7 @@ Object.assign(UI_COPY.zh, {
   runtimePending: "尚未开始",
   welcomePythonRequirement: "需要 Python 3.11 或更新版本；已有 3.12、3.13 无需重复安装。",
   welcomePythonDownload: "安装 Python",
-  sourceIntro: "未配置 FtShare Key 时，A 股可尝试 BaoStock，港美股可尝试腾讯免费日 K；分钟 K、新闻等按接口和权限提供。",
+  sourceIntro: "未登录且未配置 Key 时，部分 A 股日 K 可通过 BaoStock 获取，港美股日 K 可使用腾讯行情。",
   sourceFreeMode: "FtShare 可免费注册；免费行情数据覆盖依接口与账号权限而定，分钟 K、新闻等按套餐开放。",
   ftshareStatusAnonymous: "未配置 API Key",
   ftshareHintShared: "共享用量。撤销授权只影响当前宿主，来源 Key 保留。",
@@ -2448,7 +2471,7 @@ Object.assign(UI_COPY.en, {
   runtimePending: "Not started",
   welcomePythonRequirement: "Requires Python 3.11 or newer. An existing 3.12 or 3.13 installation can be used.",
   welcomePythonDownload: "Install Python",
-  sourceIntro: "Without an FtShare key, A-share daily history can use BaoStock and HK/US daily history can use Tencent. Minute bars and news depend on source access.",
+  sourceIntro: "Without a login or key, some daily charts use BaoStock for mainland China and Tencent for Hong Kong and US stocks.",
   sourceFreeMode: "FtShare registration is free. Free market data coverage depends on the endpoint and account access; minute bars and news depend on your plan.",
   ftshareStatusAnonymous: "API key not configured",
   ftshareHintShared: "Quota is shared. Revoking access here keeps the original Key.",
@@ -2480,7 +2503,15 @@ Object.assign(UI_COPY.zh, {
   "welcomeFeatureMarket": "多市场行情",
   "welcomeFeatureIndicators": "技术指标",
   "welcomeFeatureDrawing": "自然语言绘图",
-  "ftaiLogin": "使用 FtAi 账号登录",
+  "ftaiLogin": "免费注册 / 登录 FtShare",
+  "manualKey": "手动配置 API Key",
+  "otherSources": "其他行情来源",
+  "connectionDiagnostics": "连接诊断",
+  "diagnosticScope": "用 A 股样本检测 7 项数据，可能消耗接口额度。",
+  "getKeyLink": "获取 API Key",
+  "headerLogin": "登录",
+  "headerConnected": "已登录",
+  "headerKey": "已配置",
   "ftaiLogout": "退出登录",
   "ftaiSwitch": "切换账号",
   "ftaiCancel": "取消登录",
@@ -2492,7 +2523,7 @@ Object.assign(UI_COPY.zh, {
   "ftaiPriority": "已配置的 API Key 优先。",
   "ftaiExpired": "登录已过期，请重新登录。",
   "welcomeConnectTitle": "连接 FtShare 行情",
-  "welcomeConnectDetail": "在浏览器中登录并授权，无需复制 API Key。",
+  "welcomeConnectDetail": "用 FtAi 账号授权，无需填写 API Key。",
   "welcomeCoverage": "免费数据覆盖依公开源、接口及账号权限而定。",
   "welcomeSkipHint": "无需填写 Key，也可先体验",
   "welcomeRuntimeRequirement": "运行需要 Python 3.11+，已有 3.12 / 3.13 无需重装",
@@ -2510,7 +2541,15 @@ Object.assign(UI_COPY.en, {
   "welcomeFeatureMarket": "Multiple markets",
   "welcomeFeatureIndicators": "Indicators",
   "welcomeFeatureDrawing": "Natural-language drawing",
-  "ftaiLogin": "Sign in with FtAi",
+  "ftaiLogin": "Sign up free / Sign in to FtShare",
+  "manualKey": "Set up an API key",
+  "otherSources": "Other market data sources",
+  "connectionDiagnostics": "Connection diagnostics",
+  "diagnosticScope": "Checks 7 features using mainland stocks. May count against your quota.",
+  "getKeyLink": "Get an API key",
+  "headerLogin": "Sign in",
+  "headerConnected": "Signed in",
+  "headerKey": "Key set",
   "ftaiLogout": "Sign out",
   "ftaiSwitch": "Switch account",
   "ftaiCancel": "Cancel sign-in",
@@ -2522,7 +2561,7 @@ Object.assign(UI_COPY.en, {
   "ftaiPriority": "Your existing API key takes precedence.",
   "ftaiExpired": "Session expired. Sign in again.",
   "welcomeConnectTitle": "Connect to FtShare",
-  "welcomeConnectDetail": "Sign in and approve access in your browser. No API key required.",
+  "welcomeConnectDetail": "Connect your FtAi account without an API key.",
   "welcomeCoverage": "Free coverage depends on public sources, endpoints and account access.",
   "welcomeSkipHint": "Try available charts without a key",
   "welcomeRuntimeRequirement": "Requires Python 3.11+. Existing 3.12 / 3.13 works.",
@@ -2573,7 +2612,7 @@ Object.assign(UI_COPY.zh, {
   "ftshareTemporaryCleared": "已清除当前图表的临时 Key。",
   "ftshareConnectStepsCodex": "勾选后，Key 将以明文保存在当前系统用户的本地文件中，供本机 Codex 各对话共用。取消勾选仅用于当前图表。",
   "directConnection": "FtShare 插件直连",
-  "directScope": "未检测表示尚未验证直连接口。通过已授权的 FtShare MCP 导入行情无需再填 Key。导入不会配置直连，图内刷新使用插件自己的数据源。",
+  "directScope": "也可以让 AI 从已授权的 FtShare MCP 等来源导入行情。刷新图表时仍使用插件的数据源。",
   "autoReleaseCheck": "自动检查稳定版",
   "autoReleaseHint": "开图时每天最多向 GitHub 检查一次。发现新版时提醒，安装需确认。",
   "autoSaveFailed": "无法保存自动检查设置，仍可手动检查。",
@@ -2646,7 +2685,7 @@ Object.assign(UI_COPY.en, {
   "ftshareTemporaryCleared": "Temporary key cleared for this chart.",
   "ftshareConnectStepsCodex": "Save in a local plaintext file for all Codex chats under this OS user. Uncheck for this chart only.",
   "directConnection": "Direct FtShare connection",
-  "directScope": "Untested means the direct connection has not been checked. Importing candles from an authorized FtShare MCP requires no additional key. Refresh uses the chart’s own provider.",
+  "directScope": "Ask AI to import data from FtShare MCP or another authorized source. Refreshing the chart still uses the plugin’s data source.",
   "autoReleaseCheck": "Check for stable releases automatically",
   "autoReleaseHint": "Check GitHub when a chart opens, at most once a day. Installation requires confirmation.",
   "autoSaveFailed": "Could not save your preference. Manual checks are still available.",
@@ -3034,8 +3073,7 @@ function syncLanguageControls() {
     input.placeholder = t("searchPlaceholder");
     input.setAttribute("aria-label", t("searchLabel"));
   }
-  const ftshareHeader = document.getElementById("ftshareHeaderLink");
-  if (ftshareHeader) { ftshareHeader.title = t("ftshareWebsite"); ftshareHeader.setAttribute("aria-label", t("ftshareWebsite")); }
+  renderFtshareHeader(lastFtshareSourceData?.providers?.ftshare);
   const ftshareInput = document.getElementById("ftshareApiKeyInput");
   if (ftshareInput) { ftshareInput.placeholder = t("ftshareApiKeyPlaceholder"); ftshareInput.setAttribute("aria-label", t("ftshareApiKeyLabel")); }
   const languageSelect = document.getElementById("languageToggle");
@@ -11764,12 +11802,24 @@ async function checkRuntimeEnvironment() {
   })();
   return runtimeRequest;
 }
+let marketStartupChecked = false;
+function recoverMarketStartup() {
+  if (marketStartupChecked) return;
+  marketStartupChecked = true;
+  if (activeSecurityTab !== "market" || !marketTickerInitialized) return;
+  if (!marketTickerItems.length && !marketTickerRefreshInFlight) loadMarketTicker().catch(console.warn);
+  if (!marketPulseData && !marketPulseLoading) scheduleMarketPulseLoad();
+}
 async function monitorRuntimeEnvironment() {
   if (runtimeMonitorRunning || window.__DSH_KLINE_DISPOSED__ || window.__FT_KLINE_APP__) return;
   runtimeMonitorRunning = true;
   if (runtimePollTimer !== null) { window.clearTimeout(runtimePollTimer); runtimePollTimer = null; }
   try { await checkRuntimeEnvironment(); } finally { runtimeMonitorRunning = false; }
-  if (!window.__DSH_KLINE_DISPOSED__ && runtimeHealth?.ok !== true && runtimeHealth?.runtime?.stage !== "blocked") {
+  if (window.__DSH_KLINE_DISPOSED__) return;
+  if (runtimeHealth?.ok === true) {
+    if (!lastFtshareSourceData) refreshIndexCompareCapability();
+    recoverMarketStartup();
+  } else if (runtimeHealth?.runtime?.stage !== "blocked") {
     runtimePollTimer = window.setTimeout(monitorRuntimeEnvironment, 5000);
   }
 }
@@ -11826,13 +11876,19 @@ function showWelcomeIfFirstRun({ force = false } = {}) {
   dialog.hidden = false;
   document.getElementById("welcomeLaterBtn")?.focus();
 }
-function openSettingsFromWelcome() {
+function openSettingsFromWelcome(event) {
+  event.stopPropagation();
   closeWelcome();
   const popover = document.getElementById("settingsPopover");
   const button = document.getElementById("settingsBtn");
   if (!popover || !button) return;
   setSettingsOpen(true);
-  showSettingsSection("ftshare");
+  openKeySettings();
+}
+function openKeySettings() {
+  if (document.getElementById("settingsSectionSource").hidden) showSettingsSection("source");
+  document.getElementById("ftshareKeyDetails").open = true;
+  document.getElementById("ftshareApiKeyInput").focus();
 }
 function interfaceCurrentText() {
   const state = window.__DSH_KLINE_INTERFACE__ || { preference: "auto", mode: "classic" };
@@ -12223,6 +12279,7 @@ function marketDataSourceMarkup(source, sourceUrl = "") {
 function renderSettingsSource() {
   const el = document.getElementById("settingsSourceStatus");
   if (!el) return;
+  if (el.parentElement) el.parentElement.hidden = !currentSymbol && chartDataStatus === "unavailable";
   const title = document.getElementById("settingsCurrentChartTitle");
   if (title) title.textContent = viewLanguage === "zh" ? "当前图数据" : "Current chart data";
   const imported = ["ftshare-mcp", "ftsharemcp"].includes(String(chartDataSource).toLowerCase());
@@ -12249,6 +12306,47 @@ function setFtshareTestStatus(message = "", state = "", result = null) {
   if (!el) return;
   el.className = `settings-provider-status${state ? ` ${state}` : ""}`;
   el.textContent = message;
+  if (state === "success" && result?.capabilities) {
+    const zh = viewLanguage === "zh";
+    const row = (label, value, verified = false) => {
+      const line = document.createElement("div");
+      line.className = "ftshare-check";
+      const detail = document.createElement("strong");
+      detail.textContent = value;
+      if (verified) detail.className = "verified";
+      line.append(label, detail);
+      el.append(line);
+    };
+    el.replaceChildren();
+    const source = result.credential_source || lastFtshareSourceData?.providers?.ftshare?.credential_source;
+    if (source) row(zh ? "认证方式" : "Access", source === "oauth" ? "FtAi OAuth" :
+      source === "none" ? (zh ? "免登录" : "Guest") : "API Key");
+    const describe = code => {
+      switch (code) {
+        case "available": return zh ? "可用" : "Available";
+        case "auth_required": return zh ? "需要授权" : "Sign-in required";
+        case "insufficient_quota":
+        case "capability_limited": return zh ? "权限或额度受限" : "Access or quota limited";
+        case "rate_limited": return zh ? "请求过于频繁" : "Rate limited";
+        case "empty": return zh ? "暂无数据" : "No data";
+        case "unsupported": return zh ? "当前版本不支持" : "Unsupported";
+        case "upstream_unavailable": return zh ? "暂时不可用" : "Unavailable";
+        case "invalid_key": return zh ? "密钥无效" : "Invalid key";
+        default: return zh ? "未验证" : "Not verified";
+      }
+    };
+    const checks = [
+      ["daily", zh ? "日 K" : "Daily"], ["minute", zh ? "分钟 K" : "Minute"],
+      ["news", zh ? "新闻资讯" : "News"], ["company", zh ? "公司资料" : "Company profile"],
+      ["financials", zh ? "财务报表" : "Financials"], ["sectors", zh ? "板块资金流" : "Sector flows"],
+      ["dragon_tiger", zh ? "龙虎榜" : "Dragon-Tiger List"],
+    ];
+    for (const [name, label] of checks) {
+      if (!(name in result.capabilities)) continue;
+      const code = result.capabilities[name];
+      row(label, describe(code), code === "available");
+    }
+  }
   renderFtshareRecovery("ftshareTest", state, result);
 }
 function ftshareRecoveryPlan(data) {
@@ -12286,9 +12384,13 @@ function renderFtshareRecovery(prefix, state, result) {
     const button = document.createElement("button"); button.type = "button"; button.className = "btn";
     button.textContent = t(plan.action === "key" ? "ftshareEditKey" : plan.action === "runtime" ? "runtimeMenu" : "ftshareRetryTest");
     button.addEventListener("click", () => {
-      if (plan.action === "key") { if (document.getElementById("settingsSectionFtshare")?.hidden) showSettingsSection("ftshare"); document.getElementById("ftshareApiKeyInput")?.focus(); }
+      if (plan.action === "key") { openKeySettings(); }
       else if (plan.action === "runtime") showRuntimeEnvironment();
-      else document.getElementById("ftshareTestBtn")?.click();
+      else {
+        const test = document.getElementById("ftshareTestBtn");
+        test.closest("details").open = true;
+        test.click();
+      }
     });
     actions.appendChild(button);
   }
@@ -12410,6 +12512,7 @@ async function ftaiAction(operation) {
       showFtaiState(auth, t("ftaiFailed"));
       return;
     }
+    if (operation === "logout" || operation === "status") setFtshareTestStatus();
     const activeKey = lastFtshareSourceData?.providers?.ftshare?.credential_source;
     showFtaiState(auth, auth.connected ? (activeKey && activeKey !== "oauth" ? t("ftaiPriority")
       : auth.persistent ? t("ftaiConnected") : t("ftaiTemporary"))
@@ -12421,7 +12524,18 @@ async function ftaiAction(operation) {
     }
   }
 }
+function renderFtshareHeader(provider) {
+  const header = document.getElementById("ftshareHeaderLink");
+  if (!header) return;
+  const signedIn = provider?.oauth?.connected || provider?.credential_source === "oauth";
+  const key = signedIn ? "headerConnected" : provider?.configured ? "headerKey" : "headerLogin";
+  const state = provider ? t(key) : "";
+  header.dataset.connected = String(Boolean(signedIn || provider?.configured));
+  header.title = ["FtShare", state, signedIn ? t("dataSource") : t("ftaiLogin")].filter(Boolean).join(" · ");
+  header.setAttribute("aria-label", header.title);
+}
 function renderDataSourceStatus(data) {
+  renderFtshareHeader(data.providers?.ftshare);
   lastFtshareSourceData = data;
   const provider = data?.providers?.ftshare || {};
   const status = document.getElementById("ftshareAdapterStatus");
@@ -12460,7 +12574,7 @@ function renderDataSourceStatus(data) {
   status.innerHTML = `${marketDataSourceMarkup("ftshare")} · ${escapeHtml(label)}`;
   const hint = document.getElementById("ftshareAdapterHint");
   if (hint) hint.textContent = anonymous
-    ? (viewLanguage === "zh" ? "登录 FtAi 或配置 API Key，行情覆盖取决于账号权限。" : "Sign in with FtAi or add an API key. Coverage depends on your account.")
+    ? (viewLanguage === "zh" ? "登录 FtAi，免费获取更多行情。覆盖范围依账号权限而定。" : "Sign up free / Sign in to FtShare or add an API key. Coverage depends on your account.")
     : t(hintBySource[credentialSource] || hintBySource.none);
   const clearButton = document.getElementById("ftshareClearBtn");
   if (clearButton) {
@@ -12525,6 +12639,7 @@ function offerSavedKey(data) {
     notice.hidden = true;
     setSettingsOpen(true);
     showSettingsSection("source");
+    document.getElementById("ftshareKeyDetails").open = true;
   };
   document.getElementById("dismissKey").onclick = () => {
     notice.hidden = true;
@@ -12536,9 +12651,9 @@ async function refreshIndexCompareCapability() {
   try {
     const result = await callTool("data_source_status", {});
     const data = result?.structuredContent || result || {};
-    if (data.ok) { applyIndexCompareCapability(data); offerSavedKey(data); }
+    if (data.ok && !lastFtshareSourceData) { renderDataSourceStatus(data); offerSavedKey(data); }
   } catch {
-    applyIndexCompareCapability({});
+    if (!lastFtshareSourceData) applyIndexCompareCapability({});
   }
 }
 async function configureFtshareFromSettings() {
@@ -14069,14 +14184,27 @@ for (const id of ["ftaiLogin","welcomeFtaiLogin"]) {
   button.addEventListener("click", () => ftaiAction(button.dataset.operation || "login"));
 }
 document.getElementById("ftaiLogout").addEventListener("click", () => ftaiAction("logout"));
-document.getElementById("ftshareManageBtn").addEventListener("click", () => showSettingsSection("ftshare"));
+document.getElementById("ftshareHeaderLink").addEventListener("click", (event) => {
+  event.stopPropagation();
+  setSettingsOpen(true);
+  showSettingsSection("source");
+  const login = document.getElementById("ftaiLogin");
+  const auth = lastFtshareSourceData?.providers?.ftshare;
+  // Only an explicit switch in settings may force reauthentication.
+  if (!auth?.oauth?.connected && auth?.credential_source !== "oauth" &&
+      !["switch", "cancel"].includes(login.dataset.operation) && !login.disabled) {
+    login.disabled = true;
+    ftaiAction("login").finally(() => { login.disabled = false; });
+  }
+  document.querySelector('[data-settings-section="source"]').scrollIntoView({block:"start"});
+});
 document.getElementById("ftshareConfigureBtn").addEventListener("click", () => configureFtshareFromSettings().catch(console.warn));
 document.getElementById("ftshareTestBtn").addEventListener("click", async () => {
   const button = document.getElementById("ftshareTestBtn");
   button.disabled = true;
   setFtshareTestStatus(t("ftshareConfigTesting"));
   try {
-    const result = await callTool("test_ftshare_connection", {});
+    const result = await callTool("test_ftshare_connection", {extended:true});
     const data = result?.structuredContent || result || {};
     setFtshareTestStatus(ftshareResultMessage(data), data.ok ? "success" : "error", data);
     await refreshDataSourceStatus();
@@ -14249,7 +14377,7 @@ for (const panelId of ["newsWorkspacePanel", "companyWorkspacePanel"]) {
 document.getElementById("errorBox").addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest("#configureDataSourceBtn")) {
     setSettingsOpen(true);
-    showSettingsSection("ftshare");
+    showSettingsSection("source");
     return;
   }
   const button = event.target instanceof Element ? event.target.closest("#retryDataFetchBtn") : null;
@@ -14715,7 +14843,9 @@ async function init() {
   setWatchlistRail(watchlistRailOpen, { persist: false });
   initViewScrollbar();
   initCanvasResizer();
-  refreshIndexCompareCapability();
+  // Desktop starts the chart service asynchronously. Read credential status
+  // after health checks succeed, including the first poll after preparation.
+  if (window.__FT_KLINE_APP__) refreshIndexCompareCapability();
   if (window.ResizeObserver) {
     viewResizeObserver = new ResizeObserver(() => {
       if (window.__DSH_KLINE_DISPOSED__) return;

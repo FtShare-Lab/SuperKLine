@@ -75,6 +75,16 @@ test('grouped settings keep the expanded section next to its trigger and only on
   const f=fixture()
   try {
     assert.equal(f.doc.querySelectorAll('.settings-menu-group').length,3)
+    for (const locale of ['en','zh']) {
+      f.translate(locale)
+      const headings=f.doc.querySelectorAll('.settings-group-title[role="heading"]')
+      assert.equal(headings.length,3)
+      for (const heading of headings) {
+        assert.ok(heading.querySelector('svg[aria-hidden="true"]'))
+        assert.ok(heading.textContent.trim())
+        assert.equal(heading.nextElementSibling.tagName,'BUTTON')
+      }
+    }
     f.api.showSettingsSection('overview')
     const trigger=f.doc.querySelector('[data-settings-section="overview"]')
     const panel=f.doc.getElementById('settingsSectionOverview')

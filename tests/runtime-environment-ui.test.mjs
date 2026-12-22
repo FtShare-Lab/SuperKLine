@@ -8,13 +8,13 @@ function fixture(fetchImpl = async () => ({ok:false,status:503,json:async()=>({o
   const dom = new JSDOM(html, {url:'http://localhost/'})
   const copy = html.slice(html.indexOf('const UI_COPY ='), html.indexOf('const COMPANY_LABELS'))
   const source = html.slice(html.indexOf('/* ---------- environment status'), html.indexOf('/* ---------- end environment status'))
-  const recovery = html.slice(html.indexOf('function ftshareRecoveryPlan('), html.indexOf('function ftshareResultMessage('))
-  const ctx = {window:dom.window,document:dom.window.document,AbortController,embedded:false,viewLanguage:'zh',fetch:fetchImpl,
+  const recovery = html.slice(html.indexOf('function openKeySettings('), html.indexOf('function interfaceCurrentText(')) + html.slice(html.indexOf('function ftshareRecoveryPlan('), html.indexOf('function ftshareResultMessage('))
+  const ctx = {activeSecurityTab:"chart",lastFtshareSourceData:null,window:dom.window,document:dom.window.document,AbortController,embedded:false,viewLanguage:'zh',fetch:fetchImpl,
     FTSHARE_DOCS_URL:'https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3',ftshareReferralUrl:url=>url,
-    setSettingsOpen() {},showSettingsSection(section) {dom.window.document.getElementById('settingsSection'+section[0].toUpperCase()+section.slice(1)).hidden=false}}
-  const api = runInNewContext(copy+'\n'+source+'\n'+recovery+`;({runtimePresentation,checkRuntimeEnvironment,ftshareRecoveryPlan,renderFtshareRecovery,
+    setSettingsOpen() {dom.window.document.getElementById("settingsPopover").removeAttribute("inert")},showSettingsSection(section) {dom.window.document.getElementById('settingsSection'+section[0].toUpperCase()+section.slice(1)).hidden=false}}
+  const api = runInNewContext(copy+'\n'+source+'\n'+recovery+`;({monitorRuntimeEnvironment,runtimePresentation,checkRuntimeEnvironment,ftshareRecoveryPlan,renderFtshareRecovery,
     render(data,lang='zh'){runtimeHealth=data;viewLanguage=lang;renderRuntimeEnvironment()},pending:()=>runtimeRequest})`,ctx)
-  return {api,doc:dom.window.document,close:()=>dom.window.close()}
+  return {api,ctx,doc:dom.window.document,close:()=>dom.window.close()}
 }
 
 test('old Python exposes version, install action and restart guidance in both languages', () => {
@@ -69,6 +69,7 @@ test('dependency errors, permission errors and transport failures give different
     assert.doesNotMatch(f.doc.getElementById('ftshareConfigNextStep').textContent,/排障/)
     assert.match(html,/setFtshareConfigStatus\(t\("ftshareConfigInvalid"\), "error", \{ok:false,error:"key_required"\}\)/)
     const input=f.doc.getElementById('ftshareApiKeyInput');input.value='test-only-key'
+    f.doc.getElementById('settingsPopover').removeAttribute('inert')
     f.api.renderFtshareRecovery('ftshareConfig','error',{error:'invalid_key'})
     f.doc.getElementById('ftshareConfigRecoveryActions').querySelector('button').click()
     assert.equal(input.value,'test-only-key','errors retain the entered key')
@@ -120,7 +121,7 @@ test('FtAi welcome and settings share sign-in, pending, switch and logout states
   const source = html.slice(html.indexOf('let ftaiPollTimer'), html.indexOf('function renderDataSourceStatus('))
   const action = runInNewContext(source+';ftaiAction', {
     document, t:key=>key, clearTimeout(){poll=undefined}, setTimeout(fn){poll=fn},
-    lastFtshareSourceData:null, refreshDataSourceStatus(){},
+    lastFtshareSourceData:null, refreshDataSourceStatus(){}, setFtshareTestStatus(){},
     async callTool(name,{operation}) {
       assert.equal(name,'ftai_oauth')
       if (operation==='status') connected=true
@@ -143,4 +144,56 @@ test('FtAi welcome and settings share sign-in, pending, switch and logout states
     assert.equal(byId('welcomeFtaiLogin').dataset.operation,'login')
     assert.equal(byId('ftaiMessage').textContent,'ftaiDisconnected')
   } finally {dom.window.close()}
+})
+
+test('desktop reads the FtShare status after runtime preparation without overwriting a newer status', async()=>{
+  let ready=false, reads=0
+  const f=fixture(async()=>({ok:ready,status:ready?200:503,json:async()=>({ok:ready,runtime:{stage:ready?'ready':'preparing'}})}))
+  f.ctx.refreshIndexCompareCapability=()=>{reads++}
+  try {
+    await f.api.monitorRuntimeEnvironment()
+    assert.equal(reads,0)
+    ready=true
+    await f.api.monitorRuntimeEnvironment()
+    assert.equal(reads,1)
+    f.ctx.lastFtshareSourceData={ok:true}
+    await f.api.monitorRuntimeEnvironment()
+    assert.equal(reads,1)
+  }finally{f.close()}
+})
+
+test('diagnostics separate access method and verified capabilities without guessing a plan',()=>{
+  const f=fixture()
+  try {
+    const source=html.slice(html.indexOf('function setFtshareTestStatus('),html.indexOf('function ftshareRecoveryPlan('))
+    const render=runInNewContext('let ftshareTestResultForLocale;'+source+';setFtshareTestStatus',{
+      document:f.doc,viewLanguage:'zh',renderFtshareRecovery(){},
+    })
+    for (const [credential, label] of [['plugin_store','API Key'],['oauth','FtAi OAuth'],['none','免登录']]) {
+      render('','success',{credential_source:credential,capabilities:{daily:'available',minute:'insufficient_quota'}})
+      const output=f.doc.getElementById('ftshareTestStatus')
+      assert.deepEqual([...output.querySelectorAll('strong')].map(el=>el.textContent),[label,'可用','权限或额度受限'])
+      assert.equal(output.querySelectorAll('.verified').length,1)
+      assert.doesNotMatch(output.textContent,/套餐/)
+    }
+    render('连接失败','error')
+    assert.equal(f.doc.getElementById('ftshareTestStatus').textContent,'连接失败')
+  } finally { f.close() }
+})
+
+
+test('first ready poll recovers an empty market once without discarding loaded quotes',async()=>{
+  for (const loaded of [false,true]) {
+    const f=fixture(async()=>({ok:true,status:200,json:async()=>({ok:true,runtime:{stage:'ready'}})}))
+    let ticker=0,pulse=0
+    Object.assign(f.ctx,{activeSecurityTab:'market',marketTickerInitialized:true,marketTickerItems:loaded?[{}]:[],
+      marketPulseData:loaded?{}:null,marketTickerRefreshInFlight:false,marketPulseLoading:false,
+      refreshIndexCompareCapability(){},loadMarketTicker:async()=>{ticker++},scheduleMarketPulseLoad(){pulse++}})
+    try {
+      await f.api.monitorRuntimeEnvironment()
+      await f.api.monitorRuntimeEnvironment()
+      assert.equal(ticker,loaded?0:1)
+      assert.equal(pulse,loaded?0:1)
+    } finally {f.close()}
+  }
 })

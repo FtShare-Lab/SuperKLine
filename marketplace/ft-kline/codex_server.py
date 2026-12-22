@@ -943,7 +943,8 @@ if not IS_CLI:
                 _app_context(arguments, app_instance, consume=True); data = _key_levels_from_rows(arguments.get("symbol"), arguments.get("rows"))
             elif action == "test_ftshare_connection":
                 context_ref = _app_context(arguments, app_instance, consume=True)
-                with _session_credential(context_ref) as source: data = test_ftshare_connection()
+                with _session_credential(context_ref) as source:
+                    data = test_ftshare_connection(extended=arguments.get("extended") is True)
                 data["persistent"] = source in LOCAL_SOURCES
                 data["credential_source"] = source
             else:

@@ -440,7 +440,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             persist=bool(args.get("persist", True)),
         )
     if name == "test_ftshare_connection":
-        return test_ftshare_connection()
+        return test_ftshare_connection(extended=args.get("extended") is True)
     if name == "watchlist_get":
         return {"ok": True, "watchlist": get_watchlist_state()}
     if name == "watchlist_read_v1":

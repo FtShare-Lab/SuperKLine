@@ -336,7 +336,8 @@ class ProviderNeutralTests(unittest.TestCase):
         self.assertEqual(result["capabilities"]["daily"], "available")
         self.assertEqual(result["capabilities"]["minute"], "insufficient_quota")
         self.assertIn("分钟", result["message"])
-        self.assertIn("升级", result["message"])
+        self.assertIn("权限或额度受限", result["message"])
+        self.assertNotIn("升级", result["message"])
         self.assertNotIn("free-tier-key", str(result))
         self.assertEqual(calls, ["Day", "Minute"])
 
