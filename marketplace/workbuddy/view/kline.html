@@ -575,6 +575,9 @@
   .settings-provider-persist { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--text-soft); font-size: 10px; cursor: pointer; }
   .settings-provider-persist input { width: 13px; height: 13px; margin: 0; accent-color: var(--accent); }
   .settings-provider-actions { display: flex; gap: 5px; margin-top: 6px; }
+  #welcomeTourBtn { border: 1px solid color-mix(in srgb, var(--text) 32%, var(--bg)); background: var(--bg-soft); border-radius: 5px; padding-inline: 12px; }
+  #welcomeTourBtn:hover { border-color: var(--accent); }
+  #welcomeTourBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .settings-provider-actions .btn { min-height: 27px; font-size: 11px; }
   .settings-provider-status { min-height: 17px; margin-top: 5px; color: var(--text-soft); }
   .settings-provider-status.success { color: var(--text); }
@@ -778,7 +781,9 @@
   .alert-popover { top: calc(100% + 5px); right: 0; width: 248px; padding: 8px; }
   .alert-scope-note { margin-bottom: 7px; color: var(--text-soft); font-size: 10px; line-height: 1.45; }
   .alert-fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: 5px; }
-  .alert-fields input { min-width: 0; height: 28px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-soft); color: var(--text); font: inherit; font-size: 11px; }
+  .toolbar > .alert-popover .alert-fields { display:flex; flex-wrap:wrap; align-items:center; max-width:600px; }
+  .alert-fields input { flex:1 1 74px; }
+  .alert-fields select, .alert-fields input { min-width: 0; height: 28px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-soft); color: var(--text); font: inherit; font-size: 11px; }
   .alert-list { max-height: 150px; margin-top: 7px; overflow-y: auto; }
   .alert-empty { padding: 5px 1px; color: var(--text-soft); font-size: 11px; }
   .alert-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px; align-items: center; padding: 5px 1px; border-top: 1px solid var(--border); font-size: 11px; }
@@ -1320,7 +1325,7 @@
   .research-dialog h2 { font-size: 20px; margin: 0 0 6px; line-height: 1.4; }
   .research-hint { color: var(--text-soft); font-size: 12px; line-height: 1.6; margin: 10px 0; }
   .research-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
-  .research-dialog select, .research-dialog input, #alertDirection { color: var(--text); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 6px; padding: 8px; max-width: 100%; }
+  .research-dialog select, .research-dialog input { color: var(--text); background: var(--bg-soft); border: 1px solid var(--border); border-radius: 6px; padding: 8px; max-width: 100%; }
   .inspection-scroll { overflow: auto; max-height: 56vh; border: 1px solid var(--border); border-radius: 7px; }
   .inspection-table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .inspection-table th { position: sticky; top: 0; background: var(--bg-soft); text-align: left; color: var(--text-soft); font-weight: 500; }
@@ -1678,8 +1683,8 @@
     <div class="alert-menu-wrap">
       <button class="btn" id="alertMenuBtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="行情服务运行时后台检查；退出或休眠后停止">预警</button>
       <div class="alert-popover" id="alertPopover" role="dialog" aria-label="价格预警">
-        <div class="alert-fields"><input id="alertPriceInput" type="number" inputmode="decimal" step="0.01" placeholder="价格" aria-label="预警价格" /><input id="alertNoteInput" type="text" maxlength="32" placeholder="备注（可选）" aria-label="预警备注" /><button class="btn primary" id="addAlertBtn" type="button">+</button></div>
-        <select id="alertDirection" aria-label="预警条件"><option value="above">≥ 到达上方价位</option><option value="below">≤ 到达下方价位</option></select>
+        <div class="alert-fields"><select id="alertDirection" aria-label="预警条件"><option value="above">≥ 价格达到或高于</option><option value="below">≤ 价格达到或低于</option></select><input id="alertPriceInput" type="number" inputmode="decimal" step="0.01" placeholder="价格" aria-label="预警价格" /><input id="alertNoteInput" type="text" maxlength="32" placeholder="备注（可选）" aria-label="预警备注" /><button class="btn primary" id="addAlertBtn" type="button" data-i18n="addAlertAction">添加</button></div>
+
         <p class="research-hint" id="alertMonitorState" role="status"></p>
         <button class="btn" id="alertFromDrawing" type="button">使用选中水平线</button>
         <button class="btn" id="alertNotificationPermission" type="button">开启系统通知</button><button class="btn" id="alertTestNotification" type="button">测试通知</button>
@@ -1706,8 +1711,9 @@
     </div>
   </div>
 <section id="ftPatternPanel" class="level-popover" role="dialog" aria-label="FtShare" hidden>
+  <p class="intelligence-note" data-i18n="ftIntro">FtShare 按快照日期识别形态，在 15 分钟 K 线上标出形态区间和关键点。</p>
   <header><strong data-i18n="ftPatternHeading">FtShare 形态</strong><label><span data-i18n="ftSnapshot">快照日期</span> <input id="ftPatternDate" type="date"></label>
-    <button class="btn primary" id="ftPatternRefresh" type="button" data-i18n="ftQuery">查询</button></header>
+    <button class="btn primary" id="ftPatternRefresh" type="button" data-i18n="ftQuery">查询</button><button class="btn" id="ftPatternExample" type="button" data-i18n="ftExample">查看示例 · 京基智农</button></header>
   <p id="ftPatternStatus" role="status" class="intelligence-note"></p><div id="ftPatternList"></div>
 </section>
 <section class="drawing-workbench" id="drawingWorkbench" aria-label="绘图工具">
@@ -2238,7 +2244,7 @@ const UI_COPY = {
     keyLevels: "关键点位", keyLevelsLoading: "正在分析关键点位…", keyLevelsNeedData: "请先加载有效的 K 线数据，再分析关键点位。", keyLevelsFailed: "温馨提示：当前数据暂时无法完成关键点位分析，请稍后重试。", keyLevelPlanTitle: "参考价位", keyLevelPlanNote: "仅供参考", keyPlanSupport: "支撑位", keyPlanResistance: "压力", keyPlanBreakout: "突破", keyPlanStop: "风险", keyPlanTarget: "下一压力", keyPlanSupportDetail: "回落时关注", keyPlanResistanceDetail: "上方阻力", keyPlanBreakoutDetail: "站稳后再确认", keyPlanStopDetail: "跌破后重新评估", keyPlanTargetDetail: "下一阻力", keyPlanSave: "画线", keyPlanDrawn: "已画", keyPlanSaved: "已添加价位线", helpExamplesTitle: "可以这样提问", helpExampleOne: "查看紫金矿业的 K 线", helpExampleTwo: "分析最近一个月的支撑位和压力位", helpExampleThree: "比较紫金矿业和沪深 300", helpExampleFour: "查看这只股票最近的新闻和公司资料",
     welcomeItemLevels: "需要时点击“关键点位”，查看支撑位和压力位分析。",
     clear: "清标注", search: "搜索", searchSubmit: "提交搜索", searchPlaceholder: "搜索代码或名称", searchLabel: "搜索股票", versionUpdates: "版本与更新", currentSource: "当前数据源", sourceCapabilities: "可用能力", sourceCapabilityDaily: "日 K 与常用技术指标", sourceCapabilityOptional: "分钟 K / 新闻 / 大盘 / 简况：按数据源与套餐提供", externalSourceTitle: "其他数据源", externalSourceDetail: "接入其他行情数据后，也可以继续使用 K 线和指标。", externalSourceHint: "请先在 DeepSeek Harness 中完成接入；当前设置页暂不支持直接切换。", sourceFreeMode: "FtShare 按套餐提供不同数据权限：免费版可用基础股票 K 线；分钟 K、新闻等能力以具体接口和套餐为准。保存 Key 后可查看当前能力状态。", themeCurrent: "当前主题", languageCurrent: "当前语言", followHost: "跟随宿主（默认）", themeLight: "浅色", themeDark: "深色", overviewRoleTitle: "插件如何工作", overviewIntro: "超级K线助手是 DeepSeek Harness 的行情分析插件。DeepSeek Harness 负责理解你的需求，插件负责取数、计算和展示；分析结果会回到对话中。", overviewStepOne: "在 DeepSeek Harness 对话中提出需求，例如“查看某标的 K 线并分析关键点位”。", overviewStepTwo: "插件加载数据，完成 K 线、技术指标和支撑位/压力位分析。", overviewStepThree: "图表在右侧展示，分析结论在对话中返回；你可以继续切换周期和指标。", overviewCapabilitiesTitle: "可以做什么", overviewCapabilityOne: "查看行情与日线、周线、月线等不同周期的 K 线。", overviewCapabilityTwo: "使用 MA、MACD、KDJ、BOLL、RSI、ATR、VWAP 和成交量等指标。", overviewCapabilityThree: "识别并标注支撑位、压力位等关键点位，辅助观察趋势和价格区间。", overviewCapabilityFour: "进行区间统计、标的对比、自选、预警和画线。", overviewCapabilityFive: "默认使用 FtShare，也支持其他数据源提供行情数据。", overviewStartTitle: "开始使用", overviewStart: "在 DeepSeek Harness 对话中直接提出需求，或在顶部搜索栏检索标的；选中后即可查看图表。", feedbackDescription: "遇到问题或有改进建议？欢迎提交反馈。", feedbackOpen: "提交反馈 / Send feedback", feedbackPrivacy: "反馈会打开 GitHub，提交内容由你主动填写。", helpWorkflow: "使用流程", helpStepOne: "在顶部搜索栏输入代码或名称，按回车检索标的。", helpStepTwo: "点击标的后加载行情和分析数据。", helpStepThree: "1D/5D 需要分钟 K；不支持时可切换到 30日，或按套餐配置 FtShare。", helpStepFour: "自选和分组会保存在当前用户的插件中；换设备仍可通过导出与导入迁移。", updateDescription: "查看当前版本、更新记录和发布说明。",
-    ftPatterns: "形态", ftPatternHeading: "FtShare 形态", ftSnapshot: "快照日期", ftQuery: "查询", ftCollapse: "收起", indicators: "指标", indicatorHeading: "显示指标", drawingWorkbench: "绘图", canvasZoom: "画布缩放", moreTools: "更多工具", apply: "应用",
+    ftExample: "查看示例 · 京基智农", addAlertAction: "添加", ftIntro: "FtShare 按快照日期识别形态，在 15 分钟 K 线上标出形态区间和关键点。", ftPatterns: "形态", ftPatternHeading: "FtShare 形态", ftSnapshot: "快照日期", ftQuery: "查询", ftCollapse: "收起", indicators: "指标", indicatorHeading: "显示指标", drawingWorkbench: "绘图", canvasZoom: "画布缩放", moreTools: "更多工具", apply: "应用",
     maNote: "均线", vwapNote: "成交量加权", volNote: "万股", macdNote: "动能", kdjNote: "随机指标", bollNote: "布林带", rsiNote: "强弱", atrNote: "波动率",
     maPeriods: "MA 周期（逗号分隔）", volumeMa: "VOL 均线周期", bollPeriod: "BOLL 周期", bollStd: "BOLL 标准差", rsiPeriod: "RSI 周期", atrPeriod: "ATR 周期",
     volume: "量", volumeUnit: "成交量单位", switchVolume: "切换成交量单位", noResults: "未找到标的", searching: "搜索中…", loading: "加载 K 线…", fetchingData: "正在拉取数据…", renderingChart: "正在更新图表…", dataReady: "数据拉取完成", dataFailed: "数据拉取失败", retry: "重试", sessionOpen: "开盘", sessionClose: "收盘", intradayRangeFallback: "{range} 历史分钟数据暂未返回，已切换为 1D",
@@ -2259,7 +2265,7 @@ const UI_COPY = {
     keyLevels: "Key levels", keyLevelsLoading: "Analyzing key levels…", keyLevelsNeedData: "Load valid K-line data before analyzing key levels.", keyLevelsFailed: "Notice: key-level analysis is temporarily unavailable. Try again later.", keyLevelPlanTitle: "Reference levels", keyLevelPlanNote: "For reference", keyPlanSupport: "Support", keyPlanResistance: "Resistance", keyPlanBreakout: "Breakout", keyPlanStop: "Risk", keyPlanTarget: "Next resistance", keyPlanSupportDetail: "Watch on pullbacks", keyPlanResistanceDetail: "Resistance above", keyPlanBreakoutDetail: "Confirm after breakout", keyPlanStopDetail: "Reassess if broken", keyPlanTargetDetail: "Next resistance", keyPlanSave: "Draw line", keyPlanDrawn: "Drawn", keyPlanSaved: "Price line added", helpExamplesTitle: "Try asking", helpExampleOne: "Show the K-line for Zijin Mining", helpExampleTwo: "Analyze support and resistance for the past month", helpExampleThree: "Compare Zijin Mining with the CSI 300", helpExampleFour: "Show recent news and company information for this symbol",
     welcomeItemLevels: "Click “Key levels” when you want support and resistance analysis.",
     clear: "Clear", search: "Search", searchSubmit: "Submit search", searchPlaceholder: "Search symbol or name", searchLabel: "Search symbols", versionUpdates: "Version & updates", currentSource: "Active data source", sourceCapabilities: "Available capabilities", sourceCapabilityDaily: "Daily bars and common indicators", sourceCapabilityOptional: "Minute bars / news / market data / company data: source and plan dependent", externalSourceTitle: "Other sources", externalSourceDetail: "Connect another market-data source and keep using charts and indicators.", externalSourceHint: "Connect it through DeepSeek Harness first; direct switching here is not available yet.", sourceFreeMode: "FtShare access is tiered: free plans include basic stock K-lines; minute bars, news, and other capabilities depend on the specific API and plan.", themeCurrent: "Current theme", languageCurrent: "Current language", followHost: "Follow host (default)", themeLight: "Light", themeDark: "Dark", overviewRoleTitle: "How the plugin works", overviewIntro: "Super K-Line is a market-analysis plugin for DeepSeek Harness. DeepSeek Harness understands your request; the plugin loads data, performs the analysis, and presents the chart. Results are returned to the conversation.", overviewStepOne: "Ask in the DeepSeek Harness conversation, for example: “Show a symbol’s K-line and analyze its key levels.”", overviewStepTwo: "The plugin loads the data and analyzes K-lines, technical indicators, and support/resistance levels.", overviewStepThree: "The chart opens on the right and the conclusion appears in the conversation; you can continue with other ranges and indicators.", overviewCapabilitiesTitle: "What it can do", overviewCapabilityOne: "View quotes and K-lines across daily, weekly, monthly, and other intervals.", overviewCapabilityTwo: "Use MA, MACD, KDJ, BOLL, RSI, ATR, VWAP, and volume indicators.", overviewCapabilityThree: "Identify and mark support, resistance, and other key price levels to help review trends and ranges.", overviewCapabilityFour: "Explore range statistics, symbol comparisons, watchlists, alerts, and drawings.", overviewCapabilityFive: "FtShare is the default source, while other sources can provide market data too.", overviewStartTitle: "Get started", overviewStart: "Ask for an analysis in DeepSeek Harness, or find a symbol in the top search bar; select it to open the chart.", feedbackDescription: "Found a problem or have an idea? Send us feedback.", feedbackOpen: "Submit feedback / 提交反馈", feedbackPrivacy: "This opens GitHub; you choose what information to submit.", helpWorkflow: "How to use", helpStepOne: "Enter a symbol or name in the top search bar and press Enter to find it.", helpStepTwo: "Click a symbol to load market data and analysis.", helpStepThree: "1D/5D require minute bars; switch to 30-day or check the FtShare plan when they are unavailable.", helpStepFour: "Watchlists and groups are stored in this browser and are not synced automatically across devices.", updateDescription: "View the current version, change history, and release notes.",
-    ftPatterns: "Patterns", ftPatternHeading: "FtShare patterns", ftSnapshot: "Snapshot date", ftQuery: "Search", ftCollapse: "Close", indicators: "Indicators", indicatorHeading: "Indicators", drawingWorkbench: "Draw", canvasZoom: "Chart zoom", moreTools: "More tools", apply: "Apply",
+    ftExample: "Example · Kingkey Smart Agriculture", addAlertAction: "Add", ftIntro: "FtShare identifies patterns by snapshot date and marks their range and key points on 15-minute candles.", ftPatterns: "Patterns", ftPatternHeading: "FtShare patterns", ftSnapshot: "Snapshot date", ftQuery: "Search", ftCollapse: "Close", indicators: "Indicators", indicatorHeading: "Indicators", drawingWorkbench: "Draw", canvasZoom: "Chart zoom", moreTools: "More tools", apply: "Apply",
     maNote: "moving avg", vwapNote: "volume weighted", volNote: "volume", macdNote: "momentum", kdjNote: "stochastic", bollNote: "bands", rsiNote: "strength", atrNote: "volatility",
     maPeriods: "MA periods (comma-separated)", volumeMa: "VOL MA period", bollPeriod: "BOLL period", bollStd: "BOLL std. dev.", rsiPeriod: "RSI period", atrPeriod: "ATR period",
     volume: "Vol", volumeUnit: "Volume unit", switchVolume: "Switch volume unit", noResults: "No matching symbols", searching: "Searching…", loading: "Loading candles…", fetchingData: "Fetching market data…", renderingChart: "Updating chart…", dataReady: "Market data ready", dataFailed: "Market data unavailable", retry: "Retry", sessionOpen: "Open", sessionClose: "Close", intradayRangeFallback: "{range} minute history is unavailable; switched to 1D",
@@ -14911,8 +14917,8 @@ document.getElementById("alertMenuBtn").addEventListener("click", (event) => {
     document.getElementById("alertFromDrawing").textContent = researchText("使用选中水平线", "Use selected horizontal line");
     document.getElementById("alertNotificationPermission").textContent = researchText("开启系统通知", "Enable OS notifications");
     document.getElementById("alertTestNotification").textContent = researchText("测试通知", "Test notification");
-    document.getElementById("alertDirection").options[0].textContent = researchText("≥ 到达上方价位", "≥ At or above");
-    document.getElementById("alertDirection").options[1].textContent = researchText("≤ 到达下方价位", "≤ At or below");
+    document.getElementById("alertDirection").options[0].textContent = researchText("≥ 价格达到或高于", "≥ At or above");
+    document.getElementById("alertDirection").options[1].textContent = researchText("≤ 价格达到或低于", "≤ At or below");
     document.getElementById("alertPriceInput")?.focus(); refreshPriceAlerts();
   }
 });
@@ -15106,6 +15112,57 @@ function loadPatternPage(symbol,date,page,refresh=false) {
   }
   return request;
 }
+// Extend the current source only after a pan or wheel gesture reaches its left edge.
+let historyLoading = false, historyGestureTimer, lastHistoryAttempt = "", historyAttemptAt = 0;
+async function extendChartHistory() {
+  const range = kchart?.getVisibleRange?.();
+  if (!range || range.from > 2 || historyLoading || openingSymbol || !currentCandles.length) return;
+  const symbol = currentSymbol, payload = lastChartPayload, first = currentCandles[0].time;
+  const minute = currentInterval === "minute", step = minute ? sourceCandleIntervalValue : 1;
+  if (!symbol || (minute && !Number.isInteger(step))) return;
+  const key = [symbol, currentInterval, step, currentAdjust, first].join("/");
+  if (key === lastHistoryAttempt && Date.now() - historyAttemptAt < 15000) return;
+  const right = currentCandles[Math.min(currentCandles.length-1, Math.max(0, Math.ceil(range.to)-1))]?.time;
+  const spacing = kchart.getBarSpace?.().bar;
+  historyLoading = true; lastHistoryAttempt = key; historyAttemptAt = Date.now();
+  try {
+    let older = sourceCandles.filter(row => row.time < (currentCandles[0].open_time || first));
+    if (!older.length) {
+      const request = {symbol, interval:minute ? "minute" : "day", adjust:currentAdjust, interval_value:step,
+        limit:minute ? 2400 : Math.min(4000, Math.max(sourceCandles.length + 360, Math.ceil((Date.now()/1000-first)/86400)+360))};
+      if (minute) Object.assign(request,{history_end_date:fmtDate(first),session_count:10});
+      const result = await callMarketTool("fetch_candles",request,1);
+      const data = result.structuredContent || result;
+      if (data.symbol !== symbol || data.interval !== request.interval || (minute && data.interval_value !== step)
+          || data.adjust !== request.adjust) return;
+      older = (data.rows || []).filter(row => row.time < first);
+    }
+    if (payload !== lastChartPayload || symbol !== currentSymbol || window.__DSH_KLINE_DISPOSED__) return;
+    if (!older.length) { setChartStatus(workbenchCopy("暂无更早行情", "No earlier candles available")); return; }
+    const rows = new Map(older.map(row => [row.time,row]));
+    for (const row of sourceCandles) rows.set(row.time,row);
+    sourceCandles = [...rows.values()].sort((a,b) => a.time-b.time);
+    currentRangeKey = "custom";
+    customWindow = {start_date:fmtDate(sourceCandles[0].time),end_date:fmtDate(currentCandles.at(-1).time),start_time:"",end_time:""};
+    if (await renderCurrentViewLocally() && right) {
+      if (Number.isFinite(spacing)) kchart.setBarSpace(spacing);
+      kchart.scrollToTimestamp(right*1000);
+    }
+  } catch { setChartStatus(workbenchCopy("历史行情加载失败，可再次滑动重试", "Could not load history. Pan again to retry.")); }
+  finally { historyLoading = false; }
+}
+const historySurface = document.querySelector(".chart-wrap");
+let historyDragStart;
+function checkHistoryEdge() {
+  clearTimeout(historyGestureTimer);
+  historyGestureTimer = setTimeout(() => { if (!window.__DSH_KLINE_DISPOSED__) void extendChartHistory(); }, 120);
+}
+historySurface.addEventListener("pointerdown", event => { historyDragStart = event.clientX; });
+historySurface.addEventListener("pointerup", event => {
+  if (Math.abs(event.clientX-historyDragStart)>8) checkHistoryEdge();
+  historyDragStart = undefined;
+});
+historySurface.addEventListener("wheel", checkHistoryEdge, {passive:true});
 function closeFtPatterns() {
   ftPatternRequest++;
   ftPatternPanel.classList.remove("open");
@@ -15129,6 +15186,23 @@ function patternButton(label, action) {
   button.addEventListener("click", action);
   return button;
 }
+let patternDrawVersion = 0;
+async function displayFtPattern(record, requestId) {
+  const version = ++patternDrawVersion, symbol = currentSymbol, chartVersion = symbolOpenRequestId;
+  const fresh = () => version === patternDrawVersion && requestId === ftPatternRequest && symbol === currentSymbol && chartVersion === symbolOpenRequestId;
+  try {
+    const result = await callMarketTool("fetch_pattern_annotations", {symbol, date:ftPatternDate.value.replaceAll("-", ""), record}, 1);
+    const data = result.structuredContent || result;
+    if (!fresh()) return;
+    if (!data.chart?.chartCommands) throw Error();
+    await handleToolResult({structuredContent:data.chart});
+    if (!fresh()) return;
+    await syncRenderedChartView(data.chart);
+    if (fresh()) ftPatternStatus.textContent = record.pattern + " · 15 min" + (data.unmatched ? workbenchCopy(" · 未匹配关键点 ", " · Unmatched points ") + data.unmatched : !record.key_points?.length ? workbenchCopy(" · 接口仅提供形态区间", " · Window only; no key points supplied") : "");
+  } catch {
+    if (fresh()) ftPatternStatus.textContent = workbenchCopy("已有形态记录，暂时无法加载或对齐 15 分钟图。点击「查看形态」重试。", "Pattern found. Could not load or align the 15-minute chart. Select View pattern to retry.");
+  }
+}
 function showFtPatternRecord(record, requestId) {
   const card = document.createElement("article");
   const heading = document.createElement("strong");
@@ -15143,6 +15217,7 @@ function showFtPatternRecord(record, requestId) {
     [direction, confidence].filter(Boolean).join(" · "), record.current_phase, record.rationale]) {
     if (line) { const p = document.createElement("p"); p.textContent = line; card.appendChild(p); }
   }
+  card.appendChild(patternButton(workbenchCopy("查看形态", "View pattern"), () => displayFtPattern(record, requestId)));
   if (record.image_hash) {
     const imageButton = patternButton(workbenchCopy("查看原图", "View original"), async () => {
       window.__DSH_KLINE_USAGE__?.count("pattern_view");
@@ -15181,6 +15256,7 @@ async function queryFtPatterns(page = 1, refresh = false) {
     ftPatternStatus.textContent = data.records.length ? [currentName, symbol].filter(Boolean).join(" · ")
       : workbenchCopy("该股票在所选快照日暂无形态记录。", "No patterns for this stock on the selected snapshot date.");
     data.records.forEach(record => showFtPatternRecord(record, id));
+    if (data.records[0]) void displayFtPattern(data.records[0], id);
     if (page > 1) ftPatternList.appendChild(patternButton(workbenchCopy("上一页", "Previous"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page - 1); }));
     if (page < data.pages) ftPatternList.appendChild(patternButton(workbenchCopy("下一页", "Next"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page + 1); }));
   } catch (error) {
@@ -15188,6 +15264,7 @@ async function queryFtPatterns(page = 1, refresh = false) {
     window.__DSH_KLINE_USAGE__?.count(error.code === "permission_denied" ? "pattern_denied"
       : error.code === "auth_required" ? "pattern_auth" : "pattern_error");
     ftPatternStatus.textContent = patternProblem(error.code);
+    ftPatternList.appendChild(patternButton(workbenchCopy("重试", "Retry"), () => queryFtPatterns(page, true)));
     if (error.code === "permission_denied") {
       const link = document.createElement("a"); link.href = FTSHARE_DOCS_URL; link.dataset.referral = "pattern"; link.target = "_blank"; link.rel = "noopener noreferrer";
       link.textContent = workbenchCopy("查看套餐说明", "View plans"); ftPatternList.appendChild(link);
@@ -15211,6 +15288,20 @@ ftPatternToggle.addEventListener("click", () => {
   ftPatternPanel.classList.add("open");
   ftPatternPanel.hidden = false; ftPatternToggle.setAttribute("aria-expanded", "true");
   void queryFtPatterns();
+});
+document.getElementById("ftPatternExample").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const symbol = "000048.XSHE";
+    if (currentSymbol !== symbol) await openSymbol(symbol, "京基智农", {rangeKey:"30d", minuteStep:null});
+    if (currentSymbol !== symbol) return;
+    ftPatternPanel.hidden = false;
+    ftPatternPanel.classList.add("open");
+    ftPatternToggle.setAttribute("aria-expanded","true");
+    ftPatternDate.value = "2026-12-18";
+    await queryFtPatterns();
+  } finally { button.disabled = false; }
 });
 document.getElementById("ftPatternRefresh").addEventListener("click", () => {
   window.__DSH_KLINE_USAGE__?.count("pattern_refresh");

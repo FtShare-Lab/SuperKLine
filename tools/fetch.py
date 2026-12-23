@@ -614,7 +614,30 @@ def _pattern_access_error(status: Any) -> dict[str, Any]:
     return {"ok": False, "error": reason}
 
 
-def fetch_pattern_annotations(symbol: str, date: str, page: int = 1) -> dict[str, Any]:
+def _pattern_chart(symbol, record):
+    from tools.draw import draw_kline
+    from tools.ftshare_pattern_replay import FtSharePattern, resolve_pattern, add_pattern_annotations
+
+    try:
+        shape = FtSharePattern.model_validate({**record, "time_basis": "bar_open", "include_context": False})
+        end = datetime.strptime(shape.end_time, "%Y-%m-%d %H:%M").date().isoformat()
+        if shape.stock_code != symbol[:6]:
+            raise ValueError("symbol mismatch")
+        bars = fetch_candles(symbol, interval="minute", interval_value=15, adjust="none",
+                             session_count=10, limit=2400, history_end_date=end)
+        if not bars.get("ok"):
+            return {"ok": False, "error": bars.get("error_code") or "history_unavailable"}
+        rows, replay = resolve_pattern(shape, bars["rows"], symbol)
+        chart = draw_kline(rows, symbol=symbol, name=bars.get("name"), interval="minute",
+                           indicators=[], data_source=bars.get("data_source") or "FtShare")
+        chart["adjust"] = "none"
+        return {"ok": True, "chart": add_pattern_annotations(chart, replay, shape),
+                "unmatched": len(replay["unresolved"])}
+    except (ValueError, TypeError, KeyError):
+        return {"ok": False, "error": "pattern_alignment"}
+
+
+def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dict | None = None) -> dict[str, Any]:
     """Look up one explicitly selected A-share and snapshot date."""
     symbol = _canonical_market_symbol(symbol)
     beijing_stock = re.fullmatch(r"(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE", symbol)
@@ -627,7 +650,11 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1) -> dict[str
     except (TypeError, ValueError):
         return {"ok": False, "error": "invalid_arguments"}
     try:
+        if record is not None:
+            return _pattern_chart(symbol, record)
         market = _ftshare_market_api(12)
+        if getattr(market, "base_url", "") == FTSHARE_GATEWAY_BASE_URL and isinstance(market.session.params, dict):
+            market.session.params.pop("utm_campaign_id", None)
         payload = market.kline_pattern_annotations(symbol=symbol[:6], date=date, page=page, page_size=50, raw=True)
         if str(payload["code"]) not in {"200", "0"}:
             return _pattern_access_error(payload["code"])
@@ -635,7 +662,7 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1) -> dict[str
         records = data["records"]
         if not isinstance(records, list) or any(r["stock_code"] != symbol[:6] or r["date"] != day for r in records):
             return {"ok": False, "error": "unexpected_response"}
-        fields = ("pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
+        fields = ("stock_code", "key_points", "pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
         return {"ok": True, "records": [{k: r.get(k) for k in fields} for r in records],
                 "pages": int(data["pages"]), "page": page}
     except Exception as exc:

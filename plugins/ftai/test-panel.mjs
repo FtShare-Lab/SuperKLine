@@ -67,6 +67,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
             }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
             if (name === 'fetch_pattern_annotations') {
+              if (args.record) { globalThis.drawnPattern = args.record.pattern; return { ok:false, error:"pattern_alignment" } }
               globalThis.patternRequests = (globalThis.patternRequests || 0) + 1
               return { ok: true, records: session === 'hint' ? [{ pattern: '双重顶' }] : [], pages: 1 }
             }
@@ -179,6 +180,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.equal(await page.locator('#ftPatternPanel').isVisible(), true)
   assert.match(await page.locator('#ftPatternList').textContent(), /双重顶/)
   assert.equal(await page.evaluate(() => globalThis.patternRequests), 1)
+  assert.equal(await page.evaluate(() => globalThis.drawnPattern), '双重顶')
   await page.locator('#drawingWorkbenchToggle').evaluate(el => el.click())
   assert.equal(await page.locator('#ftPatternPanel').isVisible(), false)
   await pattern.evaluate(el => el.click())
