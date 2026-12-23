@@ -140,8 +140,10 @@ test('new candle metadata cannot inherit the previous provider; drawing-only pay
 test('workspace restoration preserves input provider metadata together with source rows and interval', async () => {
   const remember = html.slice(html.indexOf('function rememberWorkspaceTab('), html.indexOf('async function selectWorkspaceTab('))
   const select = html.slice(html.indexOf('async function selectWorkspaceTab('), html.indexOf('async function closeWorkspaceTab('))
+  const overlay = { hidden: false }
   const context: any = { currentSymbol: 'TEST.X', currentName: '测试', currentRangeKey: 'custom', currentInterval: 'week',
     selectedMinuteStep: null, minuteSessionCount: null, symbolOpenRequestId: 0,
+    openingSymbol: true, document: {getElementById: () => overlay}, setChartStatus() {},
     sourceCandles: rows, sourceCandleInterval: 'day', localChartDataMeta: { source: 'external' }, workspaceTabs: [],
     activeWorkspaceTabId: '', workspaceTabId: () => 'TEST.X', renderWorkspaceTabs() {}, saveWorkspacePreferences() {},
     securityWorkspaceData: {}, securityWorkspaceLoading: false, securityIntelligenceData: {}, securityIntelligenceLoading: false,
@@ -154,6 +156,8 @@ test('workspace restoration preserves input provider metadata together with sour
   context.currentAdjust = 'backward'
   context.localChartDataMeta = { source: 'ftshare' }; context.activeWorkspaceTabId = 'OTHER.X'
   await functions.selectWorkspaceTab('TEST.X')
+  assert.equal(overlay.hidden, true)
+  assert.equal(context.openingSymbol, false)
   assert.equal(context.sourceCandleInterval, 'day'); assert.deepEqual(context.sourceCandles, rows)
   assert.equal(context.localChartDataMeta.source, 'external')
   assert.equal(context.currentAdjust, 'forward')
