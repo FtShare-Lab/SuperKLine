@@ -12,7 +12,7 @@
 
 - 插件通过 `ftshare.token` 使用当前 FtAi 账号的 FtShare 订阅。可以仅允许本次，无需另填 Key。也可在设置中单独登录或配置 API Key。
 - 行情查询会把证券代码、周期等查询条件发送给 FtShare 或所选数据源。可用范围和延迟以数据源为准。
-- 本机 Python 服务处理行情与图表请求。宿主授权令牌不会写入插件配置。插件本地配置与缓存位于 `~/.config/superkline-ftai/profile`，另行登录和手动保存的凭据请在卸载前从设置中清除。关闭图表前请自行留存重要标注。
+- 本机 Python 服务处理行情与图表请求。宿主授权令牌不会写入插件配置。插件本地配置与缓存位于 `~/.config/superkline-ftai/profile`，另行登录和手动保存的凭据请在卸载前从设置中清除。桌面本地缓存可在原对话恢复最近一张图和已确认的画线。缓存行情可能过时，请刷新核对。清理缓存可能丢失画线，请自行留存重要标注。
 - 当前测试版需要本机已有 Python 3.11+ 和项目依赖，已在 macOS 的 FtAi Desktop 0.16.7 测试。
 
 [使用反馈](https://github.com/FtShare-Lab/SuperKLine/issues)

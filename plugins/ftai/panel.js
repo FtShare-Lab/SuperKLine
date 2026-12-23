@@ -1,6 +1,56 @@
 // Runs in mountKlineView's lexical scope. Use the same overlay renderer and
 // history buttons as the DSH chart, without inventing a DSH broker session.
+// Only store the added line for each edit, not a quadratic list of all
+// before/after snapshots. History is bound to the exact candles and provider.
 const snapshots = new Map()
+let restoredKey
+function ftaiHistorySnapshot(next) {
+  if (!lastChartPayload || !currentCandles.length || next.symbol !== currentSymbol) return
+  const key = drawingInteractionKey()
+  const history = drawingInteraction.histories.get(key)
+  if (!history) return ftaiCheckpoint?.key === key ? ftaiCheckpoint : undefined
+  const rows = (stack) => stack.map((entry) => snapshots.get(entry.session)?.after.at(-1))
+  return { key, undo: rows(history.undo), redo: rows(history.redo) }
+}
+function ftaiResumeHistory() {
+  if (restored && lastChartPayload && currentCandles.length) restoredKey = drawingInteractionKey()
+  const saved = ftaiCheckpoint
+  ftaiCheckpoint = undefined
+  if (!saved || !lastChartPayload || !currentCandles.length || saved.key !== drawingInteractionKey()) return
+  if (
+    ![saved.undo, saved.redo].every(
+      (stack) =>
+        Array.isArray(stack) &&
+        stack.length <= 40 &&
+        stack.every((c) => c?.id && ['DRAW_HORIZONTAL_LINE', 'DRAW_AGENT_TREND_LINE'].includes(c.type)),
+    )
+  )
+    return
+  const current = ftaiLines()
+  if (saved.undo.length && JSON.stringify(current.slice(-saved.undo.length)) !== JSON.stringify(saved.undo))
+    return
+  const history = drawingHistory()
+  if (history.undo.length || history.redo.length) return
+  const entry = (before, line) => {
+    const session = crypto.randomUUID(),
+      after = [...before, line]
+    snapshots.set(session, { before, after, key: saved.key })
+    return { session, targets: drawingChangeTargets(before, after) }
+  }
+  let lines = current.slice(0, current.length - saved.undo.length)
+  for (const line of saved.undo) {
+    history.undo.push(entry(lines, line))
+    lines = [...lines, line]
+  }
+  for (const line of [...saved.redo].reverse()) {
+    history.redo.unshift(entry(lines, line))
+    lines = [...lines, line]
+  }
+  renderDrawingInteraction()
+}
+function ftaiSaveHistory() {
+  window.__DSH_KLINE_SAVE_VIEW__?.({ ...lastChartPayload, local_render: false, indicators_explicit: false })
+}
 function ftaiLines() {
   return lastChartPayload.chartCommands.filter((c) => Object.hasOwn(DRAWING_EDIT_KINDS, c.type))
 }
@@ -20,11 +70,13 @@ function ftaiCommit(lines, event) {
 function ftaiHistory(direction) {
   const entry = drawingHistory()[direction].at(-1)
   const record = entry && snapshots.get(entry.session)
-  if (!record || record.key !== drawingInteractionKey()) throw Error('当前图没有可用的绘图历史')
+  if (!record || record.key !== drawingInteractionKey())
+    throw Error(direction === 'undo' ? '没有可撤销的操作' : '没有可重做的操作')
   const undo = direction === 'undo'
   if (JSON.stringify(ftaiLines()) !== JSON.stringify(undo ? record.after : record.before))
     throw Error('画线已变化，请先检查当前图')
   ftaiCommit(undo ? record.before : record.after, { direction, session: entry.session })
+  ftaiSaveHistory()
 }
 function ftaiPrice(p) {
   if (!Number.isFinite(p) || p <= 0) throw Error('请指定有效价格')
@@ -32,11 +84,15 @@ function ftaiPrice(p) {
 }
 async function ftaiCommand(args) {
   const { action } = args
-  let symbol = String(args.symbol || '')
+  const raw = String(args.symbol ?? '')
     .trim()
     .toUpperCase()
-    .replace(/\.SH$/, '.XSHG')
-    .replace(/\.SZ$/, '.XSHE')
+  if (raw && !/^[A-Z0-9._-]{1,32}$/.test(raw)) throw Error('请使用证券代码，例如 600519.XSHG')
+  // A bare numeric code can be ambiguous. Do not silently choose between
+  // the Shanghai Composite index and Shenzhen-listed Ping An Bank.
+  if (/^\d{6}$/.test(raw) && !/^[56]/.test(raw))
+    throw Error('请注明交易所，例如 000001.SH、000001.SZ 或 430047.BJ')
+  const symbol = /^5\d{5}$/.test(raw) ? raw + '.XSHG' : normalizeSymbolInput(raw)
   if (!host.isConnected || window.__DSH_KLINE_DISPOSED__) throw Error('图表已经关闭')
   if (action === 'open') {
     if (!/^[A-Z0-9._-]{1,32}$/.test(symbol)) throw Error('请指定证券代码和交易所')
@@ -47,7 +103,20 @@ async function ftaiCommand(args) {
       interval: 'day',
       refresh: true,
     })
-    if (!ok) throw Error('日 K 加载失败，请查看右栏行情提示')
+    if (!ok) {
+      const message = document.querySelector('#errorBox .err-message')?.textContent || ''
+      const detail = /超时|timeout|timed out/i.test(message)
+        ? '请求超时，请稍后重试'
+        : /无法连接|网络|network|connection/i.test(message)
+          ? '无法连接行情服务'
+          : /权限|额度|登录|授权|access|quota/i.test(message)
+            ? '请检查 FtShare 授权、权限与额度'
+            : /无数据|没有可用|未返回|不足|no data|empty|not found|invalid symbol|不存在/i.test(message)
+              ? '未取得足够行情，请检查代码和交易所'
+              : '未加载，请核对代码、交易所及右栏行情提示'
+      throw Error(symbol + ' 日 K：' + detail)
+    }
+    restoredKey = undefined
   }
   if (
     !currentCandles.length ||
@@ -57,7 +126,7 @@ async function ftaiCommand(args) {
     workbenchMutationActive
   )
     throw Error('请先打开日 K 并等待行情加载')
-  if (symbol && symbol !== currentSymbol) throw Error('当前图标的与请求不一致：' + currentSymbol)
+  if (symbol && symbol !== currentSymbol) throw Error('当前标的与请求不一致：' + currentSymbol)
   setSecurityTab('chart')
   const key = drawingInteractionKey()
   const bar = currentCandles.at(-1)
@@ -65,8 +134,11 @@ async function ftaiCommand(args) {
     const before = ftaiLines()
     const base = {
       id: crypto.randomUUID(),
-      label: String(args.label || '').slice(0, 32),
-      color: 'info',
+      label:
+        String(args.label || '')
+          .trim()
+          .slice(0, 32) || (action === 'trend' ? '趋势线 ' : '水平线 ') + (before.length + 1),
+      color: allowedLevelColor(args.color),
       interval: currentInterval,
     }
     let line
@@ -87,25 +159,53 @@ async function ftaiCommand(args) {
     const after = [...before, line]
     const id = ftaiCommit(after)
     snapshots.set(id, { before, after, key })
+    ftaiSaveHistory()
     if (snapshots.size > 800) snapshots.delete(snapshots.keys().next().value)
   } else if (action === 'undo' || action === 'redo') ftaiHistory(action)
   else if (!['inspect', 'open'].includes(action)) throw Error('未知图表操作')
-  await new Promise((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)))
+  // Background tabs can suspend animation frames indefinitely.
+  const frameReady = await new Promise((resolve) => {
+    let frame
+    const timer = window.setTimeout(() => {
+      window.cancelAnimationFrame(frame)
+      resolve(false)
+    }, 1500)
+    frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => {
+        window.clearTimeout(timer)
+        resolve(true)
+      })
+    })
+  })
   if (!host.isConnected || drawingInteractionKey() !== key) throw Error('当前图发生变化，请重新检查')
   const lines = ftaiLines()
   const overlays = lines.filter((c) => kchart.getOverlayById(c.id))
+  const timeZone = lastChartPayload.exchange_timezone || exchangeTimezone || 'UTC'
+  const endpoint = (point) => ({ ...point, iso: new Date(point.time * 1000).toISOString() })
+  const latest = overlays
+    .slice(-3)
+    .map((line) =>
+      line.type === 'DRAW_AGENT_TREND_LINE'
+        ? { ...line, from: endpoint(line.from), to: endpoint(line.to) }
+        : line,
+    )
   return {
     action,
+    timeZone,
+    restoredFromCache: key === restoredKey,
     symbol: currentSymbol,
     interval: currentInterval,
     bars: currentCandles.length,
     close: bar.close,
     visible:
+      frameReady &&
       host.getBoundingClientRect().width > 0 &&
       host.getBoundingClientRect().height > 0 &&
       !globalThis.document.hidden,
     drawings: lines.length,
     overlays: overlays.length,
-    latest: overlays.slice(-3),
+    total: lines.length,
+    truncated: lines.length > latest.length,
+    latest,
   }
 }

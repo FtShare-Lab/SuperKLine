@@ -1,7 +1,7 @@
 {
   "name": "@ftshare-lab/superkline-ftai",
   "description": "Free market data for interactive charts in FtAi Desktop. Compare stocks and draw in chat. Free coverage depends on public sources and account access.",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -41,6 +41,7 @@
     }
   },
   "scripts": {
+    "test": "node --test test.mjs test-panel.mjs",
     "build": "node prepare.mjs && tsc -p tsconfig.json && ftai-plugin-remote && tsc -p tsconfig.client.json && vite build"
   },
   "devDependencies": {
@@ -51,6 +52,7 @@
     "@types/react-dom": "18.3.7",
     "cordis": "4.0.0-rc.12",
     "klinecharts": "9.6.0",
+    "playwright-core": "1.66.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "~6.0.3",

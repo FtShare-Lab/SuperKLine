@@ -90,7 +90,17 @@ replace(
   `async function drawingUndoRedo(direction) {
       if (embedded) return ftaiHistory(direction);`,
 )
-replace('window.__DSH_KLINE_EMBED__ = {', 'window.__DSH_KLINE_EMBED__ = { command:ftaiCommand,')
+replace('let restored = false;', 'let restored = false;\n' + readFileSync('restore.js', 'utf8'))
+replace(
+  'session: dependencies.chartSession, payload: next',
+  'session: dependencies.chartSession, payload: next, history: ftaiHistorySnapshot(next)',
+)
+replace('dependencies.onReady(embed);', '{ ftaiResumeHistory(); dependencies.onReady(embed); }')
+replace(
+  'if (!isLauncher)\n            startMarketTickerRefresh();',
+  'if (!isLauncher && !restored) startMarketTickerRefresh();',
+)
+replace('window.__DSH_KLINE_EMBED__ = {', 'window.__DSH_KLINE_EMBED__ = { command:ftaiCommand, restored,')
 replace(
   'const embed = window.__DSH_KLINE_EMBED__;',
   readFileSync('panel.js', 'utf8') + '\nconst embed = window.__DSH_KLINE_EMBED__;',

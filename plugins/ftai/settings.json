@@ -28,8 +28,8 @@
     "Use /kline-undo and /kline-redo without using model credits."
   ],
   "localDataDescription": [
-    "自选和偏好可导出备份。对话画线记录仅保留在当前图表中。",
-    "Export watchlists and preferences for backup. Chat drawings stay in the current chart."
+    "自选和偏好可导出备份。最近一张图和画线可从原对话的本机缓存恢复。",
+    "Export watchlists and preferences for backup. The last chart and drawings can be restored from this conversation’s local cache."
   ],
   "hostPending": ["FtShare · 待授权", "FtShare · Awaiting permission"],
   "sourceIntro": [

@@ -14,7 +14,7 @@ import { mountKlineView } from '../../shared/client/generated-view.js'
 
 export const name = '@ftshare-lab/superkline-ftai'
 export const inject = ['ftaiFeatures', 'remote']
-type Panel = { command: (args: unknown) => Promise<unknown> }
+type Panel = { restored: boolean; command: (args: unknown) => Promise<unknown> }
 type Bridge = Context['remote']['superkline']
 function ChartIcon({ className }: { className?: string | undefined }) {
   return <img className={className} src={logo} width={18} height={18} alt="" aria-hidden="true" />
@@ -49,7 +49,8 @@ export function apply(ctx: Context) {
         style={{ width: 28, height: 28, padding: 3, cursor: 'pointer' }}
         onClick={(event) => {
           event.stopPropagation()
-          if (!panel.openFeatureTab(chartFeatureId, 'side')) showNotice('error', messages.t('panelUnavailable'))
+          if (!panel.openFeatureTab(chartFeatureId, 'side'))
+            showNotice('error', messages.t('panelUnavailable'))
         }}
       >
         <ChartIcon className="size-5" />
@@ -87,6 +88,7 @@ export function apply(ctx: Context) {
           request,
           klinecharts,
           conversationId: 'ftai:' + session,
+          resumeSession: Boolean(tab.data.session || chat.sessionId),
           ownerConversationId: '',
           chartSession: crypto.randomUUID(),
           embedded: true,
@@ -95,7 +97,8 @@ export function apply(ctx: Context) {
             if (!active) return
             instance = api
             panels.set(session, api)
-            if (!tab.data.session) void api.command({ action: 'open', symbol: '000001.XSHG' }).catch(() => {})
+            if (!tab.data.session && !api.restored)
+              void api.command({ action: 'open', symbol: '000001.XSHG' }).catch(() => {})
           },
         },
       )
@@ -123,7 +126,10 @@ export function apply(ctx: Context) {
               const { id, args } = JSON.parse(reply.value)
               let result: string
               try {
-                if (!active || !current.current.openFeatureTab(chartFeatureId, 'side', { session: sessionId }))
+                if (
+                  !active ||
+                  !current.current.openFeatureTab(chartFeatureId, 'side', { session: sessionId })
+                )
                   throw Error('右栏未打开')
                 for (let i = 0; i < 120 && active && !panels.has(sessionId); i++) await pause(75)
                 const view = panels.get(sessionId)
@@ -135,7 +141,12 @@ export function apply(ctx: Context) {
                   message: error instanceof Error ? error.message : '请检查右栏',
                 })
               }
-              await bridge.receipt(sessionId, id, result).catch(() => {})
+              // Retry only the idempotent acknowledgment, never the drawing.
+              const ack = await bridge.receipt(sessionId, id, result).catch(() => null)
+              if (!ack?.ok && active && bridge === remote) {
+                await pause(200)
+                await bridge.receipt(sessionId, id, result).catch(() => {})
+              }
             }
           }
           await pause(650)

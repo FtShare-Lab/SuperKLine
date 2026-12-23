@@ -1,0 +1,118 @@
+// Run after building, with Chrome installed. All candles are synthetic.
+import { chromium } from 'playwright-core'
+import { createServer } from 'vite'
+import assert from 'node:assert/strict'
+import { writeFile, rm } from 'node:fs/promises'
+import { test } from 'node:test'
+test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) => {
+  const fixture = 'shared/test-panel.html'
+  await writeFile(
+    fixture,
+    '<body><script type="module">import * as charts from "klinecharts";globalThis.charts=charts</script>',
+  )
+  t.after(() => rm(fixture, { force: true }))
+  const server = await createServer({
+    configFile: false,
+    logLevel: 'error',
+    optimizeDeps: { include: ['klinecharts'] },
+    server: { hmr: false, host: '127.0.0.1', port: 0 },
+  })
+  await server.listen()
+  t.after(() => server.close())
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ locale: 'zh-CN' })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const mount = async (session, initial = false, symbol = '600519.XSHG') => {
+    await page.goto(server.resolvedUrls.local[0] + fixture)
+    await page.evaluate(
+      async ({ session, initial, symbol }) => {
+        const { mountKlineView } = await import('/shared/client/generated-view.js')
+        const klinecharts = globalThis.charts
+        const rows = Array.from({ length: 90 }, (_, i) => ({
+          time: Date.UTC(2026, 1, i + 1) / 1000,
+          open: 100 + i,
+          close: 101 + i,
+          high: 102 + i,
+          low: 99 + i,
+          volume: 9000,
+        }))
+        const host = document.createElement('div')
+        host.style.height = '800px'
+        host.dataset.embedded = ''
+        document.body.replaceChildren(host)
+        const data = initial
+          ? {
+              ok: true,
+              symbol,
+              name: '测试',
+              interval: 'day',
+              adjust: 'none',
+              exchange_timezone: 'Asia/Shanghai',
+              range_key: 'custom',
+              chartCommands: [
+                { type: 'SET_CANDLES', rows },
+                { type: 'SET_RANGE', start: rows[0].time, end: rows.at(-1).time },
+              ],
+            }
+          : { ok: true, workspace_mode: 'launcher', chartCommands: [], symbol: '', name: '', interval: 'day' }
+        mountKlineView(host.attachShadow({ mode: 'open' }), data, {
+          resumeSession: true,
+          request: async () => ({ ok: false }),
+          klinecharts,
+          conversationId: 'ftai:' + session,
+          chartSession: crypto.randomUUID(),
+          embedded: true,
+          interfaceMode: 'classic',
+          onReady: (api) => (globalThis.api = api),
+        })
+      },
+      { session, initial, symbol },
+    )
+    await page.waitForFunction(() => !!globalThis.api, null, { timeout: 5000 })
+  }
+  const cmd = (action, args = {}) => page.evaluate((a) => globalThis.api.command(a), { action, ...args })
+  await mount('a', true)
+  const initial = await cmd('horizontal', { label: '验收', symbol: 'SH600519' })
+  for (const args of [
+    { from: -5, to: 0 },
+    { from: 10, to: -1 },
+  ]) {
+    await assert.rejects(cmd('trend', args), /端点/)
+    assert.deepEqual((await cmd('inspect', { symbol: '600519' })).latest, initial.latest)
+  }
+  for (let j = 0; j < 3; j++) await cmd('trend', { color: 'warning' })
+  const r = await cmd('inspect')
+  assert.equal(r.total, 4)
+  assert.equal(r.latest.length, 3)
+  assert.equal(r.truncated, true)
+  assert.equal(r.latest[0].color, 'warning')
+  assert.equal(Date.parse(r.latest[0].from.iso), r.latest[0].from.time * 1000)
+  await cmd('undo')
+  await mount('b')
+  await assert.rejects(cmd('inspect'), /打开日 K/)
+  await mount('a')
+  const restored = await cmd('inspect')
+  assert.equal(restored.overlays, 3)
+  assert.equal(restored.latest[0].id, initial.latest[0].id)
+  assert.equal((await cmd('redo')).overlays, 4)
+  assert.equal((await cmd('undo')).overlays, 3)
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.endsWith(':view') && JSON.parse(localStorage[k]).payload.symbol === '600519.XSHG')
+    const snapshot = JSON.parse(localStorage[key])
+    snapshot.payload._live_application_pending = true
+    localStorage[key] = JSON.stringify(snapshot)
+  })
+  await mount('a')
+  await assert.rejects(cmd('inspect'), /打开日 K/)
+  await mount('c', true, '430047.BJSE')
+  for (const symbol of ['430047.BJ', 'BJ430047', '430047.bjse'])
+    assert.equal((await cmd('inspect', { symbol })).symbol, '430047.BJSE')
+  await assert.rejects(cmd('undo'), /没有可撤销/)
+  await assert.rejects(cmd('redo'), /没有可重做/)
+  await assert.rejects(cmd('open', { symbol: '000001' }), /交易所/)
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0 })
+  assert.equal((await cmd('inspect')).visible, false)
+  assert.deepEqual(errors, [])
+})
