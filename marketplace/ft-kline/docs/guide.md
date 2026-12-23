@@ -278,6 +278,6 @@ DSH、Codex 和 WorkBuddy 已有结构化行情时，可直接将上述对象传
 
 官网入口为 `https://ftai.chat/`，API Key 管理与登录回跳统一进入 `https://ftai.chat/api-keys`，沿用 FT 金融工作台的 UTM 约定：`utm_source=dsh_kline`、`utm_medium=AI`。DSH 界面使用 `utm_campaign=dsh`，Codex App 使用 `utm_campaign=codex`，WorkBuddy 使用 `utm_campaign=workbuddy`。README 作为 DSH 产品入口保留 `dsh` campaign。
 
-这些参数随用户主动打开官网的链接发送，不包括 Key、标的、对话或用户标识，也不发起后台统计请求。是否展示访问或注册归因，取决于 FtShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
+官网链接的渠道参数不包含 Key、标的、对话或用户标识。另有默认关闭的[官方网关渠道归因试验](utm-attribution.md)，开启后只为现有官方行情请求添加固定渠道参数。是否展示访问或注册归因，取决于 FtShare 网站的统计接入与报表权限；该链接不能用于统计 npm 安装来源或独立安装人数。
 
 参考：[下游组合包的申请入口](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/packages/dsh-fft-bundle/README.md)与 [v1.0.4 变更](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/CHANGELOG.md)。

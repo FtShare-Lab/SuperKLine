@@ -31,4 +31,8 @@ README 直接提供 DSH Desktop 安装步骤、可复制给 Agent 的安装提�
 
 K-Line 的官网、注册／登录、申请 Key、API 文档、SDK／MCP 来源说明，以及中英文 README 与指南中的官网链接统一携带 `utm_source=dsh_kline`、`utm_medium`、`utm_campaign`；登录回跳地址也保留这些标签。`verify:ftshare-links` 在构建与打包时检查当前可点击的文档和静态页面链接，测试覆盖 DSH／Codex／WorkBuddy 动态入口与来源说明。旧版本发行记录保持原样。
 
-UTM 只附加到供人点击的官网和文档链接。行情 API 请求不加 UTM；官方旧网关通过客户端参数迁往 `https://ftai.chat/ftshare-gateway/`，自定义网关、SDK 下载地址、身份凭据和其他数据商链接保持其原有协议，不把推广参数混入取数请求。官网对注册与付费的实际归因仍须在官方后台核实。
+## 官方网关请求归因试验
+
+默认关闭。在测试宿主进程设置 `SUPERKLINE_GATEWAY_UTM=1` 并重启，仅给现有官方 FtShare 行情请求附加固定的产品来源、媒介和宿主渠道。关闭时移除该变量。此开关独立于本地行为统计，不上传本地计数，不新增取数请求。自定义网关、其他数据商、FtAi Desktop 和已有渠道配置保持原样。
+
+DSH 使用已核实的活动编号 `dsh_kline-chennel`。Codex、WorkBuddy 仅带三项已登记的标签，待确认是否需要另加编号。按来源、渠道、路径、日期核对网关请求。后台刷新、重试、分页和预取都可能产生请求，不能用请求数推算人数、点击数、注册或付费。验证时先确认报表已覆盖测试日期。

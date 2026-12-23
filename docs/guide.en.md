@@ -255,6 +255,6 @@ Dependency logs remain in `bootstrap.log`; backend stderr is persisted to `logs/
 
 The website entry points to `https://ftai.chat/`; API key management and login returns point to `https://ftai.chat/api-keys`, following the FT financial-workbench UTM convention with `utm_source=dsh_kline` and `utm_medium=AI`. DSH uses `utm_campaign=dsh`; the Codex App uses `utm_campaign=codex`, and WorkBuddy uses `utm_campaign=workbuddy`. README links retain the `dsh` campaign as the DSH product entry.
 
-Parameters travel only when a user opens the website link. They contain no API key, symbol, conversation, or user identifier, and add no background analytics requests. Access/signup attribution depends on FtShare's website analytics and report permissions. These links do not measure npm install sources or unique installations.
+Website attribution tags contain no API key, symbol, conversation or user identifier. A separate [gateway attribution experiment](utm-attribution.md) is off by default and adds fixed channel tags to existing official market requests only. Access/signup attribution depends on FtShare's website analytics and report permissions. These links do not measure npm install sources or unique installations.
 
 Reference: the [downstream bundle's key-registration link](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/packages/dsh-fft-bundle/README.md) and its [v1.0.4 changelog](https://github.com/FTShare-Lab/dsh-plugin-fft-bundle/blob/dev/CHANGELOG.md).

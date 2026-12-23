@@ -12,7 +12,7 @@ This module never searches for or imports another MCP repository.
 """
 
 from __future__ import annotations
-from core.usage_metrics import record as record_usage
+from core.usage_metrics import host as usage_host, record as record_usage
 
 import os
 import base64
@@ -538,6 +538,28 @@ def ftshare_available() -> bool:
     return False
 
 
+def _with_gateway_attribution(market: Any, base_url: str) -> Any:
+    """Optional channel tags for this SDK client's existing official requests only."""
+    if (os.getenv("SUPERKLINE_GATEWAY_UTM") != "1"
+            or base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/")):
+        return market
+    campaign = usage_host()
+    if campaign not in ("dsh", "codex", "workbuddy"):
+        return market
+    params = getattr(getattr(market, "session", None), "params", None)
+    if not isinstance(params, dict) or any(str(k).lower().startswith("utm_") for k in params):
+        return market
+    # These SDK sessions are private to the official gateway. Session defaults
+    # reach both generated SDK methods and the streamed pattern image without
+    # changing SDK arguments, global settings or credential headers.
+    params.update(utm_source="dsh_kline", utm_medium="AI", utm_campaign=campaign)
+    if campaign == "dsh":
+        # Exact spelling from the registered gateway campaign. Never reuse
+        # its identifier for hosts whose campaign ID has not been confirmed.
+        params["utm_campaign_id"] = "dsh_kline-chennel"
+    return market
+
+
 def _ftshare_market_api(timeout: float) -> Any:
     """Create an SDK client with the process key attached to every request."""
     import ftshare as ft
@@ -567,8 +589,9 @@ def _ftshare_market_api(timeout: float) -> Any:
             market.headers.pop("FTSHARE_API_KEY", None)
             market.session.trust_env = False
             market.session.max_redirects = 0
-            return market
-    return ft.market_api(base_url=base_url, timeout=timeout, headers=headers)
+            return _with_gateway_attribution(market, base_url)
+    market = ft.market_api(base_url=base_url, timeout=timeout, headers=headers)
+    return _with_gateway_attribution(market, base_url)
 
 
 def _pattern_access_error(status: Any) -> dict[str, Any]:
@@ -638,8 +661,7 @@ def fetch_pattern_image(image_hash: str) -> dict[str, Any]:
 
 
 def _ftshare_contract_status() -> dict[str, dict[str, Any]]:
-    from core.usage_metrics import host
-    campaign = host()
+    campaign = usage_host()
     return {
         name: {
             "doc": ftshare_referral_url(spec["doc"], campaign=campaign),
