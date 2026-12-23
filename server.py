@@ -834,7 +834,7 @@ async def analyze_kline_rows(
     data_source_url: Annotated[str | None, Field(description="可选的 HTTPS 数据源说明链接")] = None,
     security_workspace: Annotated[dict[str, Any] | None, Field(description="可选的标准化新闻/简况数据")] = None,
     ftshare_double_top: Annotated[FtShareDoubleTop | None, Field(description="可选 FtShare 双重顶回放。需提供未复权 15 分钟 K 及每根开盘时间。形态窗口覆盖原始边界及可验证点位，替代 limit 最近窗口。")] = None,
-    ftshare_pattern: Annotated[FtSharePattern | None, Field(description="可选 FtShare 15 分钟形态回放。支持双重顶、下降三角形和突破缺口。需提供未复权 K 线和明确的开盘时间口径。形态窗口替代 limit，与 ftshare_double_top 二选一。")] = None,
+    ftshare_pattern: Annotated[FtSharePattern | None, Field(description="可选 FtShare 15 分钟形态回放。支持 27 种形态的关键点标注和显式提供的水平参考线。需提供未复权 K 线和明确的开盘时间口径。形态窗口替代 limit，与 ftshare_double_top 二选一。")] = None,
 ) -> types.CallToolResult:
     """Analyze caller-supplied OHLCV rows and open the native chart sidebar."""
     canonical_adjust = normalize_adjustment(adjust)

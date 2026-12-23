@@ -16,7 +16,8 @@ from tools.lines import edit_horizontal_line
 EXCHANGE_ZONE = ZoneInfo("Asia/Shanghai")
 OHLC_FIELDS = ("open", "high", "low", "close")
 SHAPE_TIME_FORMAT = "%Y-%m-%d %H:%M"
-SHAPE_KEYS = {"双重顶": "double-top", "下降三角形": "descending-triangle", "突破缺口": "breakout-gap"}
+# Preserve request IDs created by the original three replay cases.
+LEGACY_SHAPE_KEYS = {"双重顶": "double-top", "下降三角形": "descending-triangle", "突破缺口": "breakout-gap"}
 
 
 class FtShareKeyPoint(BaseModel):
@@ -44,7 +45,12 @@ class FtShareHorizontalLevel(BaseModel):
 
 
 class FtSharePattern(FtShareReplayRecord):
-    pattern: Literal["双重顶", "下降三角形", "突破缺口"]
+    pattern: Literal[
+        "V形底", "W底", "三重底", "三重顶", "上升三角形", "上升旗形", "上升楔形",
+        "下降三角形", "下降旗形", "下降楔形", "双重顶", "圆弧底", "圆弧顶", "头肩底",
+        "头肩顶", "对称三角形", "底部双雄", "扩散三角形", "持续缺口", "看涨三角旗",
+        "看跌三角旗", "突破缺口", "箱体整理", "老鸭头", "衰竭缺口", "顶部岛形反转", "黄金坑",
+    ]
     horizontal_levels: list[FtShareHorizontalLevel] = Field(
         default_factory=list, max_length=8, description="Explicit, caller-confirmed reference prices",
     )
@@ -117,7 +123,8 @@ def add_pattern_annotations(payload: dict, replay: dict, record: FtSharePattern 
         **payload, "interval_value": 15, "range_key": "custom", "display_window": window,
         "data_meta": {**payload.get("data_meta", {}), "exchange_timezone": EXCHANGE_ZONE.key},
     }
-    request = f'ftshare-{SHAPE_KEYS[record.pattern]}:{payload["symbol"]}:{replay["shape_start"]}:{replay["shape_end"]}'
+    shape_key = LEGACY_SHAPE_KEYS.get(record.pattern, record.pattern)
+    request = f'ftshare-{shape_key}:{payload["symbol"]}:{replay["shape_start"]}:{replay["shape_end"]}'
     for point in replay["anchors"]:
         result, _ = edit_annotation(
             result, "create", kind="text_annotation", anchor_time=str(point["bar_close"]),

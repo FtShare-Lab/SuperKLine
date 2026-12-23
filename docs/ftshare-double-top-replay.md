@@ -1,6 +1,6 @@
 # FtShare 15 分钟形态回放
 
-维护者可通过 DeepSeek Harness 的 `analyze_kline_rows` 将已取得的 FtShare 双重顶、下降三角形或突破缺口记录叠加到供给的 15 分钟行情上。回放用来核对时间、点位与窗口。普通行情分析继续使用原参数。
+维护者可通过 DeepSeek Harness 的 `analyze_kline_rows` 将 FtShare 的 27 种形态记录逐条叠加到对应的 15 分钟行情上。`ftshare_pattern.pattern` 的枚举列出可用形态。回放绘制可验证的关键点和显式提供的水平参考线，用来核对时间、点位与窗口。普通行情分析继续使用原参数。
 
 1. 传入带交易所后缀的 `symbol`，将 `interval` 设为 `minute`、`adjust` 设为 `none`。
 2. 在 `rows` 中传入同一标的的不复权完整 15 分钟 OHLCV。每根均须带真实开盘和收盘时间，可使用 `open_time` 和 `time`，单位为 Unix 秒。

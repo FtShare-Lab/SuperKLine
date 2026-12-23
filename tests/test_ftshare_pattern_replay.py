@@ -150,6 +150,19 @@ def test_breakout_gap_loads_previous_session_and_preserves_same_bar_prices():
     assert [p["reason"] for p in partial["shape_import"]["unresolved"]] == ["missing_bar_open"] * 2
 
 
+def test_replay_uses_distinct_annotation_ids_for_patterns_sharing_one_window():
+    rows, record = sample_replay()
+    ids = set()
+    for pattern in ("W底", "上升旗形", "箱体整理", "顶部岛形反转"):
+        result, publish = import_sample(rows, {**record, "pattern": pattern}, legacy=False)
+        assert result["shape_import"]["pattern"] == pattern
+        commands = publish.call_args.args[0]["chartCommands"]
+        points = [c for c in commands if c["type"] == "DRAW_AGENT_ANNOTATION"]
+        assert len(points) == len(record["key_points"])
+        assert not ids.intersection(p["id"] for p in points)
+        ids.update(p["id"] for p in points)
+
+
 def test_replay_rejects_both_input_forms_in_one_call():
     rows, record = sample_replay()
     with patch("server.publish_chart") as publish:
