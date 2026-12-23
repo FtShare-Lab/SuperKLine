@@ -69,6 +69,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
             if (name === 'fetch_pattern_annotations') {
               if (args.record) { globalThis.drawnPattern = args.record.pattern; return { ok:false, error:"pattern_alignment" } }
               globalThis.patternRequests = (globalThis.patternRequests || 0) + 1
+              if (globalThis.patternResponse) return globalThis.patternResponse
               return { ok: true, records: session === 'hint' ? [{ pattern: '双重顶' }] : [], pages: 1 }
             }
             return { ok: false }
@@ -185,7 +186,40 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.equal(await page.locator('#ftPatternPanel').isVisible(), false)
   await pattern.evaluate(el => el.click())
   assert.equal(await page.locator('#drawingWorkbench').isVisible(), false)
-  await page.locator('#ftPatternPanel .inline-panel-collapse').evaluate(el => el.click())
+  await pattern.evaluate(el => el.click())
+  assert.equal(await page.locator('#ftPatternPanel').isVisible(), false)
+  for (const width of [760, 375, 520, 960]) {
+    await page.locator('#toolbarActions').evaluate((el, width) => {
+      el.getRootNode().host.style.width = width + 'px'
+    }, width)
+    await page.waitForFunction(() => {
+      const root = document.body.firstElementChild.shadowRoot
+      const row = root.querySelector('#toolbarActions')
+      const redo = root.querySelector('#drawingRedo').getBoundingClientRect()
+      const minus = root.querySelector('#chartZoomOutBtn').getBoundingClientRect()
+      const plus = root.querySelector('#chartZoomInBtn').getBoundingClientRect()
+      const gap = parseFloat(getComputedStyle(row).columnGap)
+      return minus.width > 0 && Math.abs(minus.left - redo.right - gap) < 1
+        && Math.abs(plus.left - minus.right - gap) < 1 && row.scrollWidth <= row.clientWidth + 1
+    })
+    const more = page.locator('#toolbarOverflowBtn')
+    if (width === 375) {
+      await more.click()
+      assert.equal(await page.locator('#toolbarOverflowPanel').isVisible(), true)
+      await more.click()
+    }
+    if (width === 960) await more.waitFor({ state: 'hidden' })
+  }
   assert.equal(await pattern.getAttribute('aria-expanded'), 'false')
+  await pattern.evaluate(el => el.click())
+  for (const [response, message] of [
+    [{ ok: false, error: 'upstream_http', http_status: 503 }, /HTTP 503/],
+    [{ ok: false, error: 'unsupported_chart_action' }, /宿主尚未加载/],
+    [{ ok: true, records: [], pages: 0 }, /暂无形态记录/],
+  ]) {
+    await page.evaluate(value => { globalThis.patternResponse = value }, response)
+    await page.locator('#ftPatternRefresh').evaluate(el => el.click())
+    await page.waitForFunction(text => new RegExp(text).test(document.body.firstElementChild.shadowRoot.querySelector('#ftPatternStatus').textContent), message.source)
+  }
   assert.deepEqual(errors, [])
 })

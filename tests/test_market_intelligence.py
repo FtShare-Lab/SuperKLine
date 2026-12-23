@@ -411,13 +411,16 @@ def test_industry_flow_queries_board_name_and_excludes_other_industries_or_confl
 
 @pytest.mark.parametrize(("code", "source", "reason"), [
     (403, "plugin_store", "permission_denied"), (403, "none", "auth_required"),
-    (401, "oauth", "auth_required"), (429, "oauth", "rate_limited"), (503, "oauth", "upstream_unavailable"),
+    (401, "oauth", "auth_required"), (429, "oauth", "rate_limited"), (503, "oauth", "upstream_http"),
 ])
 def test_pattern_permission_is_distinct_from_expired_auth_and_upstream_errors(code, source, reason):
     error = RuntimeError("sensitive upstream detail")
     error.status_code = code
     with patch.object(f, "_ftshare_market_api", side_effect=error), patch.object(f, "_ftshare_credential_source", return_value=source):
-        assert f.fetch_pattern_annotations("000048.XSHE", "20261218") == {"ok": False, "error": reason}
+        expected = {"ok": False, "error": reason}
+        if code == 503:
+            expected["http_status"] = 503
+        assert f.fetch_pattern_annotations("000048.XSHE", "20261218") == expected
 
 
 def test_pattern_lookup_matches_snapshot_and_stock_and_preserves_empty_result():

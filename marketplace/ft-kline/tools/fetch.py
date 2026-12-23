@@ -609,6 +609,8 @@ def _pattern_access_error(status: Any) -> dict[str, Any]:
         reason = "permission_denied"
     elif code == "429":
         reason = "rate_limited"
+    elif code.isdigit() and 400 <= int(code) <= 599:
+        return {"ok": False, "error": "upstream_http", "http_status": int(code)}
     else:
         reason = "upstream_unavailable"
     return {"ok": False, "error": reason}
@@ -665,7 +667,16 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dic
         fields = ("stock_code", "key_points", "pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
         return {"ok": True, "records": [{k: r.get(k) for k in fields} for r in records],
                 "pages": int(data["pages"]), "page": page}
+    except (KeyError, TypeError, ValueError):
+        return {"ok": False, "error": "unexpected_response"}
+    except ModuleNotFoundError as exc:
+        return {"ok": False, "error": "ftshare_not_installed" if exc.name == "ftshare" else "upstream_unavailable"}
     except Exception as exc:
+        # requests is installed with the optional SDK. Its transport exceptions
+        # also derive from OSError but distinguish timeout from connectivity.
+        if isinstance(exc, OSError):
+            from requests.exceptions import Timeout
+            return {"ok": False, "error": "upstream_timeout" if isinstance(exc, (Timeout, TimeoutError)) else "upstream_network"}
         return _pattern_access_error(getattr(exc, "status_code", None) or getattr(exc, "code", None))
 
 
