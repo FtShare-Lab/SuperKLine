@@ -130,14 +130,15 @@ export function apply(ctx: Context) {
                   !active ||
                   !current.current.openFeatureTab(chartFeatureId, 'side', { session: sessionId })
                 )
-                  throw Error('右栏未打开')
+                  throw Object.assign(new Error('右栏未打开'), { code: 'panel_unavailable' })
                 for (let i = 0; i < 120 && active && !panels.has(sessionId); i++) await pause(75)
                 const view = panels.get(sessionId)
-                if (!active || !view) throw Error('当前会话图表未就绪')
+                if (!active || !view) throw Object.assign(new Error('当前会话图表未就绪'), { code: 'chart_not_ready' })
                 result = JSON.stringify(await view.command(args))
               } catch (error) {
                 result = JSON.stringify({
                   ok: false,
+                  code: error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : 'chart_error',
                   message: error instanceof Error ? error.message : '请检查右栏',
                 })
               }

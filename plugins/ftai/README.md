@@ -8,6 +8,12 @@
 
 在图表顶部搜索股票或指数。输入 `/kline-line` 标出最新收盘价，用 `/kline-undo` 和 `/kline-redo` 撤销或重做。快捷命令无需模型额度，行情查询仍可能消耗 FtShare 额度。
 
+在 FtAi 标题栏点击「隐藏标签页」可收起右栏。
+
+画线回执中的 `iso` 使用 UTC（`isoTimeZone="UTC"`），`timeZone` 是交易所时区。日 K 保留行情源提供的时间戳，各市场的日 K 时间可能对应交易日期零点或收盘时间。
+
+`inspect` 的 `latestTruncated` 和兼容字段 `truncated` 都表示最近画线摘要有省略。需查全量时从 `offset=0` 读取 `items`，按 `nextOffset` 继续，直到其值为 `null`。
+
 ## 数据与权限
 
 - 插件通过 `ftshare.token` 使用当前 FtAi 账号的 FtShare 订阅。可以仅允许本次，无需另填 Key。也可在设置中单独登录或配置 API Key。
