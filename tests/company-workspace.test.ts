@@ -82,7 +82,7 @@ test('market and sector pages have separate data responsibilities', () => {
   assert.match(sector, /currentIndustry/)
   assert.match(sector, /peerStocks/)
   assert.match(sector, /relatedEtfs/)
-  assert.match(loader, /callMarketTool\("fetch_market_pulse", \{ refresh, sections \}\)/)
+  assert.match(loader, /callMarketTool\("fetch_market_pulse", \{ refresh, sections \}, 2, \{ timeoutMs: 25_000 \}\)/)
   assert.match(loader, /callMarketTool\("fetch_security_intelligence", \{ symbol, name, refresh \}\)/)
 })
 test('market page groups actionable indices by region and sector empty states stay specific', () => {
