@@ -196,6 +196,58 @@
       "annotations": {
         "readOnlyHint": true
       },
+      "description": "Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date.",
+      "inputSchema": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "date"
+        ],
+        "title": "lookup_ftshare_patterns_toolArguments",
+        "type": "object"
+      },
+      "name": "lookup_ftshare_patterns",
+      "outputSchema": {
+        "additionalProperties": true,
+        "description": "Declared schema for every Codex/App result, with extensible domain fields.",
+        "properties": {
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ok"
+          }
+        },
+        "title": "ToolOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "readOnlyHint": true
+      },
       "description": "",
       "inputSchema": {
         "properties": {

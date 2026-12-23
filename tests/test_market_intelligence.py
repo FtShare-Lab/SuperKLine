@@ -435,3 +435,15 @@ def test_pattern_lookup_matches_snapshot_and_stock_and_preserves_empty_result():
         provider.assert_called_once_with(symbol="000048", date="20261218", page=1, page_size=50, raw=True)
         data["records"].append({"date": "2026-12-18", "stock_code": "000049", "pattern": "双重顶"})
         assert f.fetch_pattern_annotations("000048.XSHE", "20261218")["error"] == "unexpected_response"
+
+
+@pytest.mark.parametrize("day", ["2026-12-18", "20261218"])
+def test_host_pattern_lookup_distinguishes_empty_snapshot_and_auth_required(day):
+    with patch.object(f, "fetch_pattern_annotations") as lookup:
+        lookup.return_value = {"ok": True, "records": [], "pages": 0}
+        data = f.lookup_ftshare_patterns("000048.XSHE", day)
+        lookup.assert_called_once_with("000048.XSHE", "20261218", 1)
+        assert data["ok"] and data["records"] == [] and data["snapshot_date"] == "20261218"
+        lookup.return_value = {"ok": False, "error": "auth_required"}
+        data = f.lookup_ftshare_patterns("000048.XSHE", day)
+        assert not data["ok"] and data["error"] == "auth_required" and "records" not in data

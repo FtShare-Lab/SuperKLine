@@ -43,7 +43,7 @@ from tools.ftshare_pattern_replay import FtSharePattern
 from tools.chart_indicators import calculate_chart_indicators
 from tools.fetch import (clear_provider_caches, data_source_capability_contract, ftshare_capabilities,
                          fetch_comparison_candles, fetch_market_board_detail, fetch_market_pulse,
-                         fetch_pattern_annotations, fetch_pattern_image,
+                         fetch_pattern_annotations, fetch_pattern_image, lookup_ftshare_patterns,
                          fetch_market_ticker, fetch_security_intelligence, fetch_security_workspace,
                          ftshare_index_kline_available, ftshare_status, symbol_directory, test_ftshare_connection)
 from tools.fetch import _read_ftshare_key_file, _valid_ftshare_key
@@ -438,6 +438,17 @@ async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_leng
                               market: Literal["CN", "HK", "US"] | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
     with _session_credential(None): data = search_symbols(query, limit=limit, **({"market": market} if market else {}))
     return result(data, "search_symbols ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False))
+
+
+@mcp.tool(name="lookup_ftshare_patterns", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[int, Field(ge=1, le=10000)] = 1) -> Annotated[types.CallToolResult, ToolOutput]:
+    """Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date."""
+    with _session_credential(None):
+        resolved, _, err = resolve_symbol(symbol)
+        if err:
+            return result({"ok": False, **err}, err["message"], error=True)
+        data = lookup_ftshare_patterns(resolved or symbol, date, page)
+    return result(data, json_text(paged_result(data)), error=not data["ok"])
 
 
 @mcp.tool(name="fetch_candles", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)

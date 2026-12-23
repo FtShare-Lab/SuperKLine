@@ -680,6 +680,16 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dic
         return _pattern_access_error(getattr(exc, "status_code", None) or getattr(exc, "code", None))
 
 
+def lookup_ftshare_patterns(symbol: str, date: str, page: int = 1) -> dict[str, Any]:
+    """Return a dated FtShare snapshot without generating or modifying a chart."""
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+        date = date.replace("-", "")
+    data = fetch_pattern_annotations(symbol, date, page)
+    if data.get("error") == "auth_required":
+        data = {**data, "message": "请在本宿主的图表设置中授权 FtShare 后重试。尚未取得快照，无法判断是否有形态。"}
+    return {**data, "symbol": symbol, "snapshot_date": date, "source": "FtShare"}
+
+
 def fetch_pattern_image(image_hash: str) -> dict[str, Any]:
     if not isinstance(image_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", image_hash):
         return {"ok": False, "error": "invalid_arguments"}

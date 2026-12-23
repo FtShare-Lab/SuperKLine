@@ -60,6 +60,7 @@ from tools.fetch import (
     configure_ftshare_api_key,
     data_source_capability_contract,
     fetch_candles,
+    lookup_ftshare_patterns,
     fetch_market_board_detail,
     fetch_market_pulse,
     fetch_security_intelligence,
@@ -146,8 +147,8 @@ mcp = FastMCP(
         "another save or confirmation step. Check its type, dates, status and data quality; "
         "if none fits, report that rather than invent geometry. Requests to analyze or propose "
         "only remain read-only. User-specified anchors or candidate numbers take precedence. "
-        "For a dated stock pattern lookup, use the chart's Patterns (形态) panel and snapshot date. "
-        "Only report FtShare matches or an empty result after receiving that snapshot. If you cannot access the panel, direct the user there. "
+        "For a dated stock pattern lookup use lookup_ftshare_patterns for each snapshot date. "
+        "Only report FtShare matches or an empty result after receiving that snapshot. "
         "A daily candle interpretation or local candidate search cannot establish FtShare's result. "
         "Use price_pattern_candidates for reversal shapes, nine_count for Nine Count, "
         "recent_drawing_candidates for ordinary horizontal/trend/Fibonacci/ABC, and "
@@ -611,6 +612,16 @@ async def test_ftshare_connection_tool() -> types.CallToolResult:
     if not data.get("ok"):
         return _result(data, str(data.get("message") or data.get("error") or "FtShare 连接失败"), error=True)
     return _result(data, str(data.get("message") or "FtShare 连接成功"))
+
+
+@mcp.tool(name="lookup_ftshare_patterns", annotations=types.ToolAnnotations(readOnlyHint=True))
+async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[int, Field(ge=1, le=10000)] = 1) -> types.CallToolResult:
+    """Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date."""
+    resolved, _, err = _resolve_symbol_input(symbol)
+    if err:
+        return _result({"ok": False, **err}, err["message"], error=True)
+    data = lookup_ftshare_patterns(resolved or symbol, date, page)
+    return _data_result(data) if data["ok"] else _result(data, data.get("message") or str(data["error"]), error=True)
 
 
 @mcp.tool(name="market_pulse")
