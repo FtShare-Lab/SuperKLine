@@ -91,6 +91,9 @@ mcp = FastMCP(
         "analyze_kline performs one configured-source fetch, deterministic calculations, "
         "and chart generation against one row set. FtShare is optional: when another tool "
         "or application already has OHLCV rows, call analyze_kline_rows exactly once. "
+        "For new charts with supplied FtShare 15m annotations, include ftshare_pattern in that call. "
+        "No prior chart or browser access is needed. Preserve the input interval even for a whole week. "
+        "Check count, shape_import.status and unresolved points before claiming a complete import. "
         "Never call health, fetch_candles, "
         "or calc_metrics as a preflight or follow-up; never use shell, filesystem, "
         "scripts, web probes, or another chart generator for the same request. Do "
@@ -839,7 +842,14 @@ async def analyze_kline_rows(
     ftshare_double_top: Annotated[FtShareDoubleTop | None, Field(description="可选 FtShare 双重顶回放。需提供未复权 15 分钟 K 及每根开盘时间。形态窗口覆盖原始边界及可验证点位，替代 limit 最近窗口。")] = None,
     ftshare_pattern: Annotated[FtSharePattern | None, Field(description="可选 FtShare 15 分钟形态回放。支持 27 种形态的关键点标注和显式提供的水平参考线。需提供未复权 K 线和明确的开盘时间口径。形态窗口替代 limit，与 ftshare_double_top 二选一。")] = None,
 ) -> types.CallToolResult:
-    """Analyze caller-supplied OHLCV rows and open the native chart sidebar."""
+    """Open supplied OHLCV in the native sidebar. Import a matching FtShare pattern in this same call.
+
+    For unadjusted 15m replay use interval=minute, adjust=none, exchange-qualified symbol,
+    rows with open_time (open) and time (close) in Unix seconds, ftshare_pattern.time_basis=bar_open
+    and all original key_points. Set ftshare_pattern.include_context=true to keep earlier bars or
+    the full week. Use indicators=[] for a plain chart. Only include explicitly supplied guides.
+    No get_chart_context or separate drawing calls are required for this import.
+    """
     canonical_adjust = normalize_adjustment(adjust)
     if canonical_adjust is None:
         data = adjustment_error()
