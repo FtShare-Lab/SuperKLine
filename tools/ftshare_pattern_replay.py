@@ -27,9 +27,9 @@ class FtShareKeyPoint(BaseModel):
 
 class FtShareReplayRecord(BaseModel):
     stock_code: str = Field(pattern=r"^[0-9]{6}$")
-    time_basis: Literal["bar_open"] = Field(description="Explicit assumption for this 15-minute replay")
-    start_time: str
-    end_time: str
+    time_basis: Literal["bar_open"] = Field(description="Time basis of the supplied key points")
+    start_time: str = Field(description="Estimated display start in Asia/Shanghai, YYYY-MM-DD HH:MM")
+    end_time: str = Field(description="Estimated inclusive display end in Asia/Shanghai, YYYY-MM-DD HH:MM")
     key_points: list[FtShareKeyPoint] = Field(min_length=2, max_length=32)
 
 
@@ -50,7 +50,7 @@ class FtSharePattern(FtShareReplayRecord):
     )
 
 
-def _open_timestamp(value: str) -> int:
+def _exchange_timestamp(value: str) -> int:
     try:
         parsed = datetime.strptime(value, SHAPE_TIME_FORMAT)
     except ValueError as exc:
@@ -68,13 +68,13 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
     if any(bar["time"] - bar.get("open_time", 0) != 15 * 60 for bar in candles):
         raise ValueError("FtShare pattern replay requires explicit opens on complete 15-minute bars")
     by_open = {bar["open_time"]: bar for bar in candles}
-    start = _open_timestamp(record.start_time)
-    end = _open_timestamp(record.end_time)
-    if start >= end or start not in by_open or end not in by_open:
-        raise ValueError("FtShare shape window must match two ordered source bar opens")
+    start = _exchange_timestamp(record.start_time)
+    end = _exchange_timestamp(record.end_time)
+    if start > end:
+        raise ValueError("FtShare shape window end must be at or after its start")
     anchors, unresolved = [], []
     for index, point in enumerate(record.key_points):
-        opened = _open_timestamp(point.time)
+        opened = _exchange_timestamp(point.time)
         candle = by_open.get(opened)
         anchor = {"index": index, **point.model_dump()}
         if candle is None:
@@ -86,10 +86,14 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
     if not anchors:
         raise ValueError("No FtShare pattern points match the supplied 15-minute bars")
     first = min(start, *(anchor["bar_open"] for anchor in anchors))
-    last = max(by_open[end]["time"], *(anchor["bar_close"] for anchor in anchors))
-    selected = [bar for bar in candles if bar["open_time"] >= first and bar["time"] <= last]
-    first_local = datetime.fromtimestamp(first, EXCHANGE_ZONE)
-    last_local = datetime.fromtimestamp(last, EXCHANGE_ZONE)
+    last = max(end, *(anchor["bar_open"] for anchor in anchors))
+    selected = [bar for bar in candles if bar["time"] > first and bar["open_time"] <= last]
+    if len(selected) == 1:
+        # Chart analysis needs two bars. Prefer preceding context if available.
+        context_start = max(0, candles.index(selected[0]) - 1)
+        selected = candles[context_start:context_start + 2]
+    first_local = datetime.fromtimestamp(selected[0]["open_time"], EXCHANGE_ZONE)
+    last_local = datetime.fromtimestamp(selected[-1]["time"], EXCHANGE_ZONE)
     return selected, {
         "pattern": record.pattern,
         "status": "partial" if unresolved else "complete",

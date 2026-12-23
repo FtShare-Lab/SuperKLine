@@ -943,6 +943,7 @@
           "FtShareDoubleTop": {
             "properties": {
               "end_time": {
+                "description": "Estimated inclusive display end in Asia/Shanghai, YYYY-MM-DD HH:MM",
                 "title": "End Time",
                 "type": "string"
               },
@@ -974,6 +975,7 @@
                 "type": "string"
               },
               "start_time": {
+                "description": "Estimated display start in Asia/Shanghai, YYYY-MM-DD HH:MM",
                 "title": "Start Time",
                 "type": "string"
               },
@@ -984,7 +986,7 @@
               },
               "time_basis": {
                 "const": "bar_open",
-                "description": "Explicit assumption for this 15-minute replay",
+                "description": "Time basis of the supplied key points",
                 "title": "Time Basis",
                 "type": "string"
               }
@@ -1051,6 +1053,7 @@
           "FtSharePattern": {
             "properties": {
               "end_time": {
+                "description": "Estimated inclusive display end in Asia/Shanghai, YYYY-MM-DD HH:MM",
                 "title": "End Time",
                 "type": "string"
               },
@@ -1082,6 +1085,7 @@
                 "type": "string"
               },
               "start_time": {
+                "description": "Estimated display start in Asia/Shanghai, YYYY-MM-DD HH:MM",
                 "title": "Start Time",
                 "type": "string"
               },
@@ -1092,7 +1096,7 @@
               },
               "time_basis": {
                 "const": "bar_open",
-                "description": "Explicit assumption for this 15-minute replay",
+                "description": "Time basis of the supplied key points",
                 "title": "Time Basis",
                 "type": "string"
               }

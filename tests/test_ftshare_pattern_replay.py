@@ -72,6 +72,36 @@ def test_double_top_import_reports_outstanding_points_and_rejects_wrong_chart():
     publish.assert_not_called()
 
 
+def test_replay_uses_model_boundaries_as_an_inclusive_display_range():
+    rows, record = sample_replay()
+    record.update(pattern="下降三角形", start_time="2026-01-06 09:49", end_time="2026-01-06 10:30",
+                  key_points=record["key_points"][2:4])
+    result, publish = import_sample(rows, record, legacy=False)
+    replay = result["shape_import"]
+    assert replay["status"] == "complete" and result["count"] == 4
+    assert replay["shape_start"] == "2026-01-06 09:49"
+    assert replay["shape_end"] == "2026-01-06 10:30"
+    assert replay["display_window"] == {
+        "start_date": "2026-01-06", "end_date": "2026-01-06",
+        "start_time": "09:45", "end_time": "10:45",
+    }
+    points = [c for c in publish.call_args.args[0]["chartCommands"] if c["type"] == "DRAW_AGENT_ANNOTATION"]
+    assert [p["time"] for p in points] == [row["time"] for row in rows[2:4]]
+
+
+def test_same_bar_shape_gets_adjacent_chart_context():
+    rows, record = sample_replay()
+    point = record["key_points"][2]
+    record.update(pattern="突破缺口", start_time=point["time"], end_time=point["time"],
+                  key_points=[point, {**point, "label": "收盘", "price": rows[2]["close"]}])
+    result, _ = import_sample(rows, record, legacy=False)
+    replay = result["shape_import"]
+    assert replay["status"] == "complete" and result["count"] == 2
+    assert replay["display_window"]["start_time"] == "09:45"
+    assert replay["display_window"]["end_time"] == "10:15"
+    assert [p["bar_close"] for p in replay["anchors"]] == [rows[2]["time"]] * 2
+
+
 def test_double_top_import_rejects_rows_without_confirmed_open_times():
     rows, record = sample_replay()
     rows[0].pop("open_time")
