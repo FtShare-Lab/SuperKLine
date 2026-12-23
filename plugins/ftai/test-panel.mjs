@@ -66,7 +66,10 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
               return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
             }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
-            if (name === 'fetch_pattern_annotations') return { ok: true, records: [], pages: 1 }
+            if (name === 'fetch_pattern_annotations') {
+              globalThis.patternRequests = (globalThis.patternRequests || 0) + 1
+              return { ok: true, records: session === 'hint' ? [{ pattern: '双重顶' }] : [], pages: 1 }
+            }
             return { ok: false }
           },
           klinecharts,
@@ -167,5 +170,20 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await page.locator('#ftPatternRefresh').evaluate(el => el.click())
   await page.waitForTimeout(150)
   assert.equal(await page.evaluate(() => globalThis.events.includes('pattern_refresh')), false)
+  await mount('hint', true)
+  const pattern = page.locator('#ftPatternToggle')
+  await page.locator('#ftPatternToggle.has-records').waitFor({ state: 'attached' })
+  await page.locator('#levelMenuBtn').evaluate(el => el.click())
+  await pattern.evaluate(el => el.click())
+  assert.equal(await page.locator('#levelPopover').isVisible(), false)
+  assert.equal(await page.locator('#ftPatternPanel').isVisible(), true)
+  assert.match(await page.locator('#ftPatternList').textContent(), /双重顶/)
+  assert.equal(await page.evaluate(() => globalThis.patternRequests), 1)
+  await page.locator('#drawingWorkbenchToggle').evaluate(el => el.click())
+  assert.equal(await page.locator('#ftPatternPanel').isVisible(), false)
+  await pattern.evaluate(el => el.click())
+  assert.equal(await page.locator('#drawingWorkbench').isVisible(), false)
+  await page.locator('#ftPatternPanel .inline-panel-collapse').evaluate(el => el.click())
+  assert.equal(await pattern.getAttribute('aria-expanded'), 'false')
   assert.deepEqual(errors, [])
 })

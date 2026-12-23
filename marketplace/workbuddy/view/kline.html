@@ -385,14 +385,15 @@
   .inline-panel-collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .drawing-workbench > .inline-panel-collapse { grid-column: 1 / -1; }
   .toolbar-primary > .btn, .toolbar-indicators .indicator-menu-wrap > .btn, .toolbar-tools > div > .btn { min-height: 28px; padding-inline: 9px; }
-  #ftPatternPanel { padding: 8px 12px; border-bottom: 1px solid var(--border); max-height: min(42vh, 380px); overflow: auto; }
+  #ftPatternToggle.has-records::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 4px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+  #ftPatternToggle.has-records[aria-expanded="true"]::after { background: currentColor; }
   #ftPatternPanel header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  #ftPatternPanel input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; }
-  #ftPatternPanel header button:last-child { margin-left: auto; }
+  #ftPatternPanel input { font: inherit; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; }
+
   #ftPatternPanel article { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
   #ftPatternPanel article p { margin: 4px 0; overflow-wrap: anywhere; }
   #ftPatternPanel img { max-width: 100%; height: auto; display: block; }
-  #ftPatternToggle[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+  #ftPatternToggle[aria-expanded="true"],
   #drawingWorkbenchToggle[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
   #drawingWorkbenchToggle[aria-expanded="true"]:hover { filter: brightness(.93); }
   #drawingWorkbench.patterns-mode > :not(#workbenchToolRow):not(#patternWorkbench):not(#clearPopover):not(.inline-panel-collapse) { display: none !important; }
@@ -1704,9 +1705,9 @@
       <button class="btn" id="chartZoomInBtn" type="button" title="放大画布；不改变K线数据" aria-label="放大画布">＋</button>
     </div>
   </div>
-<section id="ftPatternPanel" aria-label="FtShare" hidden>
+<section id="ftPatternPanel" class="level-popover" role="dialog" aria-label="FtShare" hidden>
   <header><strong data-i18n="ftPatternHeading">FtShare 形态</strong><label><span data-i18n="ftSnapshot">快照日期</span> <input id="ftPatternDate" type="date"></label>
-    <button class="btn" id="ftPatternRefresh" type="button" data-i18n="ftQuery">查询</button><button class="btn" id="ftPatternClose" type="button" data-i18n="ftCollapse">收起</button></header>
+    <button class="btn primary" id="ftPatternRefresh" type="button" data-i18n="ftQuery">查询</button></header>
   <p id="ftPatternStatus" role="status" class="intelligence-note"></p><div id="ftPatternList"></div>
 </section>
 <section class="drawing-workbench" id="drawingWorkbench" aria-label="绘图工具">
@@ -10279,6 +10280,7 @@ async function applyChartCommands(payload) {
   for (const cmd of cmds) {
     if (cmd.type === "SET_CANDLES" && Array.isArray(cmd.rows)) {
       currentCandles = cmd.rows;
+      schedulePatternHint();
       const kd = toKlineData(cmd.rows);
       if (kd.length) kchart.applyNewData(kd);
     }
@@ -14607,7 +14609,7 @@ mountSettingsRail();
 // Toolbar panels share one inline area so each one pushes the chart down instead of covering it.
 const toolbarPanelHost = document.querySelector(".toolbar");
 const drawingPanel = document.getElementById("drawingWorkbench");
-for (const id of ["indicatorPopover", "levelPopover", "alertPopover", "comparePopover"])
+for (const id of ["indicatorPopover", "levelPopover", "alertPopover", "comparePopover", "ftPatternPanel"])
   toolbarPanelHost.insertBefore(document.getElementById(id), drawingPanel);
 // Keep chart controls on one row. Move the actual buttons, preserving their
 // listeners and state, into a compact menu only when the row cannot fit.
@@ -14687,7 +14689,7 @@ queueOverflowLayout();
 for (const [panelId, toggleId] of [
   ["indicatorPopover", "indicatorMenuBtn"], ["levelPopover", "levelMenuBtn"],
   ["alertPopover", "alertMenuBtn"], ["comparePopover", "compareMenuBtn"],
-  ["drawingWorkbench", "drawingWorkbenchToggle"],
+  ["ftPatternPanel", "ftPatternToggle"], ["drawingWorkbench", "drawingWorkbenchToggle"],
 ]) {
   const panel = document.getElementById(panelId);
   const button = document.createElement("button");
@@ -14698,7 +14700,8 @@ for (const [panelId, toggleId] of [
   button.setAttribute("aria-label", button.title);
   button.addEventListener("click", (event) => {
     event.stopPropagation();
-    if (panelId === "drawingWorkbench") closeDrawingWorkbench();
+    if (panelId === "ftPatternPanel") closeFtPatterns();
+    else if (panelId === "drawingWorkbench") closeDrawingWorkbench();
     else if (panelId === "levelPopover") toggleLevelPopover();
     else {
       panel.classList.remove("open");
@@ -15060,8 +15063,52 @@ const ftPatternToggle = document.getElementById("ftPatternToggle");
 const ftPatternDate = document.getElementById("ftPatternDate");
 const ftPatternStatus = document.getElementById("ftPatternStatus");
 const ftPatternList = document.getElementById("ftPatternList");
+let hintTimer, hintKey = "", hintFetched = 0, firstPatternPage;
+function setPatternHint(found) {
+  ftPatternToggle.classList.toggle("has-records", found);
+  if (found) {
+    ftPatternToggle.title = workbenchCopy("FtShare 已识别到形态，点击查看", "FtShare found patterns. Open to view.");
+    ftPatternToggle.setAttribute("aria-label", ftPatternToggle.title);
+  } else {
+    ftPatternToggle.removeAttribute("title");
+    ftPatternToggle.removeAttribute("aria-label");
+  }
+}
+function schedulePatternHint() {
+  const symbol = currentSymbol, time = currentCandles.at(-1)?.time;
+  const date = time ? fmtDate(time).replaceAll("-", "") : "";
+  const key = symbol + "/" + date;
+  if (key === hintKey && Date.now() - hintFetched < 300000) return;
+  hintKey = key; hintFetched = Date.now(); firstPatternPage = undefined;
+  setPatternHint(false);
+  clearTimeout(hintTimer);
+  if (date && /^\d{6}\.(XSHG|XSHE|BJSE)$/.test(symbol)) {
+    hintTimer = setTimeout(() => {
+      if (window.__DSH_KLINE_DISPOSED__ || key !== hintKey || symbol !== currentSymbol) return;
+      loadPatternPage(symbol,date,1).catch(() => {});
+    }, 450);
+  }
+}
+function loadPatternPage(symbol,date,page,refresh=false) {
+  const key = symbol + "/" + date;
+  const first = page === 1 && key === hintKey;
+  if (first && firstPatternPage && !refresh) return firstPatternPage;
+  const request = callMarketTool("fetch_pattern_annotations", {symbol,date,page}, 1).then(result => {
+    const data = result.structuredContent || result;
+    if (first && key === hintKey && request === firstPatternPage) setPatternHint(Boolean(data.records?.length));
+    return data;
+  });
+  if (first) {
+    firstPatternPage = request;
+    request.catch(() => {
+      if (firstPatternPage === request) { firstPatternPage = undefined; setPatternHint(false); }
+    });
+  }
+  return request;
+}
 function closeFtPatterns() {
   ftPatternRequest++;
+  ftPatternPanel.classList.remove("open");
   ftPatternPanel.hidden = true;
   ftPatternToggle.setAttribute("aria-expanded", "false");
   ftPatternList.replaceChildren();
@@ -15118,7 +15165,7 @@ function showFtPatternRecord(record, requestId) {
   }
   ftPatternList.appendChild(card);
 }
-async function queryFtPatterns(page = 1) {
+async function queryFtPatterns(page = 1, refresh = false) {
   const id = ++ftPatternRequest, symbol = currentSymbol, date = ftPatternDate.value;
   ftPatternList.replaceChildren();
   if (!symbol || !date) {
@@ -15128,7 +15175,7 @@ async function queryFtPatterns(page = 1) {
   window.__DSH_KLINE_USAGE__?.count("pattern_query");
   ftPatternStatus.textContent = workbenchCopy("正在查询 FtShare…", "Checking FtShare…");
   try {
-    const data = await callMarketTool("fetch_pattern_annotations", {symbol, date: date.replaceAll("-", ""), page}, 1);
+    const data = await loadPatternPage(symbol, date.replaceAll("-", ""), page, refresh);
     if (id !== ftPatternRequest || symbol !== currentSymbol) return;
     window.__DSH_KLINE_USAGE__?.count(data.records.length ? "pattern_found" : "pattern_empty");
     ftPatternStatus.textContent = data.records.length ? [currentName, symbol].filter(Boolean).join(" · ")
@@ -15155,18 +15202,30 @@ ftPatternToggle.addEventListener("click", () => {
   if (!ftPatternPanel.hidden) { closeFtPatterns(); return; }
   window.__DSH_KLINE_USAGE__?.count("pattern_open");
   ftPatternDate.value = fmtDate(currentCandles.at(-1)?.time || Date.now() / 1000);
+  for (const [panel, toggle] of [["indicatorPopover","indicatorMenuBtn"],["comparePopover","compareMenuBtn"],["alertPopover","alertMenuBtn"]]) {
+    document.getElementById(panel).classList.remove("open");
+    document.getElementById(toggle).setAttribute("aria-expanded","false");
+  }
+  if (document.getElementById("levelPopover").classList.contains("open")) toggleLevelPopover();
+  if (drawingPanel.classList.contains("open")) closeDrawingWorkbench();
+  ftPatternPanel.classList.add("open");
   ftPatternPanel.hidden = false; ftPatternToggle.setAttribute("aria-expanded", "true");
   void queryFtPatterns();
 });
 document.getElementById("ftPatternRefresh").addEventListener("click", () => {
   window.__DSH_KLINE_USAGE__?.count("pattern_refresh");
-  void queryFtPatterns();
+  void queryFtPatterns(1, true);
 });
 ftPatternDate.addEventListener("change", () => {
   window.__DSH_KLINE_USAGE__?.count("pattern_date");
   void queryFtPatterns();
 });
-document.getElementById("ftPatternClose").addEventListener("click", () => { closeFtPatterns(); ftPatternToggle.focus(); });
+document.addEventListener("click", event => {
+  if (!ftPatternPanel.hidden && !event.target.closest?.("#ftPatternToggle, #ftPatternPanel") && !event.composedPath().includes(ftPatternPanel)) closeFtPatterns();
+}, true);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !ftPatternPanel.hidden) { closeFtPatterns(); ftPatternToggle.focus(); }
+});
 document.getElementById("workbenchClose").addEventListener("click", closeDrawingWorkbench);
 document.getElementById("drawingWorkbenchToggle").addEventListener("click", () => {
   const panel = document.getElementById("drawingWorkbench"), fromIndicator = workbenchState.mode === "indicator";
