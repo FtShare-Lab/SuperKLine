@@ -7,7 +7,7 @@ import { useSidePanel, useChat, useShellNotice } from '@ftai/plugin-sdk/app'
 import logo from '../../../../assets/superkline-market.png?inline'
 import zh from '../../locale/zh-CN.json'
 import en from '../../locale/en.json'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as klinecharts from 'klinecharts'
 // @ts-ignore generated at build time from the shared chart
 import { mountKlineView } from '../../shared/client/generated-view.js'
@@ -60,6 +60,19 @@ export function apply(ctx: Context) {
   function Workspace({ tab }: { tab: FeatureTab<ChartTabData> }) {
     const chat = useChat()
     const session = tab.data.session || chat.sessionId || tab.id
+    const [issue,setIssue] = useState('')
+    const [path,setPath] = useState('')
+    const [working,setWorking] = useState(false)
+    const [revision,reload] = useState(0)
+    async function choose(prepare: boolean) {
+      setWorking(true)
+      try {
+        const reply = await remote?.invoke('choose_python', JSON.stringify(prepare ? {prepare:true} : {path}))
+        const result = reply?.ok && JSON.parse(reply.value)
+        if (result?.ok) {setIssue('');reload(n=>n+1)}
+        else setIssue(result?.message || '图表服务未就绪，请重试')
+      } finally {setWorking(false)}
+    }
     const ref = useRef<HTMLDivElement>(null)
     useEffect(() => {
       const el = ref.current!
@@ -69,7 +82,9 @@ export function apply(ctx: Context) {
       const request = async (route: string, args: unknown = {}) => {
         const result = await remote?.invoke(route, JSON.stringify(args))
         if (!result?.ok) throw Error('FtAi 图表服务未就绪')
-        return JSON.parse(result.value)
+        const value = JSON.parse(result.value)
+        if (active && value.code === 'python_environment_required') setIssue(value.message)
+        return value
       }
       const dispose = mountKlineView(
         root,
@@ -107,8 +122,12 @@ export function apply(ctx: Context) {
         if (panels.get(session) === instance) panels.delete(session)
         dispose()
       }
-    }, [session, tab.id])
-    return <div data-embedded="" style={{ width: '100%', height: '100%', overflow: 'hidden' }} ref={ref} />
+    }, [session, tab.id, revision])
+    return <>{issue && <section style={{padding:16}}><strong>选择图表 Python 环境</strong><pre style={{whiteSpace:'pre-wrap',maxHeight:120,overflow:'auto'}}>{issue}</pre>
+      <input aria-label="Python 路径" placeholder="已有 Python 的完整路径" value={path} onChange={e=>setPath(e.target.value)}/>
+      <button disabled={working} onClick={()=>void choose(false)}>{path?'使用此环境':'重新检测'}</button>
+      <button disabled={working} onClick={()=>void choose(true)}>{working?'处理中…':'创建专用环境并安装依赖'}</button></section>}
+      <div data-embedded="" style={{ width: '100%', height: '100%', overflow: 'hidden' }} ref={ref} /></>
   }
   function Listener({ sessionId, blocked }: ChatOverlayProps) {
     const panel = useSidePanel()

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -10,13 +10,33 @@ const unavailable = JSON.stringify({
   ok: false,
   message: '图表服务不可用，请检查 Super K-Line Python 运行环境',
 })
+import { selectPython } from './python-runtime.js'
+
 export function createWorker(ctx: Context) {
   const profile = join(homedir(), '.config', 'superkline-ftai', 'profile')
   mkdirSync(profile, { recursive: true, mode: 0o700 })
   const cwd = fileURLToPath(new URL('../runtime/', import.meta.url))
-  const python =
-    process.env.SUPERKLINE_FTAI_PYTHON || join(homedir(), '.cache', 'dsh_kline', 'venv', 'bin', 'python')
-  const child = spawn(existsSync(python) ? python : 'python3', ['-I', '-B', '-u', 'bridge.py'], {
+  let worker: ReturnType<typeof launch> | undefined
+  let issue = ''
+  let disposed = false
+  let checking: Promise<void> | undefined
+  ctx.effect(() => () => { disposed = true }, 'superkline: detection')
+  return async (name: string, args: string) => {
+    if (!worker && !checking && (!issue || name === 'choose_python')) {
+      const choice = name === 'choose_python' ? JSON.parse(args) : {}
+      checking = selectPython(profile,cwd,choice.path,choice.prepare === true)
+        .then(path => { if (!disposed) worker = launch(ctx,profile,cwd,path) })
+        .catch(error => { issue = String(error.message).includes('Command failed') ? '环境准备失败，请检查网络与 Python 依赖后重试。' : error.message })
+        .finally(() => { checking = undefined })
+    }
+    await checking
+    if (!worker) return JSON.stringify({ok:false,code:'python_environment_required',message:issue})
+    return worker(name === 'choose_python' ? 'runtime_status' : name,args)
+  }
+}
+
+function launch(ctx: Context, profile: string, cwd: string, python: string) {
+  const child = spawn(python, ['-I', '-B', '-u', 'bridge.py'], {
     cwd,
     env: { HOME: profile, PATH: process.env.PATH, LANG: 'en_US.UTF-8', FT_KLINE_HOST: 'ftai-desktop' },
     stdio: ['pipe', 'pipe', 'ignore'],

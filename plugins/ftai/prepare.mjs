@@ -7,6 +7,7 @@ mkdirSync('runtime/config', { recursive: true })
 for (const path of [
   'core',
   'tools',
+  'requirements.txt',
   'chart_service.py',
   'server.py',
   'config/basic-symbols.json',
