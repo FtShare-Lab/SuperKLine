@@ -71,15 +71,29 @@ function ftaiHistory(direction) {
   const entry = drawingHistory()[direction].at(-1)
   const record = entry && snapshots.get(entry.session)
   if (!record || record.key !== drawingInteractionKey())
-    throw Error(direction === 'undo' ? '没有可撤销的操作' : '没有可重做的操作')
+    throw chartError('history_empty', direction === 'undo' ? '没有可撤销的操作' : '没有可重做的操作')
   const undo = direction === 'undo'
   if (JSON.stringify(ftaiLines()) !== JSON.stringify(undo ? record.after : record.before))
-    throw Error('画线已变化，请先检查当前图')
+    throw chartError('chart_changed', '画线已变化，请先检查当前图')
   ftaiCommit(undo ? record.before : record.after, { direction, session: entry.session })
   ftaiSaveHistory()
 }
+function chartError(code, message) {
+  return Object.assign(new Error(message), { code })
+}
+function nextDrawingLabel(action, lines) {
+  const prefix = action === 'trend' ? '趋势线 ' : '水平线 '
+  let highest = 0
+  for (const line of lines) {
+    const label = String(line.label || '')
+    if (!label.startsWith(prefix)) continue
+    const n = Number(label.slice(prefix.length))
+    if (Number.isSafeInteger(n)) highest = Math.max(highest, n)
+  }
+  return prefix + (highest + 1)
+}
 function ftaiPrice(p) {
-  if (!Number.isFinite(p) || p <= 0) throw Error('请指定有效价格')
+  if (!Number.isFinite(p) || p <= 0) throw chartError('invalid_argument', '请指定有效价格')
   return p
 }
 async function ftaiCommand(args) {
@@ -87,15 +101,15 @@ async function ftaiCommand(args) {
   const raw = String(args.symbol ?? '')
     .trim()
     .toUpperCase()
-  if (raw && !/^[A-Z0-9._-]{1,32}$/.test(raw)) throw Error('请使用证券代码，例如 600519.XSHG')
+  if (raw && !/^[A-Z0-9._-]{1,32}$/.test(raw)) throw chartError('invalid_argument', '请使用证券代码，例如 600519.XSHG')
   // A bare numeric code can be ambiguous. Do not silently choose between
   // the Shanghai Composite index and Shenzhen-listed Ping An Bank.
   if (/^\d{6}$/.test(raw) && !/^[56]/.test(raw))
-    throw Error('请注明交易所，例如 000001.SH、000001.SZ 或 430047.BJ')
+    throw chartError('invalid_argument', '请注明交易所，例如 000001.SH、000001.SZ 或 430047.BJ')
   const symbol = /^5\d{5}$/.test(raw) ? raw + '.XSHG' : normalizeSymbolInput(raw)
-  if (!host.isConnected || window.__DSH_KLINE_DISPOSED__) throw Error('图表已经关闭')
+  if (!host.isConnected || window.__DSH_KLINE_DISPOSED__) throw chartError('panel_unavailable', '图表已经关闭')
   if (action === 'open') {
-    if (!/^[A-Z0-9._-]{1,32}$/.test(symbol)) throw Error('请指定证券代码和交易所')
+    if (!/^[A-Z0-9._-]{1,32}$/.test(symbol)) throw chartError('invalid_argument', '请指定证券代码和交易所')
     setSecurityTab('chart')
     const ok = await openSymbol(symbol, symbol, {
       rangeKey: '1y',
@@ -114,7 +128,7 @@ async function ftaiCommand(args) {
             : /无数据|没有可用|未返回|不足|no data|empty|not found|invalid symbol|不存在/i.test(message)
               ? '未取得足够行情，请检查代码和交易所'
               : '未加载，请核对代码、交易所及右栏行情提示'
-      throw Error(symbol + ' 日 K：' + detail)
+      throw chartError('market_data_unavailable', symbol + ' 日 K：' + detail)
     }
     restoredKey = undefined
   }
@@ -125,8 +139,8 @@ async function ftaiCommand(args) {
     drawingInteraction.busy ||
     workbenchMutationActive
   )
-    throw Error('请先打开日 K 并等待行情加载')
-  if (symbol && symbol !== currentSymbol) throw Error('当前标的与请求不一致：' + currentSymbol)
+    throw chartError('chart_not_ready', '请先打开日 K 并等待行情加载')
+  if (symbol && symbol !== currentSymbol) throw chartError('symbol_mismatch', '当前标的与请求不一致：' + currentSymbol)
   setSecurityTab('chart')
   const key = drawingInteractionKey()
   const bar = currentCandles.at(-1)
@@ -137,7 +151,7 @@ async function ftaiCommand(args) {
       label:
         String(args.label || '')
           .trim()
-          .slice(0, 32) || (action === 'trend' ? '趋势线 ' : '水平线 ') + (before.length + 1),
+          .slice(0, 32) || nextDrawingLabel(action, before),
       color: allowedLevelColor(args.color),
       interval: currentInterval,
     }
@@ -147,13 +161,13 @@ async function ftaiCommand(args) {
     } else {
       const anchor = (offset, price) => {
         if (!Number.isInteger(offset) || offset < 0 || offset >= currentCandles.length)
-          throw Error('趋势线端点超出当前图')
+          throw chartError('invalid_argument', '趋势线端点超出当前图')
         const row = currentCandles.at(-1 - offset)
         return { time: row.time, price: ftaiPrice(price ?? row.close) }
       }
       const from = anchor(args.from ?? 10, args.startPrice),
         to = anchor(args.to ?? 0, args.endPrice)
-      if (from.time >= to.time) throw Error('起点必须早于终点')
+      if (from.time >= to.time) throw chartError('invalid_argument', '起点必须早于终点')
       line = { ...base, type: 'DRAW_AGENT_TREND_LINE', from, to }
     }
     const after = [...before, line]
@@ -162,7 +176,7 @@ async function ftaiCommand(args) {
     ftaiSaveHistory()
     if (snapshots.size > 800) snapshots.delete(snapshots.keys().next().value)
   } else if (action === 'undo' || action === 'redo') ftaiHistory(action)
-  else if (!['inspect', 'open'].includes(action)) throw Error('未知图表操作')
+  else if (!['inspect', 'open'].includes(action)) throw chartError('invalid_argument', '未知图表操作')
   // Background tabs can suspend animation frames indefinitely.
   const frameReady = await new Promise((resolve) => {
     let frame
@@ -177,21 +191,26 @@ async function ftaiCommand(args) {
       })
     })
   })
-  if (!host.isConnected || drawingInteractionKey() !== key) throw Error('当前图发生变化，请重新检查')
+  if (!host.isConnected || drawingInteractionKey() !== key) throw chartError('chart_changed', '当前图发生变化，请重新检查')
   const lines = ftaiLines()
   const overlays = lines.filter((c) => kchart.getOverlayById(c.id))
   const timeZone = lastChartPayload.exchange_timezone || exchangeTimezone || 'UTC'
   const endpoint = (point) => ({ ...point, iso: new Date(point.time * 1000).toISOString() })
-  const latest = overlays
-    .slice(-3)
-    .map((line) =>
-      line.type === 'DRAW_AGENT_TREND_LINE'
-        ? { ...line, from: endpoint(line.from), to: endpoint(line.to) }
-        : line,
-    )
+  const describe = (line) => line.type === 'DRAW_AGENT_TREND_LINE'
+    ? { ...line, from: endpoint(line.from), to: endpoint(line.to) }
+    : line
+  const latest = overlays.slice(-3).map(describe)
+  const page = {}
+  if (action === 'inspect' && (args.offset !== undefined || args.limit !== undefined)) {
+    const offset = args.offset ?? 0
+    const items = lines.slice(offset, offset + (args.limit ?? 20)).map(describe)
+    const end = offset + items.length
+    Object.assign(page, { items, nextOffset: end < lines.length ? end : null })
+  }
   return {
     action,
     timeZone,
+    isoTimeZone: 'UTC',
     restoredFromCache: key === restoredKey,
     symbol: currentSymbol,
     interval: currentInterval,
@@ -206,6 +225,8 @@ async function ftaiCommand(args) {
     overlays: overlays.length,
     total: lines.length,
     truncated: lines.length > latest.length,
+    latestTruncated: lines.length > latest.length,
     latest,
+    ...page,
   }
 }
