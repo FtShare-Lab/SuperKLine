@@ -78,17 +78,17 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
     end = _exchange_timestamp(record.end_time)
     if start > end:
         raise ValueError("FtShare shape window end must be at or after its start")
-    anchors, unresolved = [], []
+    anchors, unresolved, warnings = [], [], []
     for index, point in enumerate(record.key_points):
         opened = _exchange_timestamp(point.time)
         candle = by_open.get(opened)
         anchor = {"index": index, **point.model_dump()}
         if candle is None:
             unresolved.append({**anchor, "reason": "missing_bar_open"})
-        elif not any(isclose(point.price, candle[field], rel_tol=0, abs_tol=1e-8) for field in OHLC_FIELDS):
-            unresolved.append({**anchor, "reason": "price_not_in_bar_ohlc"})
-        else:
-            anchors.append({**anchor, "bar_close": candle["time"], "bar_open": opened})
+            continue
+        anchors.append({**anchor, "bar_close": candle["time"], "bar_open": opened})
+        if not any(isclose(point.price, candle[field], rel_tol=0, abs_tol=1e-8) for field in OHLC_FIELDS):
+            warnings.append({"index": index, "reason": "price_not_in_bar_ohlc"})
     if not anchors:
         raise ValueError("No FtShare pattern points match the supplied 15-minute bars")
     first = min(start, *(anchor["bar_open"] for anchor in anchors))
@@ -114,6 +114,7 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
         },
         "anchors": anchors,
         "unresolved": unresolved,
+        "warnings": warnings,
     }
 
 

@@ -66,10 +66,27 @@ def test_double_top_import_reports_outstanding_points_and_rejects_wrong_chart():
     result, _ = import_sample(rows, record)
     replay = result["shape_import"]
     assert replay["status"] == "partial"
-    assert [p["reason"] for p in replay["unresolved"]] == ["price_not_in_bar_ohlc", "missing_bar_open"]
+    assert [p["reason"] for p in replay["unresolved"]] == ["missing_bar_open"]
+    assert replay["warnings"] == [{"index": 2, "reason": "price_not_in_bar_ohlc"}]
     rejected, publish = import_sample(rows, record, symbol="600002.XSHG")
     assert not rejected["ok"]
     publish.assert_not_called()
+
+
+def test_replay_preserves_supplied_prices_even_when_none_match_ohlc():
+    rows, record = sample_replay()
+    record.update(pattern="上升旗形", key_points=[
+        {"time": "2026-01-06 09:30", "price": 10.25, "label": "下轨"},
+        {"time": "2026-01-06 09:45", "price": 11.25, "label": "上轨"},
+    ])
+    result, publish = import_sample(rows, record, legacy=False)
+    replay = result["shape_import"]
+    assert replay["status"] == "complete" and not replay["unresolved"]
+    assert [w["index"] for w in replay["warnings"]] == [0, 1]
+    commands = publish.call_args.args[0]["chartCommands"]
+    assert [(c["time"], c["price"], c["text"]) for c in commands if c["type"] == "DRAW_AGENT_ANNOTATION"] == [
+        (rows[0]["time"], 10.25, "下轨"), (rows[1]["time"], 11.25, "上轨"),
+    ]
 
 
 def test_replay_uses_model_boundaries_as_an_inclusive_display_range():
