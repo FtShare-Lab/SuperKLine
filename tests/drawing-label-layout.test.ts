@@ -28,10 +28,11 @@ function fixture() {
     const object = {id,name,points,extendData:{label,agent:true,price:30},visible:true}
     objects.set(id,object);payload.chartCommands.push({id,type:'DRAW_AGENT_RECTANGLE'});return object
   }
-  const render = (id:string,width=600,height=320) => {
+  const render = (id:string,width=600,height=320, interactive=false) => {
     const overlay=objects.get(id), coordinates=chart.convertToPixel(overlay.points,{absolute:false})
     return fn.agentDrawingLabelFigures(overlay,coordinates,{width,height},
-      {type:'text',attrs:{x:0,y:0,text:overlay.extendData.label},styles:{size:11,color:'#ffffff',backgroundColor:'#ff7a00'}})
+      {type:'text',...(interactive ? {ignoreEvent:false} : {}),
+        attrs:{x:0,y:0,text:overlay.extendData.label},styles:{size:11,color:'#ffffff',backgroundColor:'#ff7a00'}})
   }
   return {fn,objects,payload,add,render,setOffset:(x:number)=>{offset=x},setGutter:(x:number)=>{gutter=x},measureCount:()=>measureCount}
 }
@@ -80,6 +81,21 @@ test('edge clamping respects the percentage-axis gutter; long Chinese names wrap
   assert.equal(box.text,name);assert.ok(figures.filter((v:any)=>v.type==='text').length>1)
   assert.ok(box.x>=4 && box.x+box.width<=316);assert.ok(box.y>=4 && box.y+box.height<=316)
   assert.ok(figures.filter((v:any)=>v.type==='text').every((v:any)=>v.styles.color==='#ffffff'))
+})
+
+test('text annotations at adjacent prices keep their complete labels and interactive hit areas',()=>{
+  const f=fixture()
+  const a=f.add('gap-high','ftvAgentAnnotation','',[{x:200,y:80}])
+  const b=f.add('gap-close','ftvAgentAnnotation','',[{x:200,y:85}])
+  Object.assign(a.extendData,{annotationKind:'text_annotation',text:'缺口下沿'})
+  Object.assign(b.extendData,{annotationKind:'text_annotation',text:'缺口 K 线收盘价'})
+  const before=JSON.stringify([a.points,b.points])
+  const figuresA=f.render('gap-high',420,220,true), figuresB=f.render('gap-close',420,220,true)
+  const boxA=textBox(figuresA), boxB=textBox(figuresB)
+  assert.equal(overlaps(boxA, boxB),false)
+  assert.equal(boxA.text,'缺口下沿'); assert.equal(boxB.text,'缺口 K 线收盘价')
+  assert.ok([...figuresA,...figuresB].filter((figure:any)=>figure.type==='text').every((figure:any)=>figure.ignoreEvent===false))
+  assert.equal(JSON.stringify([a.points,b.points]),before)
 })
 
 test('pan/zoom projections and pane resize reflow labels without requiring a new snapshot revision',()=>{
