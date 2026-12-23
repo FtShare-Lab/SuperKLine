@@ -18,8 +18,8 @@ function fixture() {
   let offset = 0, gutter = 0, measureCount = 0
   const chart:any = {getBarSpace:()=>8, getOverlayById:(id:string) => objects.get(id),
     convertToPixel:(points:any[], options:any) => {assert.equal(options.absolute,false); return points.map(p=>({x:p.x+offset,y:p.y}))}}
-  const fn = runInNewContext(helpers + '; ({wrapAgentLabelText,placeAgentLabels,agentLabelEntry,agentDrawingLabelFigures,getCache:()=>agentLabelCache})', {
-    kchart:chart, lastChartPayload:payload, visibleCandles:()=>[], currentTheme:()=>"dark",
+  const fn = runInNewContext(helpers + '; ({wrapAgentLabelText,placeAgentLabels,agentLabelEntry,agentDrawingLabelFigures,patternWindowLayout,crossesBox,getCache:()=>agentLabelCache})', {
+    kchart:chart, ftshareWindowId:'window', lastChartPayload:payload, visibleCandles:()=>[], currentTheme:()=>"dark",
     document:{getElementById:()=>gutter ? {} : null,createElement:()=>({getContext:()=>({
       measureText:(text:string)=>{measureCount++;return {width:Array.from(text).length*11}},font:''})})},
     rightAxisGutterWidth:()=>gutter,
@@ -185,6 +185,37 @@ test('FtShare narrow panes wrap full labels and reserve space for the last price
   assert.ok(box.x+box.width<=338 && box.y+box.height<=320)
   assert.ok(shapes.filter((v:any)=>v.type==='text').length>1)
   assert.equal(shapes.find((v:any)=>v.type==='circle').attrs.x,333)
+})
+
+test('FtShare title repels wrapped labels and leaders as the visible highlight changes',()=>{
+  const f=fixture()
+  f.setGutter(52)
+  const point=f.add('peak','ftvAgentAnnotation','',[{x:180,y:46}])
+  const text='鸭头顶前高/区间最高点'
+  Object.assign(point.extendData,{annotationKind:'text_annotation',text,ftshare:true})
+  const draw=()=>f.render('peak',412,310,true)
+  const rect=(figures:any[])=>figures.find(v=>v.type==='rect').attrs
+  const unreserved=rect(draw())
+  const layer={visible:true,points:[{x:50},{x:310}],extendData:{name:'老鸭头',highlight:true}}
+  f.objects.set('window',layer)
+  const title=()=>f.fn.patternWindowLayout(layer.extendData.name,layer.points,360).title
+  assert.ok(overlaps(title(),unreserved))
+  const figures=draw()
+  assert.equal(overlaps(title(),rect(figures)),false)
+  assert.equal(textBox(figures).text,text)
+  const [anchor,tip]=figures.find((v:any)=>v.type==='line').attrs.coordinates
+  assert.deepEqual(plain(anchor),point.points[0])
+  assert.equal(f.fn.crossesBox(anchor,tip,title()),false)
+  layer.points=[{x:340},{x:520}]
+  assert.ok(title().x+title().width<=360)
+  assert.deepEqual(rect(draw()),unreserved)
+  layer.points=[{x:50},{x:310}]
+  assert.deepEqual(rect(draw()),rect(figures))
+  layer.visible=false
+  assert.deepEqual(rect(draw()),unreserved)
+  layer.visible=true
+  layer.points=[{x:-100},{x:-20}]
+  assert.deepEqual(rect(draw()),unreserved)
 })
 
 test('FtShare wrapping keeps the price and closing punctuation together without losing characters',()=>{
