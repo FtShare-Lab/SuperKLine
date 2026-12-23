@@ -1,4 +1,4 @@
-"""Replay an explicitly described FtShare 15-minute double top on supplied OHLCV."""
+"""Replay FtShare 15-minute shape records on explicitly supplied OHLCV."""
 
 from datetime import datetime
 from math import isclose
@@ -16,6 +16,7 @@ from tools.lines import edit_horizontal_line
 EXCHANGE_ZONE = ZoneInfo("Asia/Shanghai")
 OHLC_FIELDS = ("open", "high", "low", "close")
 SHAPE_TIME_FORMAT = "%Y-%m-%d %H:%M"
+SHAPE_KEYS = {"双重顶": "double-top", "下降三角形": "descending-triangle", "突破缺口": "breakout-gap"}
 
 
 class FtShareKeyPoint(BaseModel):
@@ -24,14 +25,29 @@ class FtShareKeyPoint(BaseModel):
     price: float = Field(gt=0, allow_inf_nan=False, strict=True)
 
 
-class FtShareDoubleTop(BaseModel):
-    pattern: Literal["双重顶"]
+class FtShareReplayRecord(BaseModel):
     stock_code: str = Field(pattern=r"^[0-9]{6}$")
     time_basis: Literal["bar_open"] = Field(description="Explicit assumption for this 15-minute replay")
     start_time: str
     end_time: str
     key_points: list[FtShareKeyPoint] = Field(min_length=2, max_length=32)
+
+
+class FtShareDoubleTop(FtShareReplayRecord):
+    pattern: Literal["双重顶"]
     neckline_price: float | None = Field(default=None, gt=0, allow_inf_nan=False, strict=True)
+
+
+class FtShareHorizontalLevel(BaseModel):
+    label: str = Field(min_length=1, max_length=48)
+    price: float = Field(gt=0, allow_inf_nan=False, strict=True)
+
+
+class FtSharePattern(FtShareReplayRecord):
+    pattern: Literal["双重顶", "下降三角形", "突破缺口"]
+    horizontal_levels: list[FtShareHorizontalLevel] = Field(
+        default_factory=list, max_length=8, description="Explicit, caller-confirmed reference prices",
+    )
 
 
 def _open_timestamp(value: str) -> int:
@@ -44,13 +60,13 @@ def _open_timestamp(value: str) -> int:
     return int(parsed.replace(tzinfo=EXCHANGE_ZONE).timestamp())
 
 
-def resolve_double_top(record: FtShareDoubleTop, rows: list[dict], symbol: str) -> tuple[list[dict], dict]:
+def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict], symbol: str) -> tuple[list[dict], dict]:
     """Use the source bar's explicit open and close timestamps as a pair."""
     if not re.fullmatch(rf"{record.stock_code}\.(XSHE|XSHG|BJSE)", symbol):
         raise ValueError("FtShare record and exchange-qualified chart symbol must match")
     candles = validate_rows(rows, strict_prices=True, public_metrics=True)
     if any(bar["time"] - bar.get("open_time", 0) != 15 * 60 for bar in candles):
-        raise ValueError("FtShare double-top replay requires explicit opens on complete 15-minute bars")
+        raise ValueError("FtShare pattern replay requires explicit opens on complete 15-minute bars")
     by_open = {bar["open_time"]: bar for bar in candles}
     start = _open_timestamp(record.start_time)
     end = _open_timestamp(record.end_time)
@@ -68,7 +84,7 @@ def resolve_double_top(record: FtShareDoubleTop, rows: list[dict], symbol: str) 
         else:
             anchors.append({**anchor, "bar_close": candle["time"], "bar_open": opened})
     if not anchors:
-        raise ValueError("No FtShare double-top points match the supplied 15-minute bars")
+        raise ValueError("No FtShare pattern points match the supplied 15-minute bars")
     first = min(start, *(anchor["bar_open"] for anchor in anchors))
     last = max(by_open[end]["time"], *(anchor["bar_close"] for anchor in anchors))
     selected = [bar for bar in candles if bar["open_time"] >= first and bar["time"] <= last]
@@ -91,20 +107,25 @@ def resolve_double_top(record: FtShareDoubleTop, rows: list[dict], symbol: str) 
     }
 
 
-def add_double_top_annotations(payload: dict, replay: dict, neckline_price: float | None) -> dict:
+def add_pattern_annotations(payload: dict, replay: dict, record: FtSharePattern | FtShareDoubleTop) -> dict:
     window = replay["display_window"]
     result = {
         **payload, "interval_value": 15, "range_key": "custom", "display_window": window,
         "data_meta": {**payload.get("data_meta", {}), "exchange_timezone": EXCHANGE_ZONE.key},
     }
-    request = f'ftshare-double-top:{payload["symbol"]}:{replay["shape_start"]}:{replay["shape_end"]}'
+    request = f'ftshare-{SHAPE_KEYS[record.pattern]}:{payload["symbol"]}:{replay["shape_start"]}:{replay["shape_end"]}'
     for point in replay["anchors"]:
         result, _ = edit_annotation(
             result, "create", kind="text_annotation", anchor_time=str(point["bar_close"]),
             anchor_price=point["price"], text=point["label"], request_id=f'{request}:{point["index"]}',
         )
-    if neckline_price is not None:
+    if isinstance(record, FtShareDoubleTop) and record.neckline_price is not None:
         result, _ = edit_horizontal_line(
-            result, "create", price=neckline_price, name="颈线", request_id=f"{request}:neckline",
+            result, "create", price=record.neckline_price, name="颈线", request_id=f"{request}:neckline",
         )
+    if isinstance(record, FtSharePattern):
+        for index, level in enumerate(record.horizontal_levels):
+            result, _ = edit_horizontal_line(
+                result, "create", price=level.price, name=level.label, request_id=f"{request}:level:{index}",
+            )
     return result

@@ -40,7 +40,7 @@ from core.rows import RowsValidationError, validate_rows
 from core.adjustment import AdjustmentInput, ADJUSTMENT_DESCRIPTION, normalize_adjustment, adjustment_error
 from tools.calc import run_calc_metrics
 from tools.draw import draw_kline
-from tools.ftshare_double_top import FtShareDoubleTop, add_double_top_annotations, resolve_double_top
+from tools.ftshare_pattern_replay import FtShareDoubleTop, FtSharePattern, add_pattern_annotations, resolve_pattern
 from tools.comparisons import attach_comparisons
 from tools.drawing_templates import template_drawings
 from tools.lines import ColorInput, LineError, edit_horizontal_line, horizontal_lines
@@ -416,7 +416,7 @@ def _analysis_from_rows(
     data_source: str | None,
     data_source_url: str | None,
     security_workspace: dict[str, Any] | None,
-    ftshare_double_top: FtShareDoubleTop | None = None,
+    ftshare_replay: FtSharePattern | FtShareDoubleTop | None = None,
 ) -> dict[str, Any]:
     """Run the complete chart workflow on caller-supplied rows."""
     canonical_adjust = normalize_adjustment(adjust)
@@ -424,12 +424,12 @@ def _analysis_from_rows(
         return adjustment_error()
     adjust = canonical_adjust
     replay = None
-    if ftshare_double_top is not None:
+    if ftshare_replay is not None:
         if interval != "minute" or adjust != "none":
-            raise ValueError("FtShare double-top replay requires unadjusted 15-minute candles")
+            raise ValueError("FtShare pattern replay requires unadjusted 15-minute candles")
         if len(rows) > 4000:
-            raise ValueError("FtShare double-top replay accepts at most 4000 candles")
-        selected, replay = resolve_double_top(ftshare_double_top, rows, symbol)
+            raise ValueError("FtShare pattern replay accepts at most 4000 candles")
+        selected, replay = resolve_pattern(ftshare_replay, rows, symbol)
         fetched_count = len(rows)
     else:
         normalized = validate_rows(rows, min_len=2)
@@ -476,8 +476,8 @@ def _analysis_from_rows(
         atr_period=atr_period,
     )
     chart_payload["adjust"] = adjust
-    if replay is not None:
-        chart_payload = add_double_top_annotations(chart_payload, replay, ftshare_double_top.neckline_price)
+    if replay is not None and ftshare_replay is not None:
+        chart_payload = add_pattern_annotations(chart_payload, replay, ftshare_replay)
     chart = _chart_spec(selected, active_indicators, periods, interval, analysis_marks)
     chart_session: str | None = None
     chart_service_status: dict[str, Any]
@@ -834,6 +834,7 @@ async def analyze_kline_rows(
     data_source_url: Annotated[str | None, Field(description="可选的 HTTPS 数据源说明链接")] = None,
     security_workspace: Annotated[dict[str, Any] | None, Field(description="可选的标准化新闻/简况数据")] = None,
     ftshare_double_top: Annotated[FtShareDoubleTop | None, Field(description="可选 FtShare 双重顶回放。需提供未复权 15 分钟 K 及每根开盘时间。形态窗口覆盖原始边界及可验证点位，替代 limit 最近窗口。")] = None,
+    ftshare_pattern: Annotated[FtSharePattern | None, Field(description="可选 FtShare 15 分钟形态回放。支持双重顶、下降三角形和突破缺口。需提供未复权 K 线和明确的开盘时间口径。形态窗口替代 limit，与 ftshare_double_top 二选一。")] = None,
 ) -> types.CallToolResult:
     """Analyze caller-supplied OHLCV rows and open the native chart sidebar."""
     canonical_adjust = normalize_adjustment(adjust)
@@ -849,6 +850,9 @@ async def analyze_kline_rows(
         return _result(data, data["message"], error=True)
     if len(rows) > 12000:
         data = {"ok": False, "error": "too_many_rows", "message": "rows exceeds the 12000-item input safety limit"}
+        return _result(data, data["message"], error=True)
+    if ftshare_pattern is not None and ftshare_double_top is not None:
+        data = {"ok": False, "error": "conflicting_pattern_inputs", "message": "Provide one FtShare replay record."}
         return _result(data, data["message"], error=True)
     try:
         # In external-rows mode the symbol is only a display label.  Do not
@@ -875,7 +879,7 @@ async def analyze_kline_rows(
             data_source=data_source,
             data_source_url=data_source_url,
             security_workspace=security_workspace,
-            ftshare_double_top=ftshare_double_top,
+            ftshare_replay=ftshare_pattern or ftshare_double_top,
         )
     except (RowsValidationError, TypeError, ValueError) as exc:
         data = {"ok": False, "error": "invalid_external_rows", "message": str(exc)}

@@ -1,0 +1,132 @@
+import asyncio
+from datetime import datetime, timedelta
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+import server
+from tools.ftshare_pattern_replay import FtShareDoubleTop, FtSharePattern
+
+
+def sample_replay():
+    first = datetime(2026, 1, 6, 9, 30, tzinfo=ZoneInfo("Asia/Shanghai"))
+    opens = [first + timedelta(minutes=15 * i) for i in range(8)]
+    opens.extend(first.replace(hour=13, minute=0) + timedelta(minutes=15 * i) for i in range(3))
+    price_levels = [10.5, 11.1, 12.2, 11.4, 10.8, 11.4, 12.0, 11.1, 10.7, 10.4, 10.3]
+    rows, points = [], []
+    for opened, price in zip(opens, price_levels, strict=True):
+        close = opened + timedelta(minutes=15)
+        rows.append({"open_time": int(opened.timestamp()), "time": int(close.timestamp()),
+                     "open": price - .1, "high": price, "low": price - .3,
+                     "close": price - .2, "volume": 10})
+        points.append({"time": opened.strftime("%Y-%m-%d %H:%M"), "price": price, "label": "形态触及"})
+    record = dict(
+        pattern="双重顶", stock_code="600001", time_basis="bar_open", start_time=points[0]["time"],
+        end_time=points[-1]["time"], key_points=points, neckline_price=10.5,
+    )
+    return rows, record
+
+
+def import_sample(rows, record, *, symbol="600001.XSHG", legacy=True):
+    args = ({"ftshare_double_top": FtShareDoubleTop.model_validate(record)} if legacy
+            else {"ftshare_pattern": FtSharePattern.model_validate(record)})
+    with patch("server.publish_chart", return_value=("current-session", "")) as publish, patch("server.record_usage"):
+        result = asyncio.run(server.analyze_kline_rows(
+            rows, symbol, interval="minute", limit=2, **args,
+        ))
+        return result.structuredContent, publish
+
+
+def test_double_top_import_opens_complete_window_and_keeps_all_points():
+    rows, record = sample_replay()
+    result, publish = import_sample(rows, record)
+    assert result["chart_ready"] and result["interval_value"] == 15
+    assert result["shape_import"]["status"] == "complete"
+    payload = publish.call_args.args[0]
+    assert result["count"] == 11
+    assert payload["range_key"] == "custom"
+    assert payload["display_window"] == {
+        "start_date": "2026-01-06", "end_date": "2026-01-06",
+        "start_time": "09:30", "end_time": "13:45",
+    }
+    points = [item for item in payload["chartCommands"] if item["type"] == "DRAW_AGENT_ANNOTATION"]
+    assert [(p["time"], p["price"], p["text"]) for p in points] == [
+        (bar["time"], anchor["price"], anchor["label"]) for bar, anchor in zip(rows, record["key_points"], strict=True)
+    ]
+    assert len({p["id"] for p in points}) == 11
+    lines = [item for item in payload["chartCommands"] if item["type"] == "DRAW_HORIZONTAL_LINE"]
+    assert [item["price"] for item in lines] == [10.5]
+    _, again = import_sample(rows, record)
+    assert again.call_args.args[0]["chartCommands"] == payload["chartCommands"]
+
+
+def test_double_top_import_reports_outstanding_points_and_rejects_wrong_chart():
+    rows, record = sample_replay()
+    record["key_points"][2]["price"] = 123
+    del rows[3]
+    result, _ = import_sample(rows, record)
+    replay = result["shape_import"]
+    assert replay["status"] == "partial"
+    assert [p["reason"] for p in replay["unresolved"]] == ["price_not_in_bar_ohlc", "missing_bar_open"]
+    rejected, publish = import_sample(rows, record, symbol="600002.XSHG")
+    assert not rejected["ok"]
+    publish.assert_not_called()
+
+
+def test_double_top_import_rejects_rows_without_confirmed_open_times():
+    rows, record = sample_replay()
+    rows[0].pop("open_time")
+    rejected, publish = import_sample(rows, record)
+    assert not rejected["ok"]
+    publish.assert_not_called()
+
+
+def test_descending_triangle_keeps_repeated_labels_and_distinct_ids():
+    rows, record = sample_replay()
+    record.update(pattern="下降三角形", horizontal_levels=[{"label": "下沿", "price": 10.4}])
+    result, publish = import_sample(rows, record, legacy=False)
+    assert result["shape_import"]["pattern"] == "下降三角形"
+    assert result["shape_import"]["status"] == "complete"
+    commands = publish.call_args.args[0]["chartCommands"]
+    annotations = [c for c in commands if c["type"] == "DRAW_AGENT_ANNOTATION"]
+    assert len({(p["id"], p["time"]) for p in annotations}) == len({p["id"] for p in annotations}) == 11
+    assert {p["text"] for p in annotations} == {"形态触及"}
+    assert [c["price"] for c in commands if c["type"] == "DRAW_HORIZONTAL_LINE"] == [10.4]
+    _, again = import_sample(rows, record, legacy=False)
+    assert again.call_args.args[0]["chartCommands"] == commands
+
+
+def test_breakout_gap_loads_previous_session_and_preserves_same_bar_prices():
+    rows, record = sample_replay()
+    previous = int(datetime(2026, 1, 5, 14, 45, tzinfo=ZoneInfo("Asia/Shanghai")).timestamp())
+    rows.insert(0, dict(open_time=previous, time=previous + 900, open=12, high=12.4, low=11.8, close=12.2, volume=15))
+    gap_open = record["start_time"]
+    record.update(pattern="突破缺口", key_points=[
+        {"time": "2026-01-05 14:45", "price": 11.8, "label": "缺口上沿"},
+        {"time": "2026-01-05 14:45", "price": 12.2, "label": "前收盘"},
+        *({"time": gap_open, "price": rows[1][field], "label": field} for field in ("high", "low", "close")),
+    ])
+    result, publish = import_sample(rows, record, legacy=False)
+    replay = result["shape_import"]
+    assert replay["status"] == "complete"
+    assert replay["shape_start"] == "2026-01-06 09:30"
+    assert replay["display_window"]["start_date"] == "2026-01-05"
+    assert replay["display_window"]["start_time"] == "14:45"
+    annotations = [c for c in publish.call_args.args[0]["chartCommands"] if c["type"] == "DRAW_AGENT_ANNOTATION"]
+    assert len({p["id"] for p in annotations}) == 5
+    assert [p["time"] for p in annotations] == [previous + 900] * 2 + [rows[1]["time"]] * 3
+    assert [p["price"] for p in annotations] == [11.8, 12.2, *(rows[1][field] for field in ("high", "low", "close"))]
+    partial, _ = import_sample(rows[1:], record, legacy=False)
+    assert partial["shape_import"]["status"] == "partial"
+    assert [p["reason"] for p in partial["shape_import"]["unresolved"]] == ["missing_bar_open"] * 2
+
+
+def test_replay_rejects_both_input_forms_in_one_call():
+    rows, record = sample_replay()
+    with patch("server.publish_chart") as publish:
+        result = asyncio.run(server.analyze_kline_rows(
+            rows, "600001.XSHG", interval="minute",
+            ftshare_double_top=FtShareDoubleTop.model_validate(record),
+            ftshare_pattern=FtSharePattern.model_validate(record),
+        ))
+    assert result.structuredContent["error"] == "conflicting_pattern_inputs"
+    publish.assert_not_called()

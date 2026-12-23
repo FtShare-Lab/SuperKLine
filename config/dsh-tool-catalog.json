@@ -990,14 +990,35 @@
               }
             },
             "required": [
-              "pattern",
               "stock_code",
               "time_basis",
               "start_time",
               "end_time",
-              "key_points"
+              "key_points",
+              "pattern"
             ],
             "title": "FtShareDoubleTop",
+            "type": "object"
+          },
+          "FtShareHorizontalLevel": {
+            "properties": {
+              "label": {
+                "maxLength": 48,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "price": {
+                "exclusiveMinimum": 0,
+                "title": "Price",
+                "type": "number"
+              }
+            },
+            "required": [
+              "label",
+              "price"
+            ],
+            "title": "FtShareHorizontalLevel",
             "type": "object"
           },
           "FtShareKeyPoint": {
@@ -1025,6 +1046,66 @@
               "price"
             ],
             "title": "FtShareKeyPoint",
+            "type": "object"
+          },
+          "FtSharePattern": {
+            "properties": {
+              "end_time": {
+                "title": "End Time",
+                "type": "string"
+              },
+              "horizontal_levels": {
+                "description": "Explicit, caller-confirmed reference prices",
+                "items": {
+                  "$ref": "#/$defs/FtShareHorizontalLevel"
+                },
+                "maxItems": 8,
+                "title": "Horizontal Levels",
+                "type": "array"
+              },
+              "key_points": {
+                "items": {
+                  "$ref": "#/$defs/FtShareKeyPoint"
+                },
+                "maxItems": 32,
+                "minItems": 2,
+                "title": "Key Points",
+                "type": "array"
+              },
+              "pattern": {
+                "enum": [
+                  "双重顶",
+                  "下降三角形",
+                  "突破缺口"
+                ],
+                "title": "Pattern",
+                "type": "string"
+              },
+              "start_time": {
+                "title": "Start Time",
+                "type": "string"
+              },
+              "stock_code": {
+                "pattern": "^[0-9]{6}$",
+                "title": "Stock Code",
+                "type": "string"
+              },
+              "time_basis": {
+                "const": "bar_open",
+                "description": "Explicit assumption for this 15-minute replay",
+                "title": "Time Basis",
+                "type": "string"
+              }
+            },
+            "required": [
+              "stock_code",
+              "time_basis",
+              "start_time",
+              "end_time",
+              "key_points",
+              "pattern"
+            ],
+            "title": "FtSharePattern",
             "type": "object"
           }
         },
@@ -1100,6 +1181,18 @@
             ],
             "default": null,
             "description": "可选 FtShare 双重顶回放。需提供未复权 15 分钟 K 及每根开盘时间。形态窗口覆盖原始边界及可验证点位，替代 limit 最近窗口。"
+          },
+          "ftshare_pattern": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FtSharePattern"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "可选 FtShare 15 分钟形态回放。支持双重顶、下降三角形和突破缺口。需提供未复权 K 线和明确的开盘时间口径。形态窗口替代 limit，与 ftshare_double_top 二选一。"
           },
           "indicators": {
             "anyOf": [
