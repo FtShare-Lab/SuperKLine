@@ -237,7 +237,7 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 ## 文档
 
-DSH、Codex 和 WorkBuddy 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。插件行为统计默认关闭。
+DSH、Codex、WorkBuddy 和 FtAi Desktop 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。插件行为统计默认关闭。
 
 | 主题 | 入口 |
 | --- | --- |

@@ -39,6 +39,7 @@ function launch(ctx: Context, profile: string, cwd: string, python: string) {
   const child = spawn(python, ['-I', '-B', '-u', 'bridge.py'], {
     cwd,
     env: { HOME: profile, PATH: process.env.PATH, LANG: 'en_US.UTF-8', FT_KLINE_HOST: 'ftai-desktop',
+      SUPERKLINE_GATEWAY_UTM: process.env.SUPERKLINE_GATEWAY_UTM === undefined || process.env.SUPERKLINE_GATEWAY_UTM === '1' ? '1' : '0',
       SUPERKLINE_METRICS: process.env.SUPERKLINE_METRICS === 'local' ? 'local' : undefined },
     stdio: ['pipe', 'pipe', 'ignore'],
   })

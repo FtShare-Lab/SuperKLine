@@ -105,3 +105,62 @@ def test_mcp_counts_are_disjoint_from_product_events(local, monkeypatch):
     assert row["active"] == 0
     assert row["counts"] == {"mcp_rows": 3, "mcp_reuse": 1, "mcp_slow": 1, "mcp_failed": 2}
     assert not metrics.record_ui(["mcp_analyze"])["ok"]
+
+
+def test_observe_official_sdk_access_only(local, monkeypatch):
+    import ftshare
+    from ftshare.base import ENDPOINTS
+    from requests import Response
+    from unittest.mock import patch
+    from tools import fetch
+
+    assert set(metrics._TIER_EVENT) <= {e.path for e in ENDPOINTS.values()}
+    monkeypatch.setenv("FT_KLINE_HOST", "ftai-desktop")
+    monkeypatch.setenv("SUPERKLINE_GATEWAY_UTM", "0")
+    monkeypatch.setenv("FTSHARE_API_KEY", "")
+    monkeypatch.setattr(ftshare, "BASE_URL", fetch.FTSHARE_GATEWAY_BASE_URL)
+    with patch("tools.fetch._refresh_persisted_ftshare_key"), patch("tools.fetch.ftai_oauth.signed_in", return_value=False):
+        client = fetch._ftshare_market_api(timeout=3)
+    assert not client.session.params
+    response = Response()
+    response.status_code = 200
+    response._content = b'{"code":200,"data":{"records":[{"item":"private"}]}}'
+    with patch.object(client.session, "send", return_value=response) as send:
+        client.stock_candlesticks(as_dataframe=False)
+        client.index_minutes(as_dataframe=False)
+        client.kline_pattern_annotations(raw=True)
+        client.stock_realtime_minute_kline(as_dataframe=False)
+        with metrics.connection_probe():
+            client.stock_realtime_minute_kline(as_dataframe=False)
+        response._content = b'{"code":200,"data":{"records":[]}}'
+        client.kline_pattern_annotations(raw=True)
+        response.status_code = 429
+        with pytest.raises(Exception):
+            client.semantic_search_news(query="private", raw=True)
+        assert send.call_count == 7
+    row, = metrics.snapshot()["rows"]
+    assert row["host"] == "ftai-desktop"
+    assert row["counts"] == dict(sdk_data=4, sdk_empty=1, sdk_limited=1,
+                                 access_free=1, access_basic=1, access_advanced=1, access_pro=1)
+    assert "private" not in (local / "ftai-desktop.json").read_text()
+    assert not metrics.record_ui(["access_pro"])["ok"]
+
+
+@pytest.mark.parametrize("code,event", [("auth_required", "sdk_auth"), ("capability_limited", "sdk_restricted"),
+                                        ("upstream_unavailable", "sdk_network"), ("other", "sdk_failed")])
+def test_sdk_failure_does_not_grant_access(local, code, event):
+    def fail(path):
+        raise ValueError("private")
+
+    with pytest.raises(ValueError, match="private"):
+        metrics.observe_sdk(fail, lambda exc: (code, ""))("api/v3/market/data/kline-pattern-annotations")
+    assert metrics.snapshot()["rows"][0]["counts"] == {event: 1}
+
+
+def test_sdk_unknown_and_empty_do_not_imply_tiers(local):
+    get = metrics.observe_sdk(lambda path, **kw: kw["raw_data"], None)
+    path = "api/v4/market/data/stock-realtime-minute-kline"
+    for payload in [{"code": 403}, {"code": 200, "data": {}}, {"code": 200, "data": []}]:
+        assert get(path, raw=True, raw_data=payload) is payload
+    get("api/v5/market/data/stock-realtime-minute-kline", raw_data=[{"value": 1}])
+    assert metrics.snapshot()["rows"][0]["counts"] == {"sdk_unknown": 2, "sdk_empty": 1, "sdk_data": 1}

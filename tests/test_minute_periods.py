@@ -83,6 +83,7 @@ def test_historical_end_pins_the_provider_and_candle_cache(monkeypatch):
     assert latest["ok"] and latest["rows"][-1]["time"] == stamp(22, 15, 0)
     # Pinned history and the latest 15m chart use history permission.
     # A cache hit must not count as another provider request.
-    assert events == ["history"] * 3
+    assert events == ["history", "history", "cache_fresh", "history"]
+    assert events.count("history") == len(requested) == 3
     assert requested == [stamp(day, 15, 0) * 1000 for day in (18, 17, 22)]
     assert fetch.fetch_candles("300097.XSHE", history_end_date="2026-02-30", **options)["error"] == "invalid_history_end_date"

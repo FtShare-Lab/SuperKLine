@@ -11272,6 +11272,7 @@ async function setMinuteInterval(step) {
   if (!validMinuteStep(step) || step === sourceCandleIntervalValue && sourceCandleInterval === "minute") return;
   const rangeKey = isIntradayRange() || sourceCandleInterval === "minute" || activeCustomWindow() ? currentRangeKey : "5d";
   window.__DSH_KLINE_USAGE__?.count("minute_select");
+  if (step === 15) window.__DSH_KLINE_USAGE__?.count("minute_15");
   if (currentSymbol) await openSymbol(currentSymbol, currentName, { rangeKey, minuteStep: step });
   else {
     selectedMinuteStep = step;
@@ -15070,6 +15071,7 @@ function showFtPatternRecord(record, requestId) {
   }
   if (record.image_hash) {
     const imageButton = patternButton(workbenchCopy("查看原图", "View original"), async () => {
+      window.__DSH_KLINE_USAGE__?.count("pattern_view");
       imageButton.disabled = true;
       try {
         const data = await callMarketTool("fetch_pattern_image", {image_hash: record.image_hash}, 1);
@@ -15105,8 +15107,8 @@ async function queryFtPatterns(page = 1) {
     ftPatternStatus.textContent = data.records.length ? [currentName, symbol].filter(Boolean).join(" · ")
       : workbenchCopy("该股票在所选快照日暂无形态记录。", "No patterns for this stock on the selected snapshot date.");
     data.records.forEach(record => showFtPatternRecord(record, id));
-    if (page > 1) ftPatternList.appendChild(patternButton(workbenchCopy("上一页", "Previous"), () => queryFtPatterns(page - 1)));
-    if (page < data.pages) ftPatternList.appendChild(patternButton(workbenchCopy("下一页", "Next"), () => queryFtPatterns(page + 1)));
+    if (page > 1) ftPatternList.appendChild(patternButton(workbenchCopy("上一页", "Previous"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page - 1); }));
+    if (page < data.pages) ftPatternList.appendChild(patternButton(workbenchCopy("下一页", "Next"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page + 1); }));
   } catch (error) {
     if (id !== ftPatternRequest || symbol !== currentSymbol) return;
     window.__DSH_KLINE_USAGE__?.count(error.code === "permission_denied" ? "pattern_denied"
@@ -15117,18 +15119,26 @@ async function queryFtPatterns(page = 1) {
       link.textContent = workbenchCopy("查看套餐说明", "View plans"); ftPatternList.appendChild(link);
     }
     if (error.code === "auth_required") ftPatternList.appendChild(patternButton(workbenchCopy("数据源设置", "Data source settings"), () => {
+      window.__DSH_KLINE_USAGE__?.count("pattern_settings");
       setSettingsOpen(true); showSettingsSection("source");
     }));
   }
 }
 ftPatternToggle.addEventListener("click", () => {
   if (!ftPatternPanel.hidden) { closeFtPatterns(); return; }
+  window.__DSH_KLINE_USAGE__?.count("pattern_open");
   ftPatternDate.value = fmtDate(currentCandles.at(-1)?.time || Date.now() / 1000);
   ftPatternPanel.hidden = false; ftPatternToggle.setAttribute("aria-expanded", "true");
   void queryFtPatterns();
 });
-document.getElementById("ftPatternRefresh").addEventListener("click", () => queryFtPatterns());
-ftPatternDate.addEventListener("change", () => queryFtPatterns());
+document.getElementById("ftPatternRefresh").addEventListener("click", () => {
+  window.__DSH_KLINE_USAGE__?.count("pattern_refresh");
+  void queryFtPatterns();
+});
+ftPatternDate.addEventListener("change", () => {
+  window.__DSH_KLINE_USAGE__?.count("pattern_date");
+  void queryFtPatterns();
+});
 document.getElementById("ftPatternClose").addEventListener("click", () => { closeFtPatterns(); ftPatternToggle.focus(); });
 document.getElementById("workbenchClose").addEventListener("click", closeDrawingWorkbench);
 document.getElementById("drawingWorkbenchToggle").addEventListener("click", () => {
@@ -15144,6 +15154,7 @@ document.getElementById("drawingWorkbenchToggle").addEventListener("click", () =
     } else openStandardDrawing();
   }
   const open = fromIndicator || !panel.classList.contains("open");
+  if (open) window.__DSH_KLINE_USAGE__?.count("drawing_open");
   panel.classList.toggle("open", open);
   document.getElementById("drawingWorkbenchToggle").setAttribute("aria-expanded", String(open));
   if (open) { drawingMode = ""; drawingDraft = null; setDrawingCaptureActive(workbenchState.picking); renderDrawingWorkbench(); syncWorkbenchPickUi(); }
@@ -15205,6 +15216,7 @@ document.getElementById("patternBars").addEventListener("input", () => {
   }
 });
 document.querySelectorAll("[data-workbench-indicator]").forEach(button => button.addEventListener("click", () => {
+  window.__DSH_KLINE_USAGE__?.count("indicator_edit");
   workbenchState.mode = "indicator";
   document.getElementById("drawingWorkbench").classList.remove("patterns-mode");
   document.getElementById("patternWorkbench").hidden = true;
@@ -15377,19 +15389,21 @@ document.getElementById("minuteInterval").addEventListener("change", (event) => 
 });
 document.getElementById("applyCustomRangeBtn").addEventListener("click", async () => {
   const minute = sourceCandleInterval === "minute";
-  const window = normalizeCustomWindow({
+  const requestedWindow = normalizeCustomWindow({
     start_date: document.getElementById("customRangeStart").value,
     end_date: document.getElementById("customRangeEnd").value,
     start_time: minute ? document.getElementById("customRangeStartTime").value : "",
     end_time: minute ? document.getElementById("customRangeEndTime").value : "",
   });
-  if (!window || !customWindowBounds(window, minute)) {
+  if (!requestedWindow || !customWindowBounds(requestedWindow, minute)) {
     showError(viewLanguage === "en" ? "Enter an ordered, valid time window in the exchange time zone." : "请按交易所时区填写有效且顺序正确的起止时间。");
     return;
   }
   document.getElementById("customRangePopover").classList.remove("open");
-  if (currentSymbol) await openSymbol(currentSymbol, currentName, {
-    rangeKey: "custom", displayWindow: window, minuteStep: minute ? sourceCandleIntervalValue : null,
+  if (!currentSymbol) return;
+  window.__DSH_KLINE_USAGE__?.count("custom_range");
+  await openSymbol(currentSymbol, currentName, {
+    rangeKey: "custom", displayWindow: requestedWindow, minuteStep: minute ? sourceCandleIntervalValue : null,
     interval: currentInterval, skipWorkspace: true,
   });
 });

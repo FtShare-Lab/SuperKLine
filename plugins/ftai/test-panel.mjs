@@ -62,6 +62,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
           request: async (name, args) => {
             if (name === 'data_source_status') return { ok: true, local_metrics: true, providers: {} }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
+            if (name === 'fetch_pattern_annotations') return { ok: true, records: [], pages: 1 }
             return { ok: false }
           },
           klinecharts,
@@ -114,6 +115,13 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.equal(await page.evaluate(() => globalThis.events.filter(e => e === 'ref_welcome').length), 1)
   await page.waitForFunction(() => globalThis.events?.filter(e => e === 'draw_ftai').length === 4, null, { timeout: 3000 })
   assert.deepEqual(await page.evaluate(() => globalThis.events.filter(e => e.startsWith('chart_'))), ['chart_attempt', 'chart_visible'])
+  await page.locator('#ftPatternToggle').evaluate(el => el.click())
+  await page.waitForFunction(() => globalThis.events?.includes('pattern_empty'), null, { timeout: 3000 })
+  await page.locator('#ftPatternRefresh').evaluate(el => el.click())
+  await page.waitForFunction(() => globalThis.events?.filter(e => e === 'pattern_empty').length === 2, null, { timeout: 3000 })
+  assert.deepEqual(await page.evaluate(() => globalThis.events.filter(e => e.startsWith('pattern_'))), [
+    'pattern_open', 'pattern_query', 'pattern_empty', 'pattern_refresh', 'pattern_query', 'pattern_empty',
+  ])
   await mount('b')
   await assert.rejects(cmd('inspect'), /打开日 K/)
   await mount('a')
@@ -139,5 +147,11 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await assert.rejects(cmd('open', { symbol: '000001' }), /交易所/)
   await page.evaluate(() => { window.requestAnimationFrame = () => 0 })
   assert.equal((await cmd('inspect')).visible, false)
+  await mount('range', true)
+  await page.locator('#customRangeStart').evaluate(el => { el.value = '2026-02-01' })
+  await page.locator('#customRangeEnd').evaluate(el => { el.value = '2026-02-08' })
+  await page.locator('#applyCustomRangeBtn').evaluate(el => el.click())
+  await page.waitForFunction(() => globalThis.events?.includes('custom_range'), null, { timeout: 3000 })
+  assert.equal(await page.evaluate(() => globalThis.events.filter(e => e === 'custom_range').length), 1)
   assert.deepEqual(errors, [])
 })

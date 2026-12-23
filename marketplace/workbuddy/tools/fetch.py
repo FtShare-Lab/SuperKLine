@@ -35,7 +35,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 from core.adjustment import normalize_adjustment, adjustment_error
-from core import ftai_oauth
+from core import ftai_oauth, usage_metrics
 from core.referral import ftshare_referral_url
 from tools import credential_sharing
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
@@ -539,12 +539,19 @@ def ftshare_available() -> bool:
 
 
 def _with_gateway_attribution(market: Any, base_url: str) -> Any:
-    """Optional channel tags for this SDK client's existing official requests only."""
-    if (os.getenv("SUPERKLINE_GATEWAY_UTM", "1") != "1"
-            or base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/")):
+    """Observe and tag the official SDK client independently, never issuing extra requests."""
+    if base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/"):
+        return market
+    get = getattr(market, "get", None)
+    if usage_metrics.enabled() and callable(get) and not getattr(get, "_superkline_observed", False):
+        try:
+            market.get = usage_metrics.observe_sdk(get, _classify_ftshare_error)
+        except (AttributeError, TypeError):
+            pass  # Clients with read-only methods still work without local diagnostics.
+    if os.getenv("SUPERKLINE_GATEWAY_UTM", "1") != "1":
         return market
     campaign = usage_host()
-    if campaign not in ("dsh", "codex", "workbuddy"):
+    if campaign not in usage_metrics.HOSTS:
         return market
     params = getattr(getattr(market, "session", None), "params", None)
     if not isinstance(params, dict) or any(str(k).lower().startswith("utm_") for k in params):
@@ -1121,6 +1128,7 @@ def _probe_ftshare_sections(market: Any, *, rate_limited: bool) -> dict[str, str
     return states
 
 
+@usage_metrics.connection_probe()
 def test_ftshare_connection(*, extended: bool = False) -> dict[str, Any]:
     """Probe basic daily access first, then separately probe minute access."""
     if not ftshare_available():
@@ -1930,6 +1938,7 @@ def _recent_candle_cache(key: CandleCacheKey) -> dict[str, Any] | None:
     )
     if source_key != key:
         fresh["cache_source_limit"] = source_key[4]
+    record_usage("cache_fresh")
     return fresh
 
 
@@ -1958,6 +1967,7 @@ def _cached_candle_fallback(
     )
     if source_key != key:
         fallback["cache_source_limit"] = source_key[4]
+    record_usage("cache_fallback")
     return fallback
 
 

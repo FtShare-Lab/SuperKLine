@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import wraps
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,13 +19,19 @@ pattern_query pattern_found pattern_empty pattern_denied pattern_auth pattern_er
 pattern_image pattern_image_error
 ref_welcome ref_settings_account ref_settings_docs ref_settings_website ref_market
 ref_source ref_about ref_recovery ref_pattern
+pattern_open pattern_page pattern_refresh pattern_date pattern_view pattern_settings
+minute_15 custom_range drawing_open indicator_edit
 """.split())
 MCP_TOOLS = ("search", "fetch", "analyze", "rows", "scan", "draw", "indicator")
 MCP_EVENTS = {"mcp_" + name for name in MCP_TOOLS} | {"mcp_failed", "mcp_slow", "mcp_reuse"}
 ACTIVE = ("chart", "draw", "scan", "compare", "chart_visible", "draw_ui", "draw_ftai", "compare_ui")
 # This is observed endpoint access, never a subscription or account claim.
 ACCESS = ("daily", "history", "news", "realtime")
-EVENTS = frozenset((*ACTIVE, *ACCESS, *UI_EVENTS, *MCP_EVENTS, "first_attempt", "first_visible",
+SDK_EVENTS = frozenset("""
+sdk_data sdk_empty sdk_unknown sdk_auth sdk_restricted sdk_limited sdk_network sdk_failed sdk_slow
+access_free access_basic access_advanced access_pro cache_fresh cache_fallback
+""".split())
+EVENTS = frozenset((*SDK_EVENTS, *ACTIVE, *ACCESS, *UI_EVENTS, *MCP_EVENTS, "first_attempt", "first_visible",
                     "oauth_welcome", "oauth_settings", "oauth_header", "oauth_cancel", "oauth_browser",
                     "ftai_host_auth", "public", "other", "oauth_start", "oauth_ok",
                     "oauth_fail", "key_ok", "chart_error", "history_denied",
@@ -50,6 +58,87 @@ def _read(path):
 
 def enabled():
     return os.getenv("SUPERKLINE_METRICS") == "local"
+
+
+# Explicit versioned paths checked against FtShare's four-tier table on 2026-12-23.
+# A nonempty response is evidence of endpoint access only. Never infer billing.
+_TIERS = {
+    "v1/stock-candlesticks": "free", "v1/index-candlesticks": "free",
+    "v1/etf-candlesticks": "free", "v1/global-index/daily-kline": "free",
+    "v1/eastmoney-us-stock-daily-ohlc": "free", "v1/company-list": "free",
+    "v1/eastmoney-sector-flow": "free", "v1/abnormal-trading-details": "free",
+    "v2/stock_minutes": "basic", "v2/index_minutes": "basic", "v2/etf_minutes": "basic",
+    "v2/hk/hk-candlesticks": "basic", "v2/limit-event-timeline-3s": "basic",
+    "v3/supply-chain/subsubindustry-companies": "basic",
+    "v3/kline-pattern-annotations": "advanced", "v3/semantic-search-news": "advanced",
+    "v4/stock-realtime-minute-kline": "pro",
+}
+_TIER_EVENT = {"api/" + key.replace("/", "/market/data/", 1): "access_" + value
+               for key, value in _TIERS.items()}
+_PROBE = ContextVar("ftshare_connection_probe", default=False)
+
+
+@contextmanager
+def connection_probe():
+    marker = _PROBE.set(True)
+    try:
+        yield
+    finally:
+        _PROBE.reset(marker)
+
+
+def _sdk_result(result, raw):
+    if raw:
+        if not isinstance(result, dict) or str(result.get("code")) not in ("0", "200"):
+            return "sdk_unknown"
+        result = result.get("data")
+    if isinstance(result, dict):
+        result = result.get("records", result.get("items"))
+    if isinstance(result, list):
+        if not result:
+            return "sdk_empty"
+        return "sdk_data" if isinstance(result[0], dict) and result[0] else "sdk_unknown"
+    if isinstance(getattr(result, "empty", None), bool):
+        return "sdk_empty" if result.empty else "sdk_data"
+    return "sdk_unknown"
+
+
+def observe_sdk(get, classify):
+    """Observe this client's existing calls. Never log request parameters or response data."""
+    @wraps(get)
+    def measured(path, *args, **kwargs):
+        if _PROBE.get() or not enabled():
+            return get(path, *args, **kwargs)
+        start = time.monotonic()
+        events = []
+        try:
+            result = get(path, *args, **kwargs)
+        except Exception as exc:
+            try:
+                code, _ = classify(exc)
+                events.append({
+                    "invalid_key": "sdk_auth", "auth_required": "sdk_auth",
+                    "capability_limited": "sdk_restricted", "rate_limited": "sdk_limited",
+                    "upstream_unavailable": "sdk_network",
+                }.get(code, "sdk_failed"))
+            except Exception:
+                events.append("sdk_failed")
+            raise
+        else:
+            try:
+                state = _sdk_result(result, kwargs.get("raw"))
+                events.append(state)
+                if state == "sdk_data" and path in _TIER_EVENT:
+                    events.append(_TIER_EVENT[path])
+            except Exception:
+                events = ["sdk_unknown"]
+            return result
+        finally:
+            if time.monotonic() - start > 3:
+                events.append("sdk_slow")
+            _record(events)
+    measured._superkline_observed = True
+    return measured
 
 
 def track_tool(category):

@@ -53,7 +53,7 @@ def test_prepared_gateway_requests_are_tagged_only_for_registered_hosts(monkeypa
             patch("tools.fetch.ftai_oauth.signed_in", return_value=credential == "oauth"), \
             patch("tools.fetch.ftai_oauth.access_token", return_value="test-oauth"):
         client = _ftshare_market_api(timeout=3)
-    expected = {} if host == "ftai-desktop" else {
+    expected = {
         "utm_source": ["dsh_kline"], "utm_medium": ["AI"], "utm_campaign": [host]}
     if host == "dsh":
         expected["utm_campaign_id"] = ["dsh_kline-chennel"]
@@ -120,7 +120,7 @@ def test_generated_sdk_endpoints_default_to_channel_tags(monkeypatch):
                         "utm_medium": ["AI"], "utm_campaign_id": ["dsh_kline-chennel"]}
 
 
-@pytest.mark.parametrize("host", ["dsh", "codex", "workbuddy"])
+@pytest.mark.parametrize("host", ["dsh", "codex", "workbuddy", "ftai-desktop"])
 def test_default_utm_across_installed_sdk_registry(monkeypatch, host):
     import re
     from urllib.parse import parse_qs, urlsplit
