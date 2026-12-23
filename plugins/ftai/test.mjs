@@ -1,6 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Superkline } from './lib/index.js'
+import { selectPython } from './lib/python-runtime.js'
+import { execFileSync } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+test('a slow first bridge import can finish and its interpreter is saved', async (t) => {
+  const python = execFileSync(process.env.DSH_KLINE_TEST_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
+    ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim()
+  const profile = await mkdtemp(join(tmpdir(), 'ftai-bridge-test-'))
+  t.after(() => rm(profile, { recursive: true, force: true }))
+  await writeFile(join(profile, 'bridge.py'), 'import time\ntime.sleep(16)\n')
+  assert.equal(await selectPython(profile, profile, python), python)
+  assert.equal(await readFile(join(profile, 'python-path.txt'), 'utf8'), python)
+})
 
 // Exercise the installed service methods without starting FtAi or a paid query.
 function service() {
