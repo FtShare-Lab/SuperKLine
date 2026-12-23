@@ -3750,7 +3750,7 @@ function recalcChartHeight() {
   refreshPercentAxis();
   reportSize();
 }
-let chartResizeFrame = 0;
+let chartResizeFrame = 0, previousChartWidth = 0;
 function scheduleChartResize() {
   if (chartResizeFrame) window.cancelAnimationFrame(chartResizeFrame);
   chartResizeFrame = window.requestAnimationFrame(() => {
@@ -3758,6 +3758,10 @@ function scheduleChartResize() {
     const chartEl = document.getElementById("klineChart");
     if (!kchart || !chartEl || chartEl.clientWidth < MIN_CHART_RENDER_WIDTH || chartEl.clientHeight < 160) return;
     try { kchart.resize(); } catch {}
+    // Expanding the Desktop sidebar otherwise keeps the narrow pane's bar spacing.
+    const widthChanged = previousChartWidth !== chartEl.clientWidth;
+    previousChartWidth = chartEl.clientWidth;
+    if (widthChanged && lastAgentAnnotations.some(cmd => cmd.ftshare_layer)) fitChartToData();
     drawMaLayer();
     drawComparisonLayer();
     drawUserDrawings();
@@ -5701,7 +5705,7 @@ function registerOverlays() {
       name: "ftvFtShareWindow", totalStep: 1,
       needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
       createPointFigures: ({ overlay, coordinates, bounding }) => {
-        if (!bounding || coordinates?.length < 2) return [];
+        if (!bounding || !coordinates || coordinates.length < 2) return [];
         const { name, guides, highlight } = overlay.extendData;
         const width = bounding.width - (document.getElementById("percentAxis") ? rightAxisGutterWidth() : 0);
         const half = kchart.getBarSpace() / 2;
@@ -8369,7 +8373,8 @@ function fitChartToData() {
   if (width < MIN_CHART_RENDER_WIDTH) return;
   // Leave room for the price axes while allowing a short range to use the
   // complete plot width instead of inheriting the previous zoom level.
-  const plotWidth = Math.max(160, width - 132);
+  const patternReplay = lastAgentAnnotations.some(cmd => cmd.ftshare_layer);
+  const plotWidth = Math.max(160, width - (patternReplay ? 64 : 132));
   // Reserve a stable right gutter for percentage labels and other chart
   // annotations so the newest candle never touches or covers them.
   // Match the left price-axis footprint instead of leaving a large empty
@@ -8385,7 +8390,7 @@ function fitChartToData() {
   const windowRows = cropRowsForRange(currentCandles);
   const visibleCount = Math.max(2, windowRows.length);
   const minimumBarSpace = currentRangeKey === "5y" ? 16 : currentRangeKey === "1y" || currentRangeKey === "ytd" ? 12 : 4;
-  const fillFactor = visibleCount <= 90 ? 0.94 : 0.88;
+  const fillFactor = patternReplay ? 0.97 : visibleCount <= 90 ? 0.94 : 0.88;
   const barSpace = Math.max(minimumBarSpace, Math.min(50, Math.round(dataWidth / visibleCount * fillFactor)));
   const visibleBarCapacity = plotWidth / barSpace;
   const hasRoomForAllCandles = visibleCount < visibleBarCapacity;
@@ -8393,7 +8398,9 @@ function fitChartToData() {
   // the last candle kept as the anchor, that places the first candle at the
   // left edge. Dense ranges keep only a small right margin and show the latest
   // data by default.
-  const rightPaddingBars = hasRoomForAllCandles
+  const rightPaddingBars = patternReplay
+    ? Math.max(rightInfoGutter / barSpace + 1, (visibleBarCapacity - visibleCount + rightInfoGutter / barSpace) / 2)
+    : hasRoomForAllCandles
     ? Math.max(1, visibleBarCapacity - visibleCount)
     : Math.max(1, rightInfoGutter / barSpace);
   try { kchart.setBarSpace?.(barSpace); } catch {}

@@ -26,12 +26,12 @@ def sample_replay():
     return rows, record
 
 
-def import_sample(rows, record, *, symbol="600001.XSHG", legacy=True):
+def import_sample(rows, record, *, symbol="600001.XSHG", legacy=True, indicators=None):
     args = ({"ftshare_double_top": FtShareDoubleTop.model_validate(record)} if legacy
             else {"ftshare_pattern": FtSharePattern.model_validate(record)})
     with patch("server.publish_chart", return_value=("current-session", "")) as publish, patch("server.record_usage"):
         result = asyncio.run(server.analyze_kline_rows(
-            rows, symbol, interval="minute", limit=2, **args,
+            rows, symbol, interval="minute", limit=2, indicators=indicators, **args,
         ))
         return result.structuredContent, publish
 
@@ -197,7 +197,9 @@ def test_context_retains_all_bars_and_highlights_only_inclusive_source_window():
     record.update(pattern="下降三角形", include_context=True, start_time=record["key_points"][3]["time"],
                   end_time=record["key_points"][7]["time"], guides=[{"price": 10.4, "color": "green"}])
     record["key_points"] = record["key_points"][3:8]
-    result, publish = import_sample(rows, record, legacy=False)
+    result, publish = import_sample(rows, record, legacy=False, indicators=[])
+    assert not publish.call_args.args[0]["indicators"]
+    assert not any(c["type"] == "SET_INDICATOR_SERIES" for c in publish.call_args.args[0]["chartCommands"])
     assert result["count"] == len(rows)
     highlight = {"first": rows[3]["time"], "last": rows[7]["time"]}
     assert result["shape_import"]["highlight"] == highlight

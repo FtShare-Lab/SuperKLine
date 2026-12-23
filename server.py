@@ -435,7 +435,10 @@ def _analysis_from_rows(
         normalized = validate_rows(rows, min_len=2)
         selected = normalized[-max(2, min(int(limit), 4000)):]
         fetched_count = len(normalized)
-    active_indicators, unknown_indicators = _normalized_indicators(indicators)
+    # An empty stack on pattern imports requests the plain reference chart.
+    active_indicators, unknown_indicators = (
+        ([], []) if replay is not None and indicators == [] else _normalized_indicators(indicators)
+    )
     periods = _normalized_ma_periods(ma_periods)
     requested_metrics = [str(value).lower() for value in metrics] if metrics is not None else ["rsi"]
     should_mark_levels = mark_support_resistance or "support_resistance" in requested_metrics
