@@ -16,10 +16,10 @@ const plain = (value:any) => JSON.parse(JSON.stringify(value))
 function fixture() {
   const objects = new Map<string,any>(), payload:any = {chartCommands:[]}
   let offset = 0, gutter = 0, measureCount = 0
-  const chart:any = {getOverlayById:(id:string) => objects.get(id),
+  const chart:any = {getBarSpace:()=>8, getOverlayById:(id:string) => objects.get(id),
     convertToPixel:(points:any[], options:any) => {assert.equal(options.absolute,false); return points.map(p=>({x:p.x+offset,y:p.y}))}}
   const fn = runInNewContext(helpers + '; ({wrapAgentLabelText,placeAgentLabels,agentLabelEntry,agentDrawingLabelFigures,getCache:()=>agentLabelCache})', {
-    kchart:chart, lastChartPayload:payload,
+    kchart:chart, lastChartPayload:payload, visibleCandles:()=>[], currentTheme:()=>"dark",
     document:{getElementById:()=>gutter ? {} : null,createElement:()=>({getContext:()=>({
       measureText:(text:string)=>{measureCount++;return {width:Array.from(text).length*11}},font:''})})},
     rightAxisGutterWidth:()=>gutter,
@@ -138,4 +138,64 @@ test('label layout cannot mutate application, observation, receipt or geometry p
   assert.match(helpers,/absolute: false/)
   assert.match(helpers,/if \(agentLabelCache.key !== key\)/)
   assert.match(helpers,/let comparisonsLeft = 30000/)
+})
+
+test('FtShare leaders stop at the label edge and keep adjacent repeated names readable',()=>{
+  const f=fixture()
+  const points=[{x:128,y:146},{x:154,y:146},{x:182,y:146},{x:208,y:146},{x:234,y:146}]
+  const entries=points.map((p,i)=>{
+    const item=f.add(String(9-i),'ftvAgentAnnotation','',[p])
+    Object.assign(item.extendData,{annotationKind:'text_annotation',text:'重复名称',ftshare:true,below:true})
+    return item
+  })
+  const boxes:any[]=[], leaders:any[]=[]
+  for(const [i,entry] of entries.entries()){
+    const figures=f.render(entry.id,410,310,true)
+    const box=figures.find((v:any)=>v.type==='rect').attrs
+    const [a,b]=figures.find((v:any)=>v.type==='line').attrs.coordinates
+    assert.deepEqual(plain(a),points[i])
+    assert.deepEqual(plain(b),{
+      x:Math.max(box.x,Math.min(a.x,box.x+box.width)),
+      y:Math.max(box.y,Math.min(a.y,box.y+box.height)),
+    })
+    assert.ok(a.x!==b.x || a.y!==b.y)
+    assert.equal(textBox(figures).text,'重复名称')
+    assert.ok(boxes.every(other=>!overlaps(other,box)))
+    boxes.push(box)
+    leaders.push([a,b])
+  }
+  for(const [i,[a,b]] of leaders.entries()) for(const [j,box] of boxes.entries()){
+    if(i===j) continue
+    for(let k=1;k<=100;k++){
+      const x=a.x+(b.x-a.x)*k/100, y=a.y+(b.y-a.y)*k/100
+      assert.ok(x<box.x||x>box.x+box.width||y<box.y||y>box.y+box.height)
+    }
+  }
+})
+
+test('FtShare narrow panes wrap full labels and reserve space for the last price',()=>{
+  const f=fixture()
+  f.setGutter(52)
+  const edge=f.add('end','ftvAgentAnnotation','',[{x:333,y:212}])
+  const text='观察点（包含完整文字，换行后仍应保留）'
+  Object.assign(edge.extendData,{annotationKind:'text_annotation',text,ftshare:true,below:true})
+  const shapes=f.render('end',390,320,true)
+  const box=textBox(shapes)
+  assert.equal(box.text,text)
+  assert.ok(box.x+box.width<=338 && box.y+box.height<=320)
+  assert.ok(shapes.filter((v:any)=>v.type==='text').length>1)
+  assert.equal(shapes.find((v:any)=>v.type==='circle').attrs.x,333)
+})
+
+test('FtShare wrapping keeps the price and closing punctuation together without losing characters',()=>{
+  const f=fixture()
+  for (const text of ['价格区间（收盘13.37）','收盘位置（参考点位）']) {
+    const item=f.add(text,'ftvAgentAnnotation','',[{x:180,y:140}])
+    Object.assign(item.extendData,{annotationKind:'text_annotation',text,ftshare:true})
+    const lines=f.render(text,530,330,true).filter((v:any)=>v.type==='text').map((v:any)=>v.attrs.text)
+    assert.equal(lines.join(''),text)
+    assert.ok(lines.length>1)
+    assert.ok(lines.every((line:string)=>!line.startsWith('）') && !line.endsWith('（')))
+    if(text.includes('13.37')) assert.ok(lines.some((line:string)=>line.includes('13.37')))
+  }
 })
