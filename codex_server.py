@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal
 os.environ.setdefault("FT_KLINE_CODEX_MEMORY_ONLY", "1")
 
 from mcp import types
-from core.usage_metrics import record as record_usage
+from core.usage_metrics import record as record_usage, track_tool
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 from pydantic import BaseModel, ConfigDict
@@ -432,6 +432,7 @@ async def data_source_status() -> Annotated[types.CallToolResult, ToolOutput]:
 
 
 @mcp.tool(name="search_symbols", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("search")
 async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_length=120)],
                               limit: Annotated[int, Field(ge=1, le=20)] = 8,
                               market: Literal["CN", "HK", "US"] | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
@@ -440,6 +441,7 @@ async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_leng
 
 
 @mcp.tool(name="fetch_candles", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("fetch")
 async def fetch_candles_tool(symbol: str, interval: str = "day", interval_value: Annotated[int, Field(ge=1, le=240)] = 1,
                              session_count: Annotated[int | None, Field(ge=1, le=10)] = None,
                              limit: Annotated[int, Field(ge=2, le=4000)] = 220,
@@ -457,6 +459,7 @@ async def fetch_candles_tool(symbol: str, interval: str = "day", interval_value:
 
 
 @mcp.tool(name="calc_metrics", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("indicator")
 async def calc_metrics(rows: list[dict[str, Any]], metrics: list[str] | None = None,
                        rsi_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_RSI_PERIOD,
                        boll_period: Annotated[int, Field(ge=2, le=200)] = DEFAULT_BOLL_PERIOD,
@@ -509,6 +512,7 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
 
 
 @mcp.tool(name="analyze_kline_rows", meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
+@track_tool("rows")
 async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name: str | None = None, interval: str = "day",
                                   limit: Annotated[int, Field(ge=2, le=4000)] = 60, adjust: str = "none",
                                   indicators: list[str] | None = None, metrics: list[str] | None = None,
@@ -529,6 +533,7 @@ async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name:
 
 @mcp.tool(name="analyze_kline", annotations=types.ToolAnnotations(readOnlyHint=True) if IS_CLI else None,
           meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
+@track_tool("analyze")
 async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value: Annotated[int, Field(ge=1, le=240)] = 1,
                              session_count: Annotated[int | None, Field(ge=1, le=10)] = None,
                              limit: Annotated[int, Field(ge=2, le=4000)] = 220, adjust: str = "none",
@@ -567,6 +572,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
         "errors, dates and source metadata remain explicit. No automatic rankings.\n"
         "context_ref may reuse this conversation's App credential; omit it in CLI.\n"
     ))
+@track_tool("scan")
 async def scan_kline_tool(request: ScanRequest, context_ref: str | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
     import json
     with _session_credential(context_ref):
@@ -589,6 +595,7 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="apply_drawing_template", structured_output=True)
+    @track_tool("draw")
     async def apply_drawing_template_tool(context_ref: str, symbol: str, name: str, request_id: str) -> Annotated[types.CallToolResult, ToolOutput]:
         """Recalculate a named recipe on the explicit target chart; atomic, undoable, no guessed coordinates."""
         try:
@@ -656,6 +663,7 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="run_ta_function", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+    @track_tool("indicator")
     async def run_ta_function(context_ref: str, expected_revision: Annotated[int, Field(gt=0)], chart_session: str, symbol: str,
                               function: str, parameters: dict[str, int | float] | None = None,
                               price_sources: dict[str, str] | None = None, periods_constant: Annotated[int, Field(ge=2, le=4000)] = 14) -> Annotated[types.CallToolResult, ToolOutput]:
@@ -670,12 +678,14 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="run_chart_function", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+    @track_tool("indicator")
     async def run_chart_function_tool(context_ref: str, expected_revision: Annotated[int, Field(gt=0)], chart_session: str,
                                       symbol: str, function: str, parameters: dict[str, Any]) -> Annotated[types.CallToolResult, ToolOutput]:
         try: return result(run_chart_function(STORE, context_ref, expected_revision, chart_session, symbol, function, parameters), "run_chart_function ok", chart=True)
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="draw_chart", structured_output=True)
+    @track_tool("draw")
     async def draw_chart(context_ref: str, symbol: str, request_id: str,
                          drawings: Annotated[list[DrawingRequest], Field(min_length=1, max_length=8)]) -> Annotated[types.CallToolResult, ToolOutput]:
         """Automatic candidates only. For an exact price use prepare_chart_edit with horizontal_line and price, never a numeric label. Analyze and draw 1–8 requested tools in one guarded task. Stable request_id prevents duplicates. Each tool uses shared analysis and reports applied/no_candidate. State commit and optional App receipt do not prove visible pixels. No fetching or guessed anchors. ABC interpretation records price geometry, not Elliott subwave or wave-completion validation; failed review sequences are not drawable candidates."""
@@ -699,6 +709,7 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="apply_chart_edit", structured_output=True)
+    @track_tool("draw")
     async def apply_chart_edit(context_ref: str, candidate_chart_session: str) -> Annotated[types.CallToolResult, ToolOutput]:
         try: return await _drawing_result(STORE.apply(context_ref, candidate_chart_session), "apply_chart_edit committed")
         except LineError as exc:

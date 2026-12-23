@@ -21,7 +21,7 @@ from typing import Annotated, Any, Literal
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from mcp import types
-from core.usage_metrics import record as record_usage
+from core.usage_metrics import record as record_usage, track_tool
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
@@ -575,6 +575,7 @@ async def data_source_status() -> types.CallToolResult:
 
 
 @mcp.tool(name="search_symbols")
+@track_tool("search")
 async def search_symbols_tool(
     query: Annotated[str, Field(description="标的代码、名称或常用简称")],
     limit: Annotated[int, Field(ge=1, le=20, description="最多返回的候选数量")] = 8,
@@ -660,6 +661,7 @@ async def get_watchlist() -> types.CallToolResult:
 
 
 @mcp.tool(name="scan_kline", annotations=types.ToolAnnotations(readOnlyHint=True))
+@track_tool("scan")
 async def scan_kline(request: ScanRequest) -> types.CallToolResult:
     """Scan up to 50 symbols without opening/replacing any chart. Use request.compact=true for a watchlist table. Defaults to MA + RSI.
 
@@ -692,6 +694,7 @@ async def drawing_templates(action: Literal["list", "save", "delete"], name: str
 
 
 @mcp.tool(name="apply_drawing_template")
+@track_tool("draw")
 async def apply_drawing_template(context_ref: str, symbol: str, name: str, request_id: str) -> types.CallToolResult:
     """Apply a saved recipe to the explicitly requested current chart, one atomic undoable batch.
 
@@ -750,6 +753,7 @@ async def save_watchlist(
 
 
 @mcp.tool(name="fetch_candles")
+@track_tool("fetch")
 async def fetch_candles_tool(
     symbol: Annotated[str, Field(description="标的代码，如 00700.HK / 600519.XSHG / NVDA.US")],
     interval: Annotated[str, Field(description="K 线周期：minute / day / week / month / quarter / year")] = "day",
@@ -784,6 +788,7 @@ async def fetch_candles_tool(
 
 
 @mcp.tool(name="calc_metrics")
+@track_tool("indicator")
 async def calc_metrics(
     rows: Annotated[list[dict[str, Any]], Field(description="canonical OHLCV rows with unix-second time")],
     metrics: Annotated[list[str] | None, Field(description="指标子集：" + ", ".join(AVAILABLE_METRICS))] = None,
@@ -849,6 +854,7 @@ async def import_ftshare_chart(
 
 
 @mcp.tool(name="analyze_kline_rows")
+@track_tool("rows")
 async def analyze_kline_rows(
     rows: Annotated[list[dict[str, Any]], Field(description="来自任意数据源的 OHLCV 行；time 可为 Unix 秒或毫秒")],
     symbol: Annotated[str, Field(description="标的代码或名称")],
@@ -932,6 +938,7 @@ async def analyze_kline_rows(
 
 
 @mcp.tool(name="analyze_kline")
+@track_tool("analyze")
 async def analyze_kline(
     symbol: Annotated[str, Field(description="标的代码，如 00700.HK / 600519.XSHG / NVDA.US")],
     interval: Annotated[str, Field(description="K 线周期：minute / day / week / month / quarter / year")] = "day",
@@ -1330,6 +1337,7 @@ async def list_ta_functions(
 
 
 @mcp.tool(name="run_ta_function", annotations=types.ToolAnnotations(readOnlyHint=True))
+@track_tool("indicator")
 async def run_ta_function(
     context_ref: str, expected_revision: Annotated[int, Field(gt=0, strict=True)],
     chart_session: str, symbol: str, function: str,
@@ -1374,6 +1382,7 @@ async def read_ta_result(
 
 
 @mcp.tool(name="run_chart_function", annotations=types.ToolAnnotations(readOnlyHint=True))
+@track_tool("indicator")
 async def run_chart_function(
     context_ref: str, expected_revision: Annotated[int, Field(gt=0, strict=True)], chart_session: str,
     symbol: str, function: FunctionName, parameters: ChartFunctionParameters,
@@ -1431,6 +1440,7 @@ async def run_chart_function(
 
 
 @mcp.tool(name="draw_chart")
+@track_tool("draw")
 async def draw_chart(context_ref: str, symbol: str,
     request_id: Annotated[str, Field(min_length=1, max_length=100)],
     drawings: Annotated[list[DrawingRequest], Field(min_length=1, max_length=8)],
@@ -1481,6 +1491,7 @@ async def prepare_chart_edit(
 
 
 @mcp.tool(name="apply_chart_edit")
+@track_tool("draw")
 async def apply_chart_edit(context_ref: str, candidate_chart_session: str,
                            wait_ms: Annotated[int, Field(ge=0, le=5000, strict=True)] = 3000) -> types.CallToolResult:
     """Apply exactly this prepared candidate and briefly wait for the owning chart's receipt.

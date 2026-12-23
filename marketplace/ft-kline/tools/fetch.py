@@ -540,7 +540,7 @@ def ftshare_available() -> bool:
 
 def _with_gateway_attribution(market: Any, base_url: str) -> Any:
     """Optional channel tags for this SDK client's existing official requests only."""
-    if (os.getenv("SUPERKLINE_GATEWAY_UTM") != "1"
+    if (os.getenv("SUPERKLINE_GATEWAY_UTM", "1") != "1"
             or base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/")):
         return market
     campaign = usage_host()

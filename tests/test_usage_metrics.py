@@ -80,3 +80,28 @@ def test_ftai_home_export(local, monkeypatch):
     row, = metrics.snapshot()["rows"]
     assert row["host"] == "ftai-desktop" and row["active"] == 0
     assert row["counts"] == {"ftai_host_auth": 1, "pattern_denied": 1, "ref_pattern": 1}
+
+
+def test_mcp_counts_are_disjoint_from_product_events(local, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    @metrics.track_tool("rows")
+    async def action(*, data_source):
+        if data_source == "invalid":
+            raise ValueError("no payload in metrics")
+        return SimpleNamespace(isError=data_source == "failed")
+
+    async def exercise():
+        await action(data_source="ftshare-mcp")
+        await action(data_source="failed")
+        with pytest.raises(ValueError):
+            await action(data_source="invalid")
+
+    times = iter([0, 4, 5, 6, 7, 8])
+    monkeypatch.setattr(metrics, "time", SimpleNamespace(monotonic=lambda: next(times)))
+    asyncio.run(exercise())
+    row, = metrics.snapshot()["rows"]
+    assert row["active"] == 0
+    assert row["counts"] == {"mcp_rows": 3, "mcp_reuse": 1, "mcp_slow": 1, "mcp_failed": 2}
+    assert not metrics.record_ui(["mcp_analyze"])["ok"]

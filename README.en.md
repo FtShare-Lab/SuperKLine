@@ -237,6 +237,8 @@ Valid until **December 28**, subject to WeChat’s prompt. If expired, request a
 
 ## Documentation
 
+DSH, Codex and WorkBuddy include channel tags on official FtShare data requests by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to turn them off. Local usage counters are off by default.
+
 | Topic | Link |
 | --- | --- |
 | Install, updates, keys, troubleshooting | [Complete guide](docs/guide.en.md) |

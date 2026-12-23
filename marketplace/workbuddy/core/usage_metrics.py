@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import time
+from functools import wraps
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -16,10 +18,12 @@ pattern_image pattern_image_error
 ref_welcome ref_settings_account ref_settings_docs ref_settings_website ref_market
 ref_source ref_about ref_recovery ref_pattern
 """.split())
+MCP_TOOLS = ("search", "fetch", "analyze", "rows", "scan", "draw", "indicator")
+MCP_EVENTS = {"mcp_" + name for name in MCP_TOOLS} | {"mcp_failed", "mcp_slow", "mcp_reuse"}
 ACTIVE = ("chart", "draw", "scan", "compare", "chart_visible", "draw_ui", "draw_ftai", "compare_ui")
 # This is observed endpoint access, never a subscription or account claim.
 ACCESS = ("daily", "history", "news", "realtime")
-EVENTS = frozenset((*ACTIVE, *ACCESS, *UI_EVENTS, "first_attempt", "first_visible",
+EVENTS = frozenset((*ACTIVE, *ACCESS, *UI_EVENTS, *MCP_EVENTS, "first_attempt", "first_visible",
                     "oauth_welcome", "oauth_settings", "oauth_header", "oauth_cancel", "oauth_browser",
                     "ftai_host_auth", "public", "other", "oauth_start", "oauth_ok",
                     "oauth_fail", "key_ok", "chart_error", "history_denied",
@@ -46,6 +50,36 @@ def _read(path):
 
 def enabled():
     return os.getenv("SUPERKLINE_METRICS") == "local"
+
+
+def track_tool(category):
+    """Count selected MCP executions, never their arguments, symbols or errors."""
+    if category not in MCP_TOOLS:
+        raise ValueError("unknown metrics category")
+
+    def decorate(fn):
+        @wraps(fn)
+        async def measured(*args, **kwargs):
+            if not enabled():
+                return await fn(*args, **kwargs)
+            started = time.monotonic()
+            events = ["mcp_" + category]
+            try:
+                result = await fn(*args, **kwargs)
+                if getattr(result, "isError", False):
+                    events.append("mcp_failed")
+                elif category == "rows" and kwargs.get("data_source") == "ftshare-mcp":
+                    events.append("mcp_reuse")
+                return result
+            except Exception:
+                events.append("mcp_failed")
+                raise
+            finally:
+                if time.monotonic() - started > 3:
+                    events.append("mcp_slow")
+                _record(events)
+        return measured
+    return decorate
 
 
 def record_ui(events):

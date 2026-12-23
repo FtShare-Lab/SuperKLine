@@ -31,8 +31,26 @@ README 直接提供 DSH Desktop 安装步骤、可复制给 Agent 的安装提�
 
 K-Line 的官网、注册／登录、申请 Key、API 文档、SDK／MCP 来源说明，以及中英文 README 与指南中的官网链接统一携带 `utm_source=dsh_kline`、`utm_medium`、`utm_campaign`；登录回跳地址也保留这些标签。`verify:ftshare-links` 在构建与打包时检查当前可点击的文档和静态页面链接，测试覆盖 DSH／Codex／WorkBuddy 动态入口与来源说明。旧版本发行记录保持原样。
 
-## 官方网关请求归因试验
+## 官方网关请求归因
 
-默认关闭。在测试宿主进程设置 `SUPERKLINE_GATEWAY_UTM=1` 并重启，仅给现有官方 FtShare 行情请求附加固定的产品来源、媒介和宿主渠道。关闭时移除该变量。此开关独立于本地行为统计，不上传本地计数，不新增取数请求。自定义网关、其他数据商、FtAi Desktop 和已有渠道配置保持原样。
+DSH、Codex 和 WorkBuddy 默认开启，仅给已有的官方 FtShare SDK 数据请求附加固定的产品来源、媒介和宿主渠道。在宿主进程设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启即可关闭，移除该变量或设为 `1` 可恢复。此开关独立于本地行为统计，不上传本地计数，不新增取数请求。自定义网关、其他数据商、FtAi Desktop 和已有渠道配置保持原样。
 
 DSH 使用已核实的活动编号 `dsh_kline-chennel`。Codex、WorkBuddy 仅带三项已登记的标签，待确认是否需要另加编号。按来源、渠道、路径、日期核对网关请求。后台刷新、重试、分页和预取都可能产生请求，不能用请求数推算人数、点击数、注册或付费。验证时先确认报表已覆盖测试日期。
+
+## 工具诊断和私有工作台
+
+开启本地统计后，DSH、Codex 和 WorkBuddy 会按搜索、取数、分析、已有数据导入、扫描、绘图和指标七类统计选定 MCP 工具的执行次数。失败、超过 3 秒和成功复用 FtShare MCP 数据单列，可能重叠。工具调用量、网关请求量和成功开图数分别统计。独立的第三方 MCP 客户端不受插件控制，导入数据时不会重新取数。
+
+工作台按 UTC 日读取 npm 的 `superkline` 和 `@ftshare-lab/dsh-kline` 下载量。重试、升级与自动化都可能产生下载。网关和插件行为分别使用最近一次完整汇总，缺失时留空。单份插件汇总仅代表导出它的本机配置。
+
+维护者可在可信内网环境运行以下命令。默认只预览。网关报表需按 `utm_source,utm_campaign,path,day,count` 聚合，日期为北京时间 YYYY-MM-DD，列顺序不限。使用已覆盖的最后一个自然日作为截止日期。只保留 `dsh_kline`，将路径归入文档、API、MCP 或其他，不保留原始路径。
+
+```sh
+python scripts/sync_insights.py --gateway-csv "$REPORT" --through "$LAST_DAY"
+python scripts/sync_insights.py --metabase-card "$CARD_ID" --through "$LAST_DAY"
+python scripts/sync_insights.py --usage
+```
+
+第二种方式需要已保存的只读 Metabase 问题，列名同上。由运行环境提供 `SUPERKLINE_METABASE_URL`（HTTPS 或本机 SSH 隧道）和只读 `SUPERKLINE_METABASE_KEY`。确保查询未截断、覆盖完整的 30 日窗口。不要复制个人浏览器 Cookie。
+
+确认工作台仅所有者可访问后，配置 `SUPERKLINE_INSIGHTS_URL` 和对应站点的服务凭据 `SUPERKLINE_INSIGHTS_TOKEN`，在所选命令后添加 `--publish` 才会写入。凭据只能用于维护者的同步进程，不能写入客户端或发布包。每次覆盖所选来源的快照，重复导入不会累加。空报表和更早截止日期会被拒绝。请勿用多台机器轮流覆盖同一份行为汇总。
