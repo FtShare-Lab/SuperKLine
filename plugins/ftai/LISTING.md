@@ -2,22 +2,34 @@
 
 [开放平台](https://ftai.chat/open/plugins) · [发布与安装指南](https://ftai.chat/desktop/docs/plugins/publish)
 
+## 开放平台填写位置
+
+在[新建插件](https://ftai.chat/open/plugins/new)填写 npm 包名并验证。展示资料表单中，进入 **图标与分类 → 图标 → 上传图标**，选择资料包中的 `icon.png`。已有插件可从插件详情的 **基本信息** 打开同一表单，已有图片时按钮显示「更换图标」。
+
+表单接受 PNG、JPEG、WebP，单文件上限 256 KiB，上传成功后自动填写图片 URL。依据为开放平台当前部署的[资料表单](https://ftai.chat/assets/PluginMetaForm-DHRTrOo3.js)及[字段限制](https://ftai.chat/assets/constants-SPjlJ3kU.js)。
+
 ## 插件资料
 
 - npm 包名 `@ftshare-lab/superkline-ftai`（候选，平台创建后不可修改）
 - 原版仓库 [FtShare-Lab/SuperKLine](https://github.com/FtShare-Lab/SuperKLine)
 - 作者 FtShare-Lab，许可证 MIT
 - 中文名 **超级K线助手**
-- 中文简介　免费行情数据。在右栏看 K 线、对比股票，用对话画线和撤销。免费覆盖依公开源与账号权限而定。
+- 中文简介　免费行情数据。在 FtAi 对话右栏看 K 线、对比股票，用一句话画支撑线或趋势线，支持撤销和重做。免费覆盖依公开数据源与账号权限而定。
 - 英文名 **Super K-Line**
-- 英文简介　Free market data. View charts, compare stocks and draw or undo in chat. Free coverage depends on public sources and account access.
-- 图标用仓库 assets/superkline-market.png 原图，512 × 512。已安装列表使用市场记录中的图标。
+- 英文简介　Free market data. Compare stocks in the FtAi sidebar and draw support or trend lines from chat. Undo or redo any drawing. Free coverage depends on public sources and account access.
+- 标签建议：K线、行情、股票对比、画线。分类从平台当时提供的选项中选择与行情最接近的一项。
+- 主页与原版仓库均可填 https://github.com/FtShare-Lab/SuperKLine 。Fork 仓库留空。
+- 图标用仓库 assets/superkline-market.png 原图，512 × 512。FtAi Desktop 0.16.7 的「已安装」卡片按 npm 包名匹配市场条目，读取条目的 `icon`（支持 HTTPS 或 `data:image/`）。本地未收录的包使用宿主默认图标。包内 PNG 用于对话和图表入口。
 - 详情页使用本包 README.md。实测环境为 macOS，FtAi Desktop 0.16.7，插件契约 ^2.5.0。
 - 仅声明 ftshare.token，用于按需查询行情、资讯和公司数据。用户可只允许本次。插件后端运行本机 Python，使用用户级独立目录，不持久化宿主令牌。
 
 ## 版本说明草稿
 
 在 FtAi 对话标题栏一键打开图表，复用当前账号的 FtShare 订阅。支持多股对比、水平线、趋势线、撤销与重做。没有模型额度时也可使用快捷命令。
+
+0.2.8 支持按页查询全部画线，区分 UTC 时间与交易所时区，并说明如何收起右栏。
+
+Version 0.2.8 adds paginated drawing inspection, identifies UTC timestamps separately from the exchange time zone, and explains how to hide the chart sidebar.
 
 ## 审核复现
 
