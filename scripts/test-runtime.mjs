@@ -14,7 +14,7 @@ export function testPythonExecutable({ env = process.env, platform = process.pla
 }
 
 export function isolatedTestEnvironment(env, directory, python) {
-  const isolated = { ...env, DSH_KLINE_TEST_PYTHON: python,
+  const isolated = { ...env, SUPERKLINE_METRICS: 'off', DSH_KLINE_TEST_PYTHON: python,
     DSH_KLINE_RUNTIME_DIR: join(directory, 'runtime'), DSH_KLINE_STATE_DIR: join(directory, 'state'), DSH_KLINE_CACHE_DIR: join(directory, 'cache'),
     FTSHARE_API_KEY_FILE: join(directory, 'no-credential.json'), PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' }
   delete isolated.FTSHARE_API_KEY

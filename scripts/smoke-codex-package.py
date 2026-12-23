@@ -190,6 +190,7 @@ def probe_launcher(destination: Path, env: dict[str, str], *, desktop: bool, wor
 
 
 def main() -> int:
+    os.environ["SUPERKLINE_METRICS"] = "off"
     version = json.loads((Path(__file__).resolve().parent.parent / "package.json").read_text(encoding="utf-8"))["version"]
     archive = Path(sys.argv[1] if len(sys.argv) > 1 else f"release/ft-kline-v{version}.zip").resolve()
     if not archive.exists(): raise SystemExit(f"package not found: {archive}")

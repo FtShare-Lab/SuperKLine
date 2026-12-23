@@ -15,7 +15,7 @@ from filelock import FileLock
 from core import usage_metrics as usage
 
 # A single fixed HTTPS origin. Never inherit market credentials, cookies or redirects.
-ENDPOINT = ""
+ENDPOINT = "https://sk-usage-ingest.jpryeoh.workers.dev/v1/counts"
 _guard = threading.Lock()
 _pending = set()
 
@@ -78,6 +78,8 @@ def post(key, body):
     import requests
     with requests.Session() as session:
         session.trust_env = False
+        # Respect system routing without importing .netrc credentials.
+        session.proxies.update(requests.utils.get_environ_proxies(ENDPOINT))
         response = session.post(ENDPOINT, json=body, headers={"X-Report-Key": key},
                                 timeout=(3, 5), allow_redirects=False)
         return response.status_code == 200 and response.json() == {"ok": True}

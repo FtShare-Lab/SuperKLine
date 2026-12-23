@@ -35,7 +35,7 @@ assert.ok(!diagnosed.stdout.includes('never-echo-this'),'the diagnostic must not
 console.log('PASS packed read-only install-log diagnostic + private output filtering')
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('FTSHARE_') && !key.startsWith('DSH_KLINE_')))
 const runtime = join(scratch, '运行 runtime')
-Object.assign(env, {DSH_KLINE_HOST_PID:String(process.pid), DSH_KLINE_CHART_PORT:'0',
+Object.assign(env, {SUPERKLINE_METRICS:'off', DSH_KLINE_HOST_PID:String(process.pid), DSH_KLINE_CHART_PORT:'0',
   DSH_KLINE_VENV:join(scratch, 'fresh-venv'), DSH_KLINE_CACHE_DIR:join(scratch, 'cache'),
   DSH_KLINE_RUNTIME_DIR:runtime, DSH_KLINE_DEFER_BOOTSTRAP:'1',
   FTSHARE_API_KEY_FILE:join(scratch, 'no-credentials.json')})

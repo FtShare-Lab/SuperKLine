@@ -55,6 +55,7 @@ with tarfile.open(sys.argv[1]) as archive:
 }
 const env = {
   ...process.env,
+  SUPERKLINE_METRICS: 'off',
   DSH_HOME: dshHome,
   DSH_KLINE_CACHE_DIR: cache,
   DSH_KLINE_RUNTIME_DIR: runtime,

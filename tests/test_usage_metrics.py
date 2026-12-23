@@ -53,7 +53,7 @@ def test_expiry_and_storage_failure(local, monkeypatch):
     metrics.record("scan")
 
 
-def test_ui_bounded_opt_in_only_and_first_visible(local, monkeypatch):
+def test_ui_bounded_events_and_first_visible(local, monkeypatch):
     monkeypatch.setenv("SUPERKLINE_METRICS", "off")
     metrics.record_ui(["pattern_query"])
     assert not local.exists()
@@ -224,3 +224,26 @@ def test_share_network_failure_never_breaks_the_chart(shared, local, monkeypatch
     monkeypatch.setenv("SUPERKLINE_METRICS", "off")
     assert not metrics.handle_ui({"mode": "share"})["ok"]
     assert not metrics.enabled()
+
+
+def test_transport_routes_without_netrc_or_redirects(shared, monkeypatch):
+    import requests
+    from unittest.mock import patch
+
+    proxy = {"https": "http://proxy.invalid"}
+    monkeypatch.setattr(requests.utils, "get_environ_proxies", lambda url: proxy)
+    with patch("requests.sessions.get_netrc_auth", side_effect=AssertionError), \
+            patch("requests.Session.send") as send:
+        send.return_value.status_code = 302
+        assert not shared.post("a" * 64, {"schema": 2})
+        request = send.call_args.args[0]
+        assert request.url == shared.ENDPOINT
+        assert not {"authorization", "cookie"} & {k.lower() for k in request.headers}
+        assert send.call_args.kwargs["allow_redirects"] is False
+        assert send.call_args.kwargs["proxies"]["https"] == proxy["https"]
+
+
+def test_no_automatic_upload_in_ci(shared, monkeypatch):
+    monkeypatch.setenv("CI", "1")
+    assert not metrics.enabled()
+    assert not metrics.sharing_available()
