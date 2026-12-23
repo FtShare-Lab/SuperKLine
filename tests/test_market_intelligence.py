@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 
 import tools.fetch as f
+import tools.free_sources as free_sources
 
 
 def _rows(name, **extra):
@@ -180,8 +181,9 @@ def test_market_ticker_can_return_a_requested_registry_batch():
             "close": 100.0, "change": 1.0, "change_pct": 1.0, "time": 1,
         }
 
-    with patch.object(f, "ftshare_available", return_value=True), patch.object(f, "_ftshare_credential_source", return_value="plugin_store"), patch.object(f, "_ftshare_market_api", return_value=market), patch.object(f, "_ftshare_ticker_item", side_effect=ticker_item) as item:
+    with patch.object(f, "ftshare_available", return_value=True), patch.object(f, "_ftshare_credential_source", return_value="plugin_store"), patch.object(f, "_ftshare_market_api", return_value=market), patch.object(f, "_ftshare_ticker_item", side_effect=ticker_item) as item, patch.object(f, "fetch_tencent_ticker_items") as free:
         result = f.fetch_market_ticker(symbols=requested)
+    free.assert_not_called()
     assert [row["symbol"] for row in result["items"]] == requested
     assert result["missing"] == []
     assert [call.args[1]["symbol"] for call in item.call_args_list] == requested
@@ -195,9 +197,62 @@ def test_market_ticker_without_key_uses_existing_free_feed_immediately():
     with patch.object(f, "ftshare_available", return_value=True), patch.object(f, "_ftshare_credential_source", return_value="none"), patch.object(f, "_ftshare_market_api") as official, patch.object(f, "fetch_tencent_ticker_items", return_value=[free_item]) as free:
         result = f.fetch_market_ticker(symbols=["000001.XSHG"])
     official.assert_not_called()
-    free.assert_called_once()
+    free.assert_called_once_with(["000001.XSHG"])
     assert result["source"] == "tencent_free"
     assert result["items"][0]["close"] == 3800.0
+
+
+def test_free_index_batches_query_only_registered_misses_and_isolate_cache(monkeypatch):
+    monkeypatch.setattr(free_sources, "_cache", {})
+    with patch.object(free_sources, "_http_get_text", return_value='v_test="1~name~index~100~1~1.01";') as get:
+        first = free_sources.fetch_tencent_ticker_items(["000001.XSHG", "unknown"])
+        assert get.call_count == 1 and get.call_args.args[0].endswith("q=s_sh000001")
+        first[0]["close"] = -1
+        both = free_sources.fetch_tencent_ticker_items(["000001.XSHG", "000300.XSHG"])
+        assert get.call_count == 2 and get.call_args.args[0].endswith("q=s_sh000300")
+        assert [row["close"] for row in both] == [100, 100]
+        assert free_sources.fetch_tencent_ticker_items([]) == []
+        assert get.call_count == 2
+
+
+def test_market_ticker_only_fetches_missing_symbols_from_fallback(monkeypatch):
+    monkeypatch.setattr(f, "_market_ticker_last_good", {})
+    with (
+        patch.object(f, "ftshare_available", return_value=True),
+        patch.object(f, "_ftshare_market_api", return_value=object()),
+        patch.object(f, "_ftshare_ticker_item", side_effect=[{"symbol": "000001.XSHG"}, None]),
+        patch.object(f, "fetch_tencent_ticker_items", return_value=[{"symbol": "100.HSI"}]) as free,
+    ):
+        result = f.fetch_market_ticker(["000001.XSHG", "100.HSI"])
+    free.assert_called_once_with(["100.HSI"])
+    assert result["source"] == "ftshare+tencent_free"
+    assert [item["symbol"] for item in result["items"]] == ["000001.XSHG", "100.HSI"]
+
+
+def test_market_pulse_hits_do_not_extend_ttl_and_refresh_replaces_cached_boards():
+    def board(name):
+        return [{"board_name": name, "board_type": "industry", "board_code": "BK1234"}]
+
+    market = SimpleNamespace()
+    with (
+        patch.object(f, "ftshare_available", return_value=True),
+        patch.object(f, "_ftshare_market_api", return_value=market),
+        patch.object(market, "eastmoney_sector_flow", create=True,
+                     side_effect=[[], board("A"), board("B"), board("C")]) as get,
+        patch.object(f.time, "time", return_value=1000) as clock,
+    ):
+        def read(refresh=False):
+            return f.fetch_market_pulse(sections=["sectors"], refresh=refresh)["market_pulse"]["hot_sectors"]
+
+        assert read() == []
+        assert read()[0]["title"] == "A"
+        clock.return_value += 80
+        assert read()[0]["title"] == "A"
+        clock.return_value += 15
+        assert read()[0]["title"] == "B"
+        assert read(refresh=True)[0]["title"] == "C"
+        assert read()[0]["title"] == "C"
+        assert get.call_count == 4
 
 
 def test_market_ticker_with_limited_key_falls_back_for_failed_official_index():

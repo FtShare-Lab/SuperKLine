@@ -2846,13 +2846,14 @@ def fetch_market_ticker(symbols: list[str] | tuple[str, ...] | None = None) -> d
     # Use the free feed only for the indexes FtShare did not return; replacing
     # the whole strip used to turn a transient single-index error into a five
     # index response.
+    source_by_symbol = {str(item["symbol"]): item for item in source_infos}
+    unresolved = [symbol for symbol in source_by_symbol if symbol not in items_by_symbol]
     free_by_symbol: dict[str, dict[str, Any]] = {}
-    if fetch_tencent_ticker_items is not None:
+    if unresolved and fetch_tencent_ticker_items is not None:
         try:
-            free_by_symbol = {str(item.get("symbol") or ""): dict(item) for item in fetch_tencent_ticker_items()}
+            free_by_symbol = {str(item.get("symbol") or ""): dict(item) for item in fetch_tencent_ticker_items(unresolved)}
         except Exception:  # noqa: BLE001
             free_by_symbol = {}
-    source_by_symbol = {str(item["symbol"]): item for item in source_infos}
     missing: list[dict[str, str]] = []
     for symbol, source_info in source_by_symbol.items():
         if symbol in items_by_symbol:
@@ -4262,8 +4263,11 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
     # of doomed requests when the SDK is installed but no key is configured.
     if not ftshare_available() or _ftshare_credential_source() == "none":
         return _provider_unavailable_intelligence("market_pulse")
-    if full_request and not refresh and _market_pulse_cache and now - _market_pulse_cache[0] < _MARKET_PULSE_CACHE_TTL_SECONDS:
-        return {**_market_pulse_cache[1], "cached": True}
+    if refresh:
+        _market_pulse_cache = None
+    snapshot = _market_pulse_cache
+    if full_request and snapshot and now - snapshot[0] < _MARKET_PULSE_CACHE_TTL_SECONDS:
+        return {**snapshot[1], "cached": True}
     market = _ftshare_market_api(timeout=12)
     errors: dict[str, list[dict[str, str]]] = {}
     trade_date = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y%m%d")
@@ -4285,6 +4289,12 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
             if cached is not None:
                 return cached
             value = reader()
+            # Publish before unlocking so waiting readers see the same result.
+            # Only a new successful read starts a TTL, including manual refresh.
+            if not value.get("errors") and any(isinstance(rows, list) and rows for rows in value.values()):
+                _market_pulse_section_cache[scope] = (time.time(), deepcopy(value))
+            elif refresh:
+                _market_pulse_section_cache.pop(scope, None)
             return value
 
     def _load_breadth() -> dict[str, Any]:
@@ -4432,14 +4442,6 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
     }
     if full_request and not any(errors.values()):
         _market_pulse_cache = (now, result)
-    # Store only groups that actually returned data.  Caching an empty result
-    # would pin a transient provider failure for the whole TTL window and turn
-    # a momentary hiccup into a 90-second outage.
-    if not refresh:
-        fresh_at = time.time()
-        for group_name, payload in groups.items():
-            if payload and not payload.get("errors"):
-                _market_pulse_section_cache[f"{group_name}:{trade_date}"] = (fresh_at, deepcopy(payload))
     return result
 
 
