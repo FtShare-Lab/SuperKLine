@@ -6,18 +6,29 @@ import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-HOSTS = ("dsh", "codex", "workbuddy")
-ACTIVE = ("chart", "draw", "scan", "compare")
+HOSTS = ("dsh", "codex", "workbuddy", "ftai-desktop")
+UI_EVENTS = frozenset("""
+chart_attempt chart_visible chart_failed
+open_host open_ui open_auto visible_host visible_ui visible_auto
+draw_ui draw_ftai compare_ui watch_add watch_remove minute_select
+pattern_query pattern_found pattern_empty pattern_denied pattern_auth pattern_error
+pattern_image pattern_image_error
+ref_welcome ref_settings_account ref_settings_docs ref_settings_website ref_market
+ref_source ref_about ref_recovery ref_pattern
+""".split())
+ACTIVE = ("chart", "draw", "scan", "compare", "chart_visible", "draw_ui", "draw_ftai", "compare_ui")
 # This is observed endpoint access, never a subscription or account claim.
 ACCESS = ("daily", "history", "news", "realtime")
-EVENTS = frozenset((*ACTIVE, *ACCESS, "public", "other", "oauth_start", "oauth_ok",
+EVENTS = frozenset((*ACTIVE, *ACCESS, *UI_EVENTS, "first_attempt", "first_visible",
+                    "oauth_welcome", "oauth_settings", "oauth_header", "oauth_cancel", "oauth_browser",
+                    "ftai_host_auth", "public", "other", "oauth_start", "oauth_ok",
                     "oauth_fail", "key_ok", "chart_error", "history_denied",
                     "news_denied", "realtime_denied"))
 
 
 def host():
-    if os.getenv("FT_KLINE_HOST") == "workbuddy":
-        return "workbuddy"
+    if os.getenv("FT_KLINE_HOST") in ("workbuddy", "ftai-desktop"):
+        return os.environ["FT_KLINE_HOST"]
     return "codex" if os.getenv("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"
 
 
@@ -33,8 +44,26 @@ def _read(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
+def enabled():
+    return os.getenv("SUPERKLINE_METRICS") == "local"
+
+
+def record_ui(events):
+    if not isinstance(events, list) or len(events) > 32 or not all(
+            isinstance(e, str) and e in UI_EVENTS for e in events):
+        return {"ok": False, "error": "invalid_events"}
+    if events:
+        _record(events)
+    return {"ok": True}
+
+
 def record(event: str) -> None:
-    if os.getenv("SUPERKLINE_METRICS") != "local" or event not in EVENTS:
+    if event in EVENTS:
+        _record([event])
+
+
+def _record(events):
+    if not enabled():
         return
     try:
         from filelock import FileLock
@@ -51,7 +80,12 @@ def record(event: str) -> None:
             first = (today - timedelta(days=29)).isoformat()
             data = {k: v for k, v in _read(path).items() if first <= k <= today.isoformat()}
             counts = data.setdefault(today.isoformat(), {})
-            counts[event] = counts.get(event, 0) + 1
+            for event in events:
+                # First observation in retained history, across concurrent panels.
+                if event in ("chart_attempt", "chart_visible") and not any(
+                        row.get(event) for row in data.values()):
+                    counts["first_" + event.removeprefix("chart_")] = 1
+                counts[event] = counts.get(event, 0) + 1
             with NamedTemporaryFile("w", dir=root, delete=False) as tmp:
                 json.dump(data, tmp)
             try:
@@ -68,10 +102,19 @@ def snapshot():
     rows = []
     today = _today()
     for host in HOSTS:
-        data = _read(_root() / (host + ".json"))
+        root = _root()
+        if host == "ftai-desktop" and os.getenv("FT_KLINE_HOST") != host:
+            # FtAi launches its Python worker with an isolated HOME.
+            root = root.parent / "superkline-ftai/profile/.config/superkline-metrics"
+        try:
+            data = _read(root / (host + ".json"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
         for offset in range(30):
             day = (today - timedelta(days=offset)).isoformat()
-            if day not in data:
+            if not isinstance(data.get(day), dict):
                 continue
             counts = {k: v for k, v in data[day].items() if k in EVENTS and type(v) is int and v > 0}
             active = int(any(k in counts for k in ACTIVE))

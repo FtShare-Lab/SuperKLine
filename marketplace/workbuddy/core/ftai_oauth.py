@@ -235,6 +235,7 @@ def _authorize(cancel, *, switching: bool):
             return None
         if not webbrowser.open(ISSUER + "/oauth2/authorize?" + query):
             raise RuntimeError("No browser")
+        record_usage("oauth_browser")
         deadline = time.monotonic() + 300
         while not server.done.is_set():
             if cancel.is_set() or time.monotonic() >= deadline:
@@ -287,7 +288,7 @@ def status():
             "phase": _phase}
 
 
-def action(operation):
+def action(operation, entry=None):
     global _pending, _phase
     if operation == "status":
         return {"ok": True, **status()}
@@ -298,9 +299,13 @@ def action(operation):
                 _pending = threading.Event()
                 _phase = "pending"
                 record_usage("oauth_start")
+                if entry not in ("oauth_welcome", "oauth_settings", "oauth_header"):
+                    entry = "oauth_settings"
+                record_usage(entry)
                 threading.Thread(target=_login, args=(_pending, switching), daemon=True).start()
         elif operation in ("logout", "cancel"):
             if _pending:
+                record_usage("oauth_cancel")
                 _pending.set()
                 _pending = None
             _phase = "idle"

@@ -51,3 +51,32 @@ def test_expiry_and_storage_failure(local, monkeypatch):
     assert len(json.loads((local / "dsh.json").read_text())) == 1
     monkeypatch.setattr(metrics, "_root", lambda: local / "dsh.json")
     metrics.record("scan")
+
+
+def test_ui_bounded_opt_in_only_and_first_visible(local, monkeypatch):
+    monkeypatch.delenv("SUPERKLINE_METRICS")
+    metrics.record_ui(["pattern_query"])
+    assert not local.exists()
+    monkeypatch.setenv("SUPERKLINE_METRICS", "local")
+    for invalid in [None, {}, ["chart_attempt", "oauth_ok"], ["oauth_header"], ["ref_unknown"], [{}], ["draw_ui"] * 33]:
+        assert not metrics.record_ui(invalid)["ok"]
+    assert not local.exists()
+    for _ in range(2):
+        metrics.record_ui(["chart_attempt", "open_ui", "chart_visible", "visible_ui", "ref_pattern"])
+    row, = metrics.snapshot()["rows"]
+    assert row["active"] == 1
+    assert row["counts"] == dict(chart_attempt=2, open_ui=2, chart_visible=2, visible_ui=2,
+                                 first_attempt=1, first_visible=1, ref_pattern=2)
+
+
+def test_ftai_home_export(local, monkeypatch):
+    from core.referral import ftshare_referral_url
+    with monkeypatch.context() as m:
+        m.setenv("FT_KLINE_HOST", "ftai-desktop")
+        m.setattr(metrics, "_root", lambda: local.parent / "superkline-ftai/profile/.config/superkline-metrics")
+        metrics.record("ftai_host_auth")
+        metrics.record_ui(["pattern_denied", "ref_pattern"])
+        assert ftshare_referral_url("https://ftai.chat/", campaign=metrics.host()).endswith("utm_campaign=ftai-desktop")
+    row, = metrics.snapshot()["rows"]
+    assert row["host"] == "ftai-desktop" and row["active"] == 0
+    assert row["counts"] == {"ftai_host_auth": 1, "pattern_denied": 1, "ref_pattern": 1}

@@ -1,12 +1,25 @@
 # 官网入口与渠道统计
 
-图表顶部「FtShare」打开官网；欢迎页和「设置 → FtShare 配置」提供注册／登录。登录后返回 API Key 管理页（`https://ftai.chat/api-keys`）获取 Key，再粘贴到插件并测试连接。官网登录不会自动授权图表取数，本版不接入 OAuth。
+图表顶部「FtShare」打开设置，未授权时可直接发起 OAuth。欢迎页和设置页分别提供 OAuth、官网及手动配置入口。申请 Key 的登录链接在登录后返回 API Key 管理页。官网和 OAuth 是两条独立路径，需要分别核对到站和注册归因。
 
 ## 前往 FtShare
 
-官网与登录链接使用 `utm_source=dsh_kline`、`utm_medium=AI`；`utm_campaign` 按宿主使用 `dsh`、`codex` 或 `workbuddy`。
+官网、登录回跳与 OAuth 授权页使用 `utm_source=dsh_kline`、`utm_medium=AI`。已登记的 `utm_campaign` 为 `dsh`、`codex` 和 `workbuddy`。FtAi Desktop 独立使用 `ftai-desktop`，需向后台确认登记。按钮位置仅供本地计数，不加第四个 UTM 参数。
 
 这些标签随链接交给官网。插件不上传 Key、行情、对话或安装记录。我们验证链接携带字段，无法从插件端独立确认 FtShare 内部是否完成注册、付费归因；本轮未登录用户账号或修改官方统计后台。
+
+## 本地验收与导出
+
+在宿主进程的环境中显式设置 `SUPERKLINE_METRICS=local` 并重启宿主。移除该变量、重启即可关闭。默认关闭。使用项目 Python 环境在仓库根目录执行下列命令，在使用分析看板选择「导入数据」。
+
+```sh
+python -m core.usage_metrics > "$HOME/Downloads/superkline-usage.json"
+```
+
+- 本地按北京时间、宿主、固定事件名累加。写入时裁剪至 30 个自然日，导出也只读这一窗口。FtAi 的隔离配置单独读取。导入文件由浏览器本地解析，刷新即清除。仅反映导出机器上的宿主配置。
+- `chart` 记录图表生成。`chart_attempt` 从面板接到开图开始，`chart_visible` 需要可见页面、图表尺寸和已加载 K 线。手动、宿主和自动开图分列。首次事件表示保留期内首次观察，不能推断安装时间。未启动 Python、预先失败、关闭面板或写入失败可能漏记。
+- `ref_*` 记录外链点击，包含文档和来源仓库。`oauth_*` 区分发起、打开浏览器、授权结果与取消。`ftai_host_auth` 按工作进程首次取得已有宿主凭据计。Key 验证、行情使用、授权和新增付费是不同事件。
+- 对账时请按来源、宿主、日期和事件类型分别汇总。核实首页和 OAuth 经过登录回跳后，官网是否保存三项参数。注册和首次付费须按后台确认的数据独立去重。没有对应数据时留空，不把本机点击除以全站人数。
 
 ## 插件安装与下载入口
 

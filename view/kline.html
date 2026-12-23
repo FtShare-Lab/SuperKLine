@@ -1877,6 +1877,7 @@
       <p data-i18n="welcomeConnectDetail">用 FtAi 账号授权，无需填写 API Key。</p>
       <p data-i18n="welcomeCoverage">免费数据覆盖依公开源、接口及账号权限而定。</p>
       <div class="welcome-entry-actions"><button type="button" class="btn primary" id="welcomeFtaiLogin" data-i18n="ftaiLogin">免费注册 / 登录 FtShare</button><button class="btn" id="welcomeConfigureBtn" type="button" data-i18n="welcomeConfigure">手动配置 API Key</button></div>
+      <a data-ftshare-entry="welcome" data-ftshare-destination="website" href="https://ftai.chat/?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh" target="_blank" rel="noopener noreferrer" data-i18n="ftshareWebsite">FtShare 官网</a>
       <div id="welcomeFtaiMessage" role="status"></div>
       <div class="welcome-skip-row"><button class="welcome-skip" id="welcomeLaterBtn" type="button" data-i18n="welcomeLater">先使用基础行情</button><span class="welcome-skip-caption" data-i18n="welcomeSkipHint">无需填写 Key，也可先体验</span></div>
     </div>
@@ -4396,7 +4397,7 @@ function marketIndexSourceFooter(workspaceData = null) {
   }))];
   if (!labels.length) return "";
   const markup = labels.map((label) => /^ftshare(?:-mcp)?$/i.test(label)
-    ? `<a class="data-source-link" href="${escapeHtml(ftshareWebsiteUrl())}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
+    ? `<a class="data-source-link" href="${escapeHtml(ftshareWebsiteUrl())}" data-referral="market" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
     : escapeHtml(label)).join(" + ");
   const updatedAt = typeof source === "object" ? (source?.updated_at || source?.updatedAt || "") : "";
   return `<footer class="insight-source-footer"><span class="insight-source">${escapeHtml(t("source"))} ${markup}${updatedAt ? ` · ${escapeHtml(updatedAt)}` : ""}</span></footer>`;
@@ -6621,7 +6622,7 @@ async function resolveComparisonInput(input) {
   if (matches.length === 1) return { symbol: normalizeSymbolInput(matches[0].symbol), name: matches[0].name };
   throw new Error(t(matches.length ? "compareAmbiguous" : "compareNotFound"));
 }
-async function addComparison(symbol, name = "", visible = true) {
+async function addComparison(symbol, name = "", visible = true, restoring = false) {
   const input = String(symbol || "").trim();
   if (!input) return;
   if (comparisonSeries.length >= MAX_COMPARISONS) { setChartStatus(t("compareLimit")); return; }
@@ -6632,6 +6633,7 @@ async function addComparison(symbol, name = "", visible = true) {
     const normalized = resolved.symbol;
     if (normalized === currentSymbol || comparisonSeries.some((item) => item.symbol === normalized)) { finishActivityNotice(""); return; }
     const data = await fetchComparisonSeries(normalized);
+    if (!restoring) window.__DSH_KLINE_USAGE__?.count("compare_ui");
     comparisonSeries.push({ symbol: String(data.symbol || normalized), name: String(resolved.name || name || data.name || normalized), rows: data.rows, exchange_timezone: data.exchange_timezone, periodKey: data.periodKey, requestedLimit: data.requestedLimit, color: nextComparisonColor(), visible });
     document.getElementById("compareSymbolInput").value = "";
     closeCompareSearchResults();
@@ -6682,7 +6684,7 @@ async function refreshComparisonIntervals() {
 }
 function restoreComparisons() {
   const queued = comparisonRestores.splice(0, MAX_COMPARISONS);
-  for (const item of queued) addComparison(item.symbol, item.name, item.visible).catch(console.warn);
+  for (const item of queued) addComparison(item.symbol, item.name, item.visible, true).catch(console.warn);
 }
 function activeUserDrawings() {
   const step = sourceCandleInterval === "minute" ? sourceCandleIntervalValue : null;
@@ -7371,6 +7373,7 @@ function finishDrawing(candle) {
   document.getElementById("drawingNameInput").value = "";
   renderUserDrawings();
   saveWorkspacePreferences();
+  window.__DSH_KLINE_USAGE__?.count("draw_ui");
   setChartStatus(t("drawingSaved"));
   window.setTimeout(() => setChartStatus(""), 1000);
 }
@@ -8387,6 +8390,7 @@ async function workbenchConfirm() {
     workbenchInvalidate(false);
     workbenchState.autoSelected = wasAutoSelected;
     if (proposal.input.anchors.length) focusAutoPreview(proposal.input.anchors.map(anchor => anchor.time));
+    window.__DSH_KLINE_USAGE__?.count("draw_ui");
     workbenchStatus(workbenchCopy("已绘图", "Drawn"));
     window.__DSH_KLINE_REPORT_CONTEXT__?.(); renderDrawingWorkbench();
   } catch (error) {
@@ -11267,6 +11271,7 @@ async function setRange(key) {
 async function setMinuteInterval(step) {
   if (!validMinuteStep(step) || step === sourceCandleIntervalValue && sourceCandleInterval === "minute") return;
   const rangeKey = isIntradayRange() || sourceCandleInterval === "minute" || activeCustomWindow() ? currentRangeKey : "5d";
+  window.__DSH_KLINE_USAGE__?.count("minute_select");
   if (currentSymbol) await openSymbol(currentSymbol, currentName, { rangeKey, minuteStep: step });
   else {
     selectedMinuteStep = step;
@@ -11671,6 +11676,7 @@ function toggleWatchlist(symbol = currentSymbol, name = currentName) {
   saveWatchlist();
   renderWatchlist();
   refreshWatchlistQuotes().catch(() => {});
+  window.__DSH_KLINE_USAGE__?.count(removing ? "watch_remove" : "watch_add");
   setChartStatus(t(removing ? "removeWatch" : "addWatch"));
   window.setTimeout(() => setChartStatus(""), 1200);
 }
@@ -12152,6 +12158,7 @@ const FTSHARE_SDK_URL = ftshareReferralUrl("https://github.com/FTShare-Lab/FTSha
 const FTSHARE_MCP_URL = ftshareReferralUrl("https://github.com/FTShare-Lab/FTShare-MCP");
 const FTSHARE_DOCS_URL = ftshareReferralUrl("https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3");
 const FTSHARE_WEBSITE_URL = "https://ftai.chat/";
+const referralEntries = new Set(["welcome", "settings_account", "settings_docs", "settings_website", "market", "source", "about", "recovery", "pattern"]);
 function ftshareReferralUrl(value) {
   try {
     const url = new URL(value);
@@ -12191,6 +12198,7 @@ function ftshareAccountUrl() {
 }
 function syncFtshareReferralLink() {
   document.querySelectorAll("[data-ftshare-entry]").forEach((link) => {
+    link.dataset.referral = link.dataset.ftshareEntry === "welcome" ? "welcome" : "settings_" + link.dataset.ftshareDestination;
     link.href = link.dataset.ftshareDestination === "account" ? ftshareAccountUrl()
       : link.dataset.ftshareDestination === "docs" ? ftshareReferralUrl(FTSHARE_DOCS_URL) : ftshareWebsiteUrl();
   });
@@ -12699,7 +12707,7 @@ function renderHelpPopover() {
     `<li>${escapeHtml(settingsText("helpStepFour"))}</li>` +
     `</ol>` +
     `<div class="help-examples"><div class="settings-info-title">${escapeHtml(t("helpExamplesTitle"))}</div><code>${escapeHtml(t("helpExampleOne"))}</code><code>${escapeHtml(t("helpExampleTwo"))}</code><code>${escapeHtml(t("helpExampleThree"))}</code><code>${escapeHtml(t("helpExampleFour"))}</code></div>` +
-    `<p class="settings-link-row"><a id="settingsGuideLink" href="https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md" target="_blank" rel="noopener noreferrer">${escapeHtml(t("settingsGuide"))}</a><a href="${escapeHtml(ftshareWebsiteUrl())}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("ftshareWebsite"))}</a></p>`;
+    `<p class="settings-link-row"><a id="settingsGuideLink" href="https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md" target="_blank" rel="noopener noreferrer">${escapeHtml(t("settingsGuide"))}</a><a href="${escapeHtml(ftshareWebsiteUrl())}" data-referral="about" target="_blank" rel="noopener noreferrer">${escapeHtml(t("ftshareWebsite"))}</a></p>`;
 }
 function showSettingsSection(section = "") {
   const menu = document.getElementById("settingsMenuList");
@@ -12748,7 +12756,7 @@ function marketDataSourcePresentation(source, sourceUrl = "") {
 function marketDataSourceMarkup(source, sourceUrl = "") {
   const presentation = marketDataSourcePresentation(source, sourceUrl);
   if (!presentation.url) return `<strong>${escapeHtml(presentation.label)}</strong>`;
-  return `<a class="data-source-link" href="${escapeHtml(ftshareReferralUrl(presentation.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(presentation.label)}</a>`;
+  return `<a class="data-source-link" href="${escapeHtml(ftshareReferralUrl(presentation.url))}" data-referral="source" target="_blank" rel="noopener noreferrer">${escapeHtml(presentation.label)}</a>`;
 }
 function renderSettingsSource() {
   const el = document.getElementById("settingsSourceStatus");
@@ -12850,6 +12858,7 @@ function renderFtshareRecovery(prefix, state, result) {
   if (!plan.action) { actions.hidden = true; return; }
   if (plan.action === "docs" || plan.action === "help") {
     const link = document.createElement("a"); link.className = "btn";
+    link.dataset.referral = "recovery";
     link.href = plan.action === "docs" ? ftshareReferralUrl(FTSHARE_DOCS_URL)
       : `https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/installation-troubleshooting${viewLanguage === "en" ? ".en" : ""}.md`;
     link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -12968,10 +12977,10 @@ function showFtaiState(auth, message = "") {
     : auth.connected && !auth.persistent ? t("ftaiTemporary") : "");
   for (const id of ["ftaiMessage","welcomeFtaiMessage"]) document.getElementById(id).textContent = text;
 }
-async function ftaiAction(operation) {
+async function ftaiAction(operation, entry = "oauth_settings") {
   const generation = ++ftaiGeneration;
   clearTimeout(ftaiPollTimer);
-  const send = op => callTool("ftai_oauth", {operation:op}, {timeoutMs:20000});
+  const send = op => callTool("ftai_oauth", {operation:op, ...(["login", "switch"].includes(op) ? {entry} : {})}, {timeoutMs:20000});
   try {
     const auth = await send(operation);
     if (generation !== ftaiGeneration) return;
@@ -13009,6 +13018,7 @@ function renderFtshareHeader(provider) {
   header.setAttribute("aria-label", header.title);
 }
 function renderDataSourceStatus(data) {
+  window.__DSH_KLINE_USAGE__?.configure(data.local_metrics);
   renderFtshareHeader(data.providers?.ftshare);
   lastFtshareSourceData = data;
   const provider = data?.providers?.ftshare || {};
@@ -13403,8 +13413,11 @@ async function openTickerSymbolChart(symbol, name) {
   }
   setSecurityTab("chart");
   const quickRange = isIntradayRange() && !selectedMinuteStep;
-  await openSymbol(symbol, name, quickRange && isFtshareIntradayUnsupportedSymbol(identity.symbol || symbol)
+  window.__DSH_KLINE_USAGE__?.count("chart_attempt", "open_ui");
+  const opened = await openSymbol(symbol, name, quickRange && isFtshareIntradayUnsupportedSymbol(identity.symbol || symbol)
     ? { rangeKey: "1y", minuteStep: null } : {});
+  if (opened) window.__DSH_KLINE_USAGE__?.rendered("ui", currentSymbol);
+  else if (opened === false) window.__DSH_KLINE_USAGE__?.count("chart_failed");
 }
 async function openLauncherDefaultChart() {
   const launcher = window.__DSH_CHART_SESSION__ || {};
@@ -14799,7 +14812,7 @@ document.querySelectorAll("[data-settings-section]").forEach((button) => {
 });
 for (const id of ["ftaiLogin","welcomeFtaiLogin"]) {
   const button = document.getElementById(id);
-  button.addEventListener("click", () => ftaiAction(button.dataset.operation || "login"));
+  button.addEventListener("click", () => ftaiAction(button.dataset.operation || "login", id === "welcomeFtaiLogin" ? "oauth_welcome" : "oauth_settings"));
 }
 document.getElementById("ftaiLogout").addEventListener("click", () => ftaiAction("logout"));
 document.getElementById("ftshareHeaderLink").addEventListener("click", (event) => {
@@ -14812,7 +14825,7 @@ document.getElementById("ftshareHeaderLink").addEventListener("click", (event) =
   if (!auth?.oauth?.connected && auth?.credential_source !== "oauth" &&
       !["switch", "cancel"].includes(login.dataset.operation) && !login.disabled) {
     login.disabled = true;
-    ftaiAction("login").finally(() => { login.disabled = false; });
+    ftaiAction("login", "oauth_header").finally(() => { login.disabled = false; });
   }
   document.querySelector('[data-settings-section="source"]').scrollIntoView({block:"start"});
 });
@@ -15061,10 +15074,14 @@ function showFtPatternRecord(record, requestId) {
       try {
         const data = await callMarketTool("fetch_pattern_image", {image_hash: record.image_hash}, 1);
         if (requestId !== ftPatternRequest) return;
-        const img = document.createElement("img"); img.alt = "FtShare · " + record.pattern; img.src = data.image;
+        const img = document.createElement("img"); img.alt = "FtShare · " + record.pattern;
+        img.onload = () => { if (requestId === ftPatternRequest) window.__DSH_KLINE_USAGE__?.count("pattern_image"); };
+        img.onerror = () => { if (requestId === ftPatternRequest) window.__DSH_KLINE_USAGE__?.count("pattern_image_error"); };
+        img.src = data.image;
         imageButton.replaceWith(img);
       } catch (error) {
         if (requestId !== ftPatternRequest) return;
+        window.__DSH_KLINE_USAGE__?.count("pattern_image_error");
         ftPatternStatus.textContent = patternProblem(error.code); imageButton.disabled = false;
       }
     });
@@ -15079,10 +15096,12 @@ async function queryFtPatterns(page = 1) {
     ftPatternStatus.textContent = workbenchCopy("请选择股票和快照日期。", "Select a stock and snapshot date.");
     return;
   }
+  window.__DSH_KLINE_USAGE__?.count("pattern_query");
   ftPatternStatus.textContent = workbenchCopy("正在查询 FtShare…", "Checking FtShare…");
   try {
     const data = await callMarketTool("fetch_pattern_annotations", {symbol, date: date.replaceAll("-", ""), page}, 1);
     if (id !== ftPatternRequest || symbol !== currentSymbol) return;
+    window.__DSH_KLINE_USAGE__?.count(data.records.length ? "pattern_found" : "pattern_empty");
     ftPatternStatus.textContent = data.records.length ? [currentName, symbol].filter(Boolean).join(" · ")
       : workbenchCopy("该股票在所选快照日暂无形态记录。", "No patterns for this stock on the selected snapshot date.");
     data.records.forEach(record => showFtPatternRecord(record, id));
@@ -15090,9 +15109,11 @@ async function queryFtPatterns(page = 1) {
     if (page < data.pages) ftPatternList.appendChild(patternButton(workbenchCopy("下一页", "Next"), () => queryFtPatterns(page + 1)));
   } catch (error) {
     if (id !== ftPatternRequest || symbol !== currentSymbol) return;
+    window.__DSH_KLINE_USAGE__?.count(error.code === "permission_denied" ? "pattern_denied"
+      : error.code === "auth_required" ? "pattern_auth" : "pattern_error");
     ftPatternStatus.textContent = patternProblem(error.code);
     if (error.code === "permission_denied") {
-      const link = document.createElement("a"); link.href = FTSHARE_DOCS_URL; link.target = "_blank"; link.rel = "noopener noreferrer";
+      const link = document.createElement("a"); link.href = FTSHARE_DOCS_URL; link.dataset.referral = "pattern"; link.target = "_blank"; link.rel = "noopener noreferrer";
       link.textContent = workbenchCopy("查看套餐说明", "View plans"); ftPatternList.appendChild(link);
     }
     if (error.code === "auth_required") ftPatternList.appendChild(patternButton(workbenchCopy("数据源设置", "Data source settings"), () => {
@@ -15544,7 +15565,55 @@ function initializeAnalysisWindow(payload) {
   currentRangeKey = payload.range_key = "custom";
 }
 
+// The existing capability response gates a bounded queue. No extra probe,
+// market request or wait in the chart path. Only fixed event names cross the bridge.
+function installLocalMetrics() {
+  let enabled, timer;
+  const pending = [];
+  function flush() {
+    timer = undefined;
+    if (!enabled || !pending.length || window.__DSH_KLINE_DISPOSED__) return;
+    void callTool("usage_events", { events: pending.splice(0, 32) }).catch(() => {});
+  }
+  function count(...events) {
+    if (enabled === false || window.__DSH_KLINE_DISPOSED__) return;
+    if (pending.length + events.length <= 32) pending.push(...events);
+    if (enabled && pending.length && !timer) timer = window.setTimeout(flush, 50);
+  }
+  function visible(entry, symbol) {
+    if (enabled === false || document.hidden || symbol !== currentSymbol || !currentCandles.length) return;
+    const rect = document.getElementById("klineChart")?.getBoundingClientRect();
+    if (rect?.width > 0 && rect.height > 0 && kchart?.getDataList?.().length > 0)
+      count("chart_visible", "visible_" + entry);
+  }
+  window.__DSH_KLINE_USAGE__ = {
+    configure(value) {
+      if (typeof value !== "boolean") return;
+      enabled = value;
+      if (!enabled) pending.length = 0;
+      else count();
+    },
+    count, visible,
+    rendered(entry, symbol) {
+      if (enabled === false) return;
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => visible(entry, symbol)));
+    }
+  };
+  function referral(event) {
+    if (event.type === "auxclick" && event.button !== 1) return;
+    const link = event.target.closest?.("a[href]");
+    if (!link) return;
+    try {
+      const url = new URL(link.href), entry = link.dataset.referral;
+      if (referralEntries.has(entry) && url.searchParams.get("utm_source") === "dsh_kline" &&
+          ["ftai.chat", "github.com"].includes(url.hostname)) count("ref_" + entry);
+    } catch {}
+  }
+  document.addEventListener("click", referral, true);
+  document.addEventListener("auxclick", referral, true);
+}
 async function init() {
+  installLocalMetrics();
   syncFtshareReferralLink();
   initInterfaceControls();
   document.getElementById("runtimeMenuBtn").hidden = Boolean(window.__FT_KLINE_APP__);
@@ -15604,7 +15673,11 @@ async function init() {
     }
   } else {
     rememberAnalysisCommands(payload);
+    const opening = !window.__DSH_KLINE_RESTORED__ && !payload.drawing_reopen && !payload.local_render
+      && payload.chartCommands.some(cmd => cmd.type === "SET_CANDLES");
+    if (opening) window.__DSH_KLINE_USAGE__?.count("chart_attempt", "open_host");
     await handleToolResult({ structuredContent: payload });
+    if (opening) window.__DSH_KLINE_USAGE__?.rendered("host", currentSymbol);
   }
   if (window.__DSH_KLINE_DISPOSED__) return;
   if (rangePickStart && rangePickEnd) {

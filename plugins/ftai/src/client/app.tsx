@@ -14,7 +14,7 @@ import { mountKlineView } from '../../shared/client/generated-view.js'
 
 export const name = '@ftshare-lab/superkline-ftai'
 export const inject = ['ftaiFeatures', 'remote']
-type Panel = { restored: boolean; command: (args: unknown) => Promise<unknown> }
+type Panel = { restored: boolean; command: (args: unknown, entry?: 'auto') => Promise<unknown> }
 type Bridge = Context['remote']['superkline']
 function ChartIcon({ className }: { className?: string | undefined }) {
   return <img className={className} src={logo} width={18} height={18} alt="" aria-hidden="true" />
@@ -113,7 +113,7 @@ export function apply(ctx: Context) {
             instance = api
             panels.set(session, api)
             if (!tab.data.session && !api.restored)
-              void api.command({ action: 'open', symbol: '000001.XSHG' }).catch(() => {})
+              void api.command({ action: 'open', symbol: '000001.XSHG' }, 'auto').catch(() => {})
           },
         },
       )

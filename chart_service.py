@@ -124,6 +124,7 @@ CHART_API_ACTIONS = frozenset(
         "search_symbols",
         "symbol_directory",
         "data_source_status",
+        "usage_events",
         "configure_ftshare",
         "ftai_oauth",
         "share_ftshare",
@@ -415,10 +416,14 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
     from tools import credential_sharing
     if name == "ftai_oauth":
         from core import ftai_oauth
-        return ftai_oauth.action(args.get("operation"))
+        return ftai_oauth.action(args.get("operation"), args.get("entry"))
     if name == "share_ftshare":
         return credential_sharing.change("dsh", args)
+    if name == "usage_events":
+        from core.usage_metrics import record_ui
+        return record_ui(args.get("events"))
     if name == "data_source_status":
+        from core.usage_metrics import enabled
         ftshare = ftshare_status()
         providers: dict[str, Any] = {
             "ftshare": {
@@ -441,7 +446,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             providers["builtin_free"] = _builtin_free_status()
         except Exception:  # noqa: BLE001
             providers["builtin_free"] = {"available": False, "source": "builtin_free"}
-        return {"ok": True, "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
+        return {"ok": True, "local_metrics": enabled(), "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
     if name == "configure_ftshare":
         return configure_ftshare_api_key(
             args.get("api_key"),

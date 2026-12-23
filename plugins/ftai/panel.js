@@ -96,7 +96,7 @@ function ftaiPrice(p) {
   if (!Number.isFinite(p) || p <= 0) throw chartError('invalid_argument', '请指定有效价格')
   return p
 }
-async function ftaiCommand(args) {
+async function ftaiCommand(args, entry = 'host') {
   const { action } = args
   const raw = String(args.symbol ?? '')
     .trim()
@@ -110,6 +110,7 @@ async function ftaiCommand(args) {
   if (!host.isConnected || window.__DSH_KLINE_DISPOSED__) throw chartError('panel_unavailable', '图表已经关闭')
   if (action === 'open') {
     if (!/^[A-Z0-9._-]{1,32}$/.test(symbol)) throw chartError('invalid_argument', '请指定证券代码和交易所')
+    window.__DSH_KLINE_USAGE__?.count('chart_attempt', 'open_' + entry)
     setSecurityTab('chart')
     const ok = await openSymbol(symbol, symbol, {
       rangeKey: '1y',
@@ -119,6 +120,7 @@ async function ftaiCommand(args) {
     })
     if (!ok) {
       const message = document.querySelector('#errorBox .err-message')?.textContent || ''
+      window.__DSH_KLINE_USAGE__?.count('chart_failed')
       const detail = /超时|timeout|timed out/i.test(message)
         ? '请求超时，请稍后重试'
         : /无法连接|网络|network|connection/i.test(message)
@@ -194,6 +196,9 @@ async function ftaiCommand(args) {
   if (!host.isConnected || drawingInteractionKey() !== key) throw chartError('chart_changed', '当前图发生变化，请重新检查')
   const lines = ftaiLines()
   const overlays = lines.filter((c) => kchart.getOverlayById(c.id))
+  if (action === 'open' && frameReady) window.__DSH_KLINE_USAGE__?.visible(entry, symbol)
+  if (['horizontal', 'trend'].includes(action) && overlays.includes(lines.at(-1)))
+    window.__DSH_KLINE_USAGE__?.count('draw_ftai')
   const timeZone = lastChartPayload.exchange_timezone || exchangeTimezone || 'UTC'
   const endpoint = (point) => ({ ...point, iso: new Date(point.time * 1000).toISOString() })
   const describe = (line) => line.type === 'DRAW_AGENT_TREND_LINE'

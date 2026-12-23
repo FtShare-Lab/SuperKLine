@@ -718,7 +718,7 @@ if not IS_CLI:
             return result(status, "get_chart_edit_status ok")
         except Exception as exc: return failure(exc)
 
-    APP_ACTIONS = frozenset({"check_release", "install_update", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
+    APP_ACTIONS = frozenset({"check_release", "install_update", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status", "usage_events",
                              "symbol_directory", "watchlist_get", "watchlist_save", "fetch_market_ticker", "scan_kline", "drawing_templates", "price_alerts", "workbench_apply_template",
                              "fetch_pattern_annotations", "fetch_pattern_image", "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
@@ -843,7 +843,7 @@ if not IS_CLI:
             elif action == "ftai_oauth":
                 _app_context(arguments, app_instance)
                 from core import ftai_oauth
-                data = await asyncio.to_thread(ftai_oauth.action, arguments.get("operation"))
+                data = await asyncio.to_thread(ftai_oauth.action, arguments.get("operation"), arguments.get("entry"))
             elif action == "share_ftshare":
                 _app_context(arguments, app_instance)
                 data = credential_sharing.change(SHARE_TARGET, arguments)
@@ -933,9 +933,15 @@ if not IS_CLI:
                 host = "workbuddy" if WORKBUDDY else "codex"
                 data = await asyncio.to_thread(managed_update.update, host, Path(__file__).resolve().parent,
                                                arguments.get("target_version"))
+            elif action == "usage_events":
+                from core.usage_metrics import record_ui
+                _app_context(arguments, app_instance, consume=True)
+                data = await asyncio.to_thread(record_ui, arguments.get("events"))
             elif action == "data_source_status":
+                from core.usage_metrics import enabled
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)
+                data["local_metrics"] = enabled()
                 data["sharing"] = credential_sharing.options(SHARE_TARGET)
             elif action == "symbol_directory":
                 context_ref = _app_context(arguments, app_instance)

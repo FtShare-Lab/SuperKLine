@@ -59,7 +59,11 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
           : { ok: true, workspace_mode: 'launcher', chartCommands: [], symbol: '', name: '', interval: 'day' }
         mountKlineView(host.attachShadow({ mode: 'open' }), data, {
           resumeSession: true,
-          request: async () => ({ ok: false }),
+          request: async (name, args) => {
+            if (name === 'data_source_status') return { ok: true, local_metrics: true, providers: {} }
+            if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
+            return { ok: false }
+          },
           klinecharts,
           conversationId: 'ftai:' + session,
           chartSession: crypto.randomUUID(),
@@ -99,11 +103,23 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.equal(r.latest[0].color, 'warning')
   assert.equal(Date.parse(r.latest[0].from.iso), r.latest[0].from.time * 1000)
   await cmd('undo')
+  const link = page.locator('[data-ftshare-entry="welcome"]')
+  const target = new URL(await link.getAttribute('href'))
+  assert.deepEqual(Object.fromEntries(target.searchParams), {utm_source: 'dsh_kline', utm_medium: 'AI', utm_campaign: 'ftai-desktop'})
+  await link.evaluate(el => {
+    el.addEventListener('click', ev => ev.preventDefault(), {once: true})
+    el.click()
+  })
+  await page.waitForFunction(() => globalThis.events?.includes('ref_welcome'), null, {timeout: 3000})
+  assert.equal(await page.evaluate(() => globalThis.events.filter(e => e === 'ref_welcome').length), 1)
+  await page.waitForFunction(() => globalThis.events?.filter(e => e === 'draw_ftai').length === 4, null, { timeout: 3000 })
+  assert.deepEqual(await page.evaluate(() => globalThis.events.filter(e => e.startsWith('chart_'))), ['chart_attempt', 'chart_visible'])
   await mount('b')
   await assert.rejects(cmd('inspect'), /打开日 K/)
   await mount('a')
   const restored = await cmd('inspect')
   assert.equal(restored.overlays, 3)
+  assert.deepEqual(await page.evaluate(() => globalThis.events || []), [])
   assert.equal(restored.latest[0].id, initial.latest[0].id)
   assert.equal((await cmd('redo')).overlays, 4)
   assert.equal((await cmd('undo')).overlays, 3)

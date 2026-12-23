@@ -96,11 +96,15 @@ def test_browser_callback_pkce_no_credentials_in_status(vault, monkeypatch, oper
     monkeypatch.setattr(auth, "_post", post)
     monkeypatch.setattr(auth, "_login", tracked_login)
     monkeypatch.setattr(auth.webbrowser, "open", browser)
-    assert auth.action(operation)["phase"] == "pending"
+    assert auth.action(operation, "oauth_welcome")["phase"] == "pending"
     try:
         assert opened.wait(5), "OAuth browser did not open"
         assert params["endpoint"] == auth.ISSUER + "/oauth2/authorize"
         assert params["prompt"] == [expected_prompt]
+        assert params["utm_source"] == ["dsh_kline"]
+        assert params["utm_medium"] == ["AI"]
+        assert params["utm_campaign"] == [auth._host()]
+        assert {k for k in params if k.startswith("utm_")} == {"utm_source", "utm_medium", "utm_campaign"}
         assert params["code_challenge_method"] == ["S256"]
         target = params["redirect_uri"][0]
         assert target.startswith("http://127.0.0.1:")

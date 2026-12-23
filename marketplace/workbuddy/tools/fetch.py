@@ -638,9 +638,8 @@ def fetch_pattern_image(image_hash: str) -> dict[str, Any]:
 
 
 def _ftshare_contract_status() -> dict[str, dict[str, Any]]:
-    campaign = "codex" if os.environ.get("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"
-    if os.environ.get("FT_KLINE_HOST") == "workbuddy":
-        campaign = "workbuddy"
+    from core.usage_metrics import host
+    campaign = host()
     return {
         name: {
             "doc": ftshare_referral_url(spec["doc"], campaign=campaign),

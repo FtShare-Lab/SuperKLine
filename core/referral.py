@@ -34,7 +34,7 @@ def ftshare_referral_url(value: str, *, campaign: str = "dsh") -> str:
                  if not k.lower().startswith("utm_")]
         query.extend([
             ("utm_source", "dsh_kline"), ("utm_medium", "AI"),
-            ("utm_campaign", campaign if campaign in ("codex", "workbuddy") else "dsh"),
+            ("utm_campaign", campaign if campaign in ("codex", "workbuddy", "ftai-desktop") else "dsh"),
         ])
         return urlunsplit((url.scheme, netloc, path, urlencode(query), url.fragment))
     except (TypeError, ValueError):
