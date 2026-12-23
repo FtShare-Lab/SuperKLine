@@ -24,7 +24,7 @@ ftai_oauth.signed_in = lambda: bool(token) or signed_in()
 ftai_oauth.access_token = lambda: token or access_token()
 
 MARKET = set("""fetch_candles fetch_comparison_candles fetch_security_workspace
-fetch_market_pulse fetch_market_board_detail fetch_security_intelligence market_ticker
+fetch_pattern_annotations fetch_pattern_image fetch_market_pulse fetch_market_board_detail fetch_security_intelligence market_ticker
 symbol_directory search_symbols test_ftshare_connection analyze_kline analyze_key_levels scan_kline""".split())
 LOCAL = set("""calculate_chart_indicators calc_range ftai_oauth configure_ftshare
 data_source_status watchlist_get watchlist_save watchlist_read_v1 price_alerts

@@ -29,6 +29,8 @@ const CHART_ACTIONS = new Set([
   'fetch_comparison_candles',
   'fetch_security_workspace',
   'fetch_market_pulse',
+  'fetch_pattern_annotations',
+  'fetch_pattern_image',
   'fetch_market_board_detail',
   'fetch_security_intelligence',
   'watchlist_get',

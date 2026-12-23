@@ -15,6 +15,7 @@ from __future__ import annotations
 from core.usage_metrics import record as record_usage
 
 import os
+import base64
 import csv
 import json
 import io
@@ -568,6 +569,72 @@ def _ftshare_market_api(timeout: float) -> Any:
             market.session.max_redirects = 0
             return market
     return ft.market_api(base_url=base_url, timeout=timeout, headers=headers)
+
+
+def _pattern_access_error(status: Any) -> dict[str, Any]:
+    code = str(status)
+    if code == "401" or (code == "403" and _ftshare_credential_source() == "none"):
+        reason = "auth_required"
+    elif code == "403":
+        reason = "permission_denied"
+    elif code == "429":
+        reason = "rate_limited"
+    else:
+        reason = "upstream_unavailable"
+    return {"ok": False, "error": reason}
+
+
+def fetch_pattern_annotations(symbol: str, date: str, page: int = 1) -> dict[str, Any]:
+    """Look up one explicitly selected A-share and snapshot date."""
+    symbol = _canonical_market_symbol(symbol)
+    beijing_stock = re.fullmatch(r"(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE", symbol)
+    if not (eligible_stock_code(symbol) or beijing_stock):
+        return {"ok": False, "error": "unsupported_symbol"}
+    try:
+        if not re.fullmatch(r"[0-9]{8}", date) or not 1 <= page <= 10000:
+            raise ValueError()
+        day = datetime.strptime(date, "%Y%m%d").date().isoformat()
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "invalid_arguments"}
+    try:
+        market = _ftshare_market_api(12)
+        payload = market.kline_pattern_annotations(symbol=symbol[:6], date=date, page=page, page_size=50, raw=True)
+        if str(payload["code"]) not in {"200", "0"}:
+            return _pattern_access_error(payload["code"])
+        data = payload["data"]
+        records = data["records"]
+        if not isinstance(records, list) or any(r["stock_code"] != symbol[:6] or r["date"] != day for r in records):
+            return {"ok": False, "error": "unexpected_response"}
+        fields = ("pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
+        return {"ok": True, "records": [{k: r.get(k) for k in fields} for r in records],
+                "pages": int(data["pages"]), "page": page}
+    except Exception as exc:
+        return _pattern_access_error(getattr(exc, "status_code", None) or getattr(exc, "code", None))
+
+
+def fetch_pattern_image(image_hash: str) -> dict[str, Any]:
+    if not isinstance(image_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", image_hash):
+        return {"ok": False, "error": "invalid_arguments"}
+    try:
+        market = _ftshare_market_api(12)
+        url = market.base_url.rstrip("/") + "/api/v3/market/data/kline-pattern-annotations/" + image_hash
+        with market.session.get(url, headers=market.headers, timeout=12, stream=True, allow_redirects=False) as response:
+            if response.status_code != 200:
+                return _pattern_access_error(response.status_code)
+            image = bytearray()
+            for chunk in response.iter_content(65536):
+                image.extend(chunk)
+                if len(image) > 3 * 1024 * 1024:
+                    return {"ok": False, "error": "image_too_large"}
+        if image.startswith(b"\x89PNG\r\n\x1a\n"):
+            mime = "image/png"
+        elif image.startswith(b"\xff\xd8\xff"):
+            mime = "image/jpeg"
+        else:
+            return {"ok": False, "error": "unexpected_response"}
+        return {"ok": True, "image": "data:" + mime + ";base64," + base64.b64encode(image).decode("ascii")}
+    except Exception:
+        return {"ok": False, "error": "upstream_unavailable"}
 
 
 def _ftshare_contract_status() -> dict[str, dict[str, Any]]:

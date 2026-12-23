@@ -407,3 +407,28 @@ def test_industry_flow_queries_board_name_and_excludes_other_industries_or_confl
     flow=result['security_intelligence']['sector']['flow']
     assert len(flow)==1 and flow[0]['as_of']=='2026-12-10'
     assert result['sections']['sector']['errors'][0]['code']=='industry_flow_identity_mismatch'
+
+
+@pytest.mark.parametrize(("code", "source", "reason"), [
+    (403, "plugin_store", "permission_denied"), (403, "none", "auth_required"),
+    (401, "oauth", "auth_required"), (429, "oauth", "rate_limited"), (503, "oauth", "upstream_unavailable"),
+])
+def test_pattern_permission_is_distinct_from_expired_auth_and_upstream_errors(code, source, reason):
+    error = RuntimeError("sensitive upstream detail")
+    error.status_code = code
+    with patch.object(f, "_ftshare_market_api", side_effect=error), patch.object(f, "_ftshare_credential_source", return_value=source):
+        assert f.fetch_pattern_annotations("000048.XSHE", "20261218") == {"ok": False, "error": reason}
+
+
+def test_pattern_lookup_matches_snapshot_and_stock_and_preserves_empty_result():
+    data = {"pages": 0, "records": []}
+    with patch.object(f, "_ftshare_market_api") as factory:
+        provider = factory.return_value.kline_pattern_annotations
+        provider.return_value = {"code": 200, "data": data}
+        assert f.fetch_pattern_annotations("000001.XSHG", "20261218")["error"] == "unsupported_symbol"
+        provider.assert_not_called()
+        result = f.fetch_pattern_annotations("000048.XSHE", "20261218")
+        assert result["ok"] and result["records"] == []
+        provider.assert_called_once_with(symbol="000048", date="20261218", page=1, page_size=50, raw=True)
+        data["records"].append({"date": "2026-12-18", "stock_code": "000049", "pattern": "双重顶"})
+        assert f.fetch_pattern_annotations("000048.XSHE", "20261218")["error"] == "unexpected_response"

@@ -43,6 +43,7 @@ from tools.ftshare_pattern_replay import FtSharePattern
 from tools.chart_indicators import calculate_chart_indicators
 from tools.fetch import (clear_provider_caches, data_source_capability_contract, ftshare_capabilities,
                          fetch_comparison_candles, fetch_market_board_detail, fetch_market_pulse,
+                         fetch_pattern_annotations, fetch_pattern_image,
                          fetch_market_ticker, fetch_security_intelligence, fetch_security_workspace,
                          ftshare_index_kline_available, ftshare_status, symbol_directory, test_ftshare_connection)
 from tools.fetch import _read_ftshare_key_file, _valid_ftshare_key
@@ -719,7 +720,7 @@ if not IS_CLI:
 
     APP_ACTIONS = frozenset({"check_release", "install_update", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
                              "symbol_directory", "watchlist_get", "watchlist_save", "fetch_market_ticker", "scan_kline", "drawing_templates", "price_alerts", "workbench_apply_template",
-                             "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
+                             "fetch_pattern_annotations", "fetch_pattern_image", "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
                              "calculate_chart_indicators", "calc_range", "analyze_key_levels", "test_ftshare_connection",
                              "configure_session_key", "clear_session_key", "ftai_oauth", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
@@ -959,6 +960,7 @@ if not IS_CLI:
                 context_ref = _app_context(arguments, app_instance, consume=True)
                 market_action = {
                     "fetch_market_ticker": fetch_market_ticker, "market_ticker": fetch_market_ticker,
+                    "fetch_pattern_annotations": fetch_pattern_annotations, "fetch_pattern_image": fetch_pattern_image,
                     "fetch_market_pulse": fetch_market_pulse,
                     "fetch_market_board_detail": fetch_market_board_detail,
                     "fetch_security_intelligence": fetch_security_intelligence,
