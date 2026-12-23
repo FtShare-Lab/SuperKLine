@@ -39,6 +39,7 @@ from core.adjustment import ADJUSTMENT_DESCRIPTION, normalize_adjustment
 from core.calc import DEFAULT_ATR_PERIOD, DEFAULT_BOLL_PERIOD, DEFAULT_BOLL_STD, DEFAULT_MA_PERIODS, DEFAULT_RSI_PERIOD, DEFAULT_VOLUME_MA, calc_range
 from core.rows import validate_rows
 from tools.calc import run_calc_metrics
+from tools.ftshare_pattern_replay import FtSharePattern
 from tools.chart_indicators import calculate_chart_indicators
 from tools.fetch import (clear_provider_caches, data_source_capability_contract, ftshare_capabilities,
                          fetch_comparison_candles, fetch_market_board_detail, fetch_market_pulse,
@@ -472,7 +473,7 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
                         indicators: list[str] | None, metrics: list[str] | None, mark_support_resistance: bool,
                         ma_periods: list[int] | None, rsi_period: int, boll_period: int, boll_std: float,
                         volume_ma: int, atr_period: int, data_source: str | None, data_source_url: str | None,
-                        compact: bool = False) -> types.CallToolResult:
+                        compact: bool = False, ftshare_pattern: FtSharePattern | None = None) -> types.CallToolResult:
     canonical, error = normalize_adjustment(adjust), None
     valid_interval, interval_error = validate_interval(interval)
     if canonical is None: return result(adjustment_error(), "invalid adjustment", error=True)
@@ -482,11 +483,14 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
         data = analyze_rows(rows, symbol=symbol, name=name, interval=valid_interval or "day", limit=limit, adjust=canonical,
                              indicators=indicators, metrics=metrics, mark_support_resistance=mark_support_resistance,
                              ma_periods=ma_periods, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std,
-                             volume_ma=volume_ma, atr_period=atr_period, data_source=data_source, data_source_url=data_source_url, compact=compact)
+                             volume_ma=volume_ma, atr_period=atr_period, data_source=data_source, data_source_url=data_source_url,
+                             compact=compact, ftshare_pattern=ftshare_pattern)
     except Exception as exc: return result({"ok": False, "error": "analysis_failed", "message": str(exc)}, str(exc), error=True)
     if compact:
         summary = {key: data[key] for key in ("ok", "symbol", "interval", "adjust", "source", "freshness", "count")}
         summary.update(last_close=data["latest"]["close"], chart_ready=not IS_CLI)
+        if "shape_import" in data:
+            summary.update(interval_value=data["interval_value"], shape_import=data["shape_import"])
         if data["warnings"]:
             summary["warnings"] = data["warnings"]
         if metrics or mark_support_resistance:
@@ -514,10 +518,12 @@ async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name:
                                   volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
                                   atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
                                   data_source: str | None = None, data_source_url: str | None = None,
-                                  compact: bool = False) -> Annotated[types.CallToolResult, ToolOutput]:
-    """Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics."""
+                                  compact: bool = False,
+                                  ftshare_pattern: FtSharePattern | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
+    """Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics. Include matching ftshare_pattern in this call for unadjusted 15m annotations. Use interval=minute, exchange-qualified symbol, open_time and time (close) in Unix seconds and time_basis=bar_open. Keep all key_points. Set ftshare_pattern.include_context=true for earlier bars or the full window."""
     return await _analyze_rows(rows, symbol, name, interval, limit, adjust, indicators, metrics, mark_support_resistance,
-                               ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url, compact)
+                               ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url,
+                               compact, ftshare_pattern)
 
 
 @mcp.tool(name="analyze_kline", annotations=types.ToolAnnotations(readOnlyHint=True) if IS_CLI else None,

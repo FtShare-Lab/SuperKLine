@@ -73,8 +73,13 @@ def _exchange_timestamp(value: str) -> int:
     return int(parsed.replace(tzinfo=EXCHANGE_ZONE).timestamp())
 
 
-def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict], symbol: str) -> tuple[list[dict], dict]:
+def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict], symbol: str, *,
+                    interval: str = "minute", adjust: str = "none") -> tuple[list[dict], dict]:
     """Use the source bar's explicit open and close timestamps as a pair."""
+    if interval != "minute" or adjust != "none":
+        raise ValueError("FtShare pattern replay requires unadjusted 15-minute candles")
+    if len(rows) > 4000:
+        raise ValueError("FtShare pattern replay accepts at most 4000 candles")
     if not re.fullmatch(rf"{record.stock_code}\.(XSHE|XSHG|BJSE)", symbol):
         raise ValueError("FtShare record and exchange-qualified chart symbol must match")
     candles = validate_rows(rows, strict_prices=True, public_metrics=True)

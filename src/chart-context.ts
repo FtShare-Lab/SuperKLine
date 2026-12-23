@@ -14,6 +14,7 @@ export const CONTEXT_TTL_MS = 90_000
 const TOKEN = /^[A-Za-z0-9_-]{32}$/
 // Importing a new chart does not depend on an existing view or edit authority.
 const IMPORT_HINT = 'For a new chart from supplied candles use analyze_kline_rows once. '
+  + 'For a user-provided chart JSON file use Code Mode to parse the entire authorized input and pass its candle array directly to the tool. Never retype rows or use a truncated preview. '
   + 'With matching FtShare 15m annotations pass ftshare_pattern in that call, without a live view or separate edits. '
   + 'Keep the input interval. For the whole period or earlier bars set ftshare_pattern.include_context=true. '
   + 'Use native chart tools, never request Chrome access. '

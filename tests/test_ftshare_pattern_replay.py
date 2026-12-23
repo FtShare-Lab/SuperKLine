@@ -207,3 +207,32 @@ def test_context_retains_all_bars_and_highlights_only_inclusive_source_window():
     assert len(points) == len({p["id"] for p in points}) == 5
     assert all(p["ftshare_layer"] == {"name": record["pattern"], "highlight": highlight,
                                       "guides": record["guides"]} for p in points)
+
+
+def test_codex_replay_matches_dsh_commands_and_reports_partial_without_guessing():
+    import codex_server
+
+    rows, record = sample_replay()
+    record.update(pattern="突破缺口", include_context=True, start_time=record["key_points"][3]["time"],
+                  guides=[{"price": 10.4, "color": "green"}])
+    record["key_points"] = record["key_points"][2:7]
+    del rows[4]
+    expected, publisher = import_sample(rows, record, legacy=False, indicators=[])
+    args = dict(rows=rows, symbol="600001.XSHG", interval="minute", limit=2, indicators=[],
+                ftshare_pattern=FtSharePattern.model_validate(record))
+    with patch.object(codex_server, "IS_CLI", False), patch.object(codex_server, "record_usage"):
+        for compact in (True, False):
+            result = asyncio.run(codex_server.analyze_kline_rows_tool(**args, compact=compact))
+            data = result.structuredContent
+            assert not result.isError and data["chart_ready"] and data["count"] == len(rows)
+            assert data["shape_import"] == expected["shape_import"]
+            assert data["shape_import"]["status"] == "partial"
+            chart = data["chart_payload"] if compact else data
+            assert chart["interval_value"] == data["interval_value"] == 15
+            for key in ("display_window", "range_key", "chartCommands"):
+                assert chart[key] == publisher.call_args.args[0][key]
+        with patch.object(codex_server.STORE, "create") as store:
+            for override in ({"adjust": "qfq"}, {"interval": "day"}, {"symbol": "000002.XSHE"}):
+                invalid = asyncio.run(codex_server.analyze_kline_rows_tool(**{**args, **override}))
+                assert invalid.isError and not invalid.structuredContent.get("chart_ready")
+            store.assert_not_called()

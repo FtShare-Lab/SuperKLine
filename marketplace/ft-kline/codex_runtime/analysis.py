@@ -14,6 +14,7 @@ from core.indicator_snapshot import indicator_last
 from core.symbol_identity import resolve_identity
 from tools.calc import AVAILABLE_METRICS, run_calc_metrics
 from tools.draw import draw_kline
+from tools.ftshare_pattern_replay import FtSharePattern, add_pattern_annotations, resolve_pattern
 from tools.fetch import _canonical_market_symbol, fetch_candles, search_symbols
 
 SUPPORTED_INTERVALS = ("minute", "day", "week", "month", "quarter", "year")
@@ -86,10 +87,18 @@ def analyze_rows(rows: list[dict[str, Any]], *, symbol: str, name: str | None, i
                  mark_support_resistance: bool, ma_periods: list[int] | None, rsi_period: int,
                  boll_period: int, boll_std: float, volume_ma: int, atr_period: int,
                  data_source: str | None, data_source_url: str | None = None,
-                 security_workspace: dict[str, Any] | None = None, compact: bool = False) -> dict[str, Any]:
-    normalized = validate_rows(rows, min_len=2)
-    selected = normalized[-max(2, min(int(limit), 4000)):]
-    active, unknown = ([], []) if compact and not indicators else normalized_indicators(indicators)
+                 security_workspace: dict[str, Any] | None = None, compact: bool = False,
+                 ftshare_pattern: FtSharePattern | None = None) -> dict[str, Any]:
+    replay = None
+    if ftshare_pattern is not None:
+        selected, replay = resolve_pattern(ftshare_pattern, rows, symbol, interval=interval, adjust=adjust)
+        fetched_count = len(rows)
+    else:
+        normalized = validate_rows(rows, min_len=2)
+        selected = normalized[-max(2, min(int(limit), 4000)):]
+        fetched_count = len(normalized)
+    plain = (compact and not indicators) or (replay is not None and indicators == [])
+    active, unknown = ([], []) if plain else normalized_indicators(indicators)
     periods = normalized_ma_periods(ma_periods)
     requested_metrics = [str(value).lower() for value in metrics] if metrics is not None else ([] if compact else ["rsi"])
     if mark_support_resistance and "support_resistance" not in requested_metrics: requested_metrics.append("support_resistance")
@@ -102,12 +111,15 @@ def analyze_rows(rows: list[dict[str, Any]], *, symbol: str, name: str | None, i
                          data_source=source, data_source_url=data_source_url, interval=interval, boll_period=boll_period,
                          boll_std=boll_std, volume_ma=volume_ma, rsi_period=rsi_period, atr_period=atr_period)
     payload["adjust"] = adjust
+    if replay is not None and ftshare_pattern is not None:
+        payload = add_pattern_annotations(payload, replay, ftshare_pattern)
     previous, latest = float(selected[-2]["close"]), dict(selected[-1])
     latest["change"] = round(float(latest["close"]) - previous, 6)
     latest["change_pct"] = round((float(latest["close"]) / previous - 1) * 100, 4) if previous else None
     return {"ok": True, "workflow": "codex_analyze_chart", "provider_mode": "external", "symbol": symbol,
             "name": name or symbol, "interval": interval, "adjust": adjust, "source": source, "status": "provided",
-            "count": len(selected), "fetched_count": len(normalized), "freshness": "provided_by_caller",
+            "count": len(selected), "fetched_count": fetched_count, "freshness": "provided_by_caller",
+            **({"interval_value": 15, "shape_import": replay} if replay is not None else {}),
             "latest": latest, "indicator_last": indicator_last(selected, active, ma_periods=periods, rsi_period=rsi_period,
             boll_period=boll_period, boll_std=boll_std, volume_ma=volume_ma, atr_period=atr_period), "metrics": metric_data,
             "chart": {"type": "kline", "interval": interval, "rows": selected, "indicators": active,
