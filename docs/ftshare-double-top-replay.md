@@ -6,6 +6,8 @@
 2. 在 `rows` 中传入同一标的的不复权完整 15 分钟 OHLCV。每根均须带真实开盘和收盘时间，可使用 `open_time` 和 `time`，单位为 Unix 秒。
 3. 将形态记录作为 `ftshare_pattern` 传入。使用 `pattern`、`stock_code`、`start_time`、`end_time` 和 `key_points`，并显式设置 `time_basis` 为 `bar_open`。时间写为北京时间的 `YYYY-MM-DD HH:MM`。可在 `horizontal_levels` 里提供已核实的 `label` 和 `price`，用于参考水平线。旧的 `ftshare_double_top` 和可选的 `neckline_price` 仍可用于双重顶。每次调用只选一种输入形式。
 
+需要对照原图时，在 `ftshare_pattern` 中设置 `include_context: true` 保留全部输入 K 线，外层传 `indicators: []` 隐藏默认指标。蓝色阴影只覆盖形态范围，`shape_import.highlight` 返回首尾 K 线的收盘时间戳。蓝点定位原始价位，文字框和引线随视口布局。若有原图的水平虚线价位，可用 `guides` 显式传入最多 32 项，每项包含正数 `price` 及 `color`（`red` 或 `green`）。这是插件的可选绘图参数。请把读图估算值和 FtShare 原始字段分开记录。未提供时不会推测虚线。
+
 图表按实际开盘时间寻找关键点对应的 K 线，再使用同一根 K 线的实际收盘时间绘制文字标注。每条标注保留自己的点位和显示名。形态起止是估算的显示范围，图表显示与范围重叠的完整 K 线，包含在 `end_time` 开盘的那根。已核对的关键点可扩展范围。只选到一根时会补一根相邻 K 线用于图表分析。回放窗口替代最近 K 线的 `limit`。相同输入生成相同的图形标识。
 
 图表按接口给出的时间、价格和文字绘制关键点。即使价格与当根 OHLC 均不同，也按原价绘制，`shape_import.warnings` 中用从零开始的 `index` 记录该点。回执的 `anchors` 列出已定位点，`unresolved` 列出缺少对应 K 线的点。部分时间缺失时，可定位的点仍会显示，并返回 `partial`。实际显示窗口见 `shape_import.display_window`。只有 `chart_ready` 为真时才有可供宿主打开的图表快照。

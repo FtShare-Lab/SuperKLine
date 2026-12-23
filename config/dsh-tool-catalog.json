@@ -1002,6 +1002,29 @@
             "title": "FtShareDoubleTop",
             "type": "object"
           },
+          "FtShareGuide": {
+            "properties": {
+              "color": {
+                "enum": [
+                  "red",
+                  "green"
+                ],
+                "title": "Color",
+                "type": "string"
+              },
+              "price": {
+                "exclusiveMinimum": 0,
+                "title": "Price",
+                "type": "number"
+              }
+            },
+            "required": [
+              "price",
+              "color"
+            ],
+            "title": "FtShareGuide",
+            "type": "object"
+          },
           "FtShareHorizontalLevel": {
             "properties": {
               "label": {
@@ -1057,6 +1080,15 @@
                 "title": "End Time",
                 "type": "string"
               },
+              "guides": {
+                "description": "Explicit dashed price guides from the reference chart",
+                "items": {
+                  "$ref": "#/$defs/FtShareGuide"
+                },
+                "maxItems": 32,
+                "title": "Guides",
+                "type": "array"
+              },
               "horizontal_levels": {
                 "description": "Explicit, caller-confirmed reference prices",
                 "items": {
@@ -1065,6 +1097,12 @@
                 "maxItems": 8,
                 "title": "Horizontal Levels",
                 "type": "array"
+              },
+              "include_context": {
+                "default": false,
+                "description": "Keep all supplied candles outside the highlighted pattern too",
+                "title": "Include Context",
+                "type": "boolean"
               },
               "key_points": {
                 "items": {

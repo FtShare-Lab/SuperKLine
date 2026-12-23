@@ -44,7 +44,14 @@ class FtShareHorizontalLevel(BaseModel):
     price: float = Field(gt=0, allow_inf_nan=False, strict=True)
 
 
+class FtShareGuide(BaseModel):
+    price: float = Field(gt=0, allow_inf_nan=False, strict=True)
+    color: Literal["red", "green"]
+
+
 class FtSharePattern(FtShareReplayRecord):
+    include_context: bool = Field(default=False, description="Keep all supplied candles outside the highlighted pattern too")
+    guides: list[FtShareGuide] = Field(default_factory=list, max_length=32, description="Explicit dashed price guides from the reference chart")
     pattern: Literal[
         "V形底", "W底", "三重底", "三重顶", "上升三角形", "上升旗形", "上升楔形",
         "下降三角形", "下降旗形", "下降楔形", "双重顶", "圆弧底", "圆弧顶", "头肩底",
@@ -94,13 +101,17 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
     first = min(start, *(anchor["bar_open"] for anchor in anchors))
     last = max(end, *(anchor["bar_open"] for anchor in anchors))
     selected = [bar for bar in candles if bar["time"] > first and bar["open_time"] <= last]
+    if isinstance(record, FtSharePattern) and record.include_context:
+        selected = candles
     if len(selected) == 1:
         # Chart analysis needs two bars. Prefer preceding context if available.
         context_start = max(0, candles.index(selected[0]) - 1)
         selected = candles[context_start:context_start + 2]
     first_local = datetime.fromtimestamp(selected[0]["open_time"], EXCHANGE_ZONE)
     last_local = datetime.fromtimestamp(selected[-1]["time"], EXCHANGE_ZONE)
+    span = [bar["time"] for bar in selected if bar["time"] > start and bar["open_time"] <= end]
     return selected, {
+        "highlight": {"first": span[0], "last": span[-1]} if span else None,
         "pattern": record.pattern,
         "status": "partial" if unresolved else "complete",
         "time_basis": "bar_open",
@@ -126,11 +137,20 @@ def add_pattern_annotations(payload: dict, replay: dict, record: FtSharePattern 
     }
     shape_key = LEGACY_SHAPE_KEYS.get(record.pattern, record.pattern)
     request = f'ftshare-{shape_key}:{payload["symbol"]}:{replay["shape_start"]}:{replay["shape_end"]}'
+    annotation_ids = set()
     for point in replay["anchors"]:
-        result, _ = edit_annotation(
+        result, created = edit_annotation(
             result, "create", kind="text_annotation", anchor_time=str(point["bar_close"]),
             anchor_price=point["price"], text=point["label"], request_id=f'{request}:{point["index"]}',
         )
+        annotation_ids.add(created["id"])
+    if isinstance(record, FtSharePattern):
+        # Keep the visual layer tied to its annotations across redraws and deletion.
+        layer = {"name": record.pattern, "highlight": replay["highlight"],
+                 "guides": [guide.model_dump() for guide in record.guides]}
+        for command in result["chartCommands"]:
+            if command.get("id") in annotation_ids:
+                command["ftshare_layer"] = layer
     if isinstance(record, FtShareDoubleTop) and record.neckline_price is not None:
         result, _ = edit_horizontal_line(
             result, "create", price=record.neckline_price, name="颈线", request_id=f"{request}:neckline",

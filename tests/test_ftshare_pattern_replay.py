@@ -190,3 +190,18 @@ def test_replay_rejects_both_input_forms_in_one_call():
         ))
     assert result.structuredContent["error"] == "conflicting_pattern_inputs"
     publish.assert_not_called()
+
+
+def test_context_retains_all_bars_and_highlights_only_inclusive_source_window():
+    rows, record = sample_replay()
+    record.update(pattern="下降三角形", include_context=True, start_time=record["key_points"][3]["time"],
+                  end_time=record["key_points"][7]["time"], guides=[{"price": 10.4, "color": "green"}])
+    record["key_points"] = record["key_points"][3:8]
+    result, publish = import_sample(rows, record, legacy=False)
+    assert result["count"] == len(rows)
+    highlight = {"first": rows[3]["time"], "last": rows[7]["time"]}
+    assert result["shape_import"]["highlight"] == highlight
+    points = [c for c in publish.call_args.args[0]["chartCommands"] if c["type"] == "DRAW_AGENT_ANNOTATION"]
+    assert len(points) == len({p["id"] for p in points}) == 5
+    assert all(p["ftshare_layer"] == {"name": record["pattern"], "highlight": highlight,
+                                      "guides": record["guides"]} for p in points)

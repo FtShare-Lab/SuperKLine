@@ -25,3 +25,21 @@ test('latest-candle annotation uses the drawable pane edge, not the wider chart 
   assert.equal(middle.attrs.x,125)
   assert.equal(middle.attrs.align,'left')
 })
+
+test('FtShare window includes both half bars and renders only supplied price guides',()=>{
+  const html=readFileSync(new URL('../view/kline.html',import.meta.url),'utf8')
+  let template:any
+  runInNewContext(html.slice(html.indexOf('function registerOverlays('),html.indexOf('function initChart('))+';registerOverlays()',{
+    overlaysRegistered:false,window:{klinecharts:{registerOverlay:(overlay:any)=>{
+      if(overlay.name==='ftvFtShareWindow'){template=overlay;throw Error('captured')}
+    }}},console:{warn(){}},currentTheme:()=> 'dark',kchart:{getBarSpace:()=>10},document:{getElementById:()=>null},
+  })
+  const overlay={extendData:{name:'下降三角形',highlight:{first:1,last:2},guides:[{color:'red',price:12}]}}
+  const figures=template.createPointFigures({overlay,coordinates:[{x:105},{x:175},{y:64}],bounding:{width:300,height:200}})
+  assert.equal(figures.length,3)
+  assert.equal(figures[0].attrs.x,100)
+  assert.equal(figures[0].attrs.width,80)
+  assert.equal(figures[1].attrs.text,overlay.extendData.name)
+  assert.equal(figures[2].attrs.coordinates[0].y,64)
+  assert.equal(figures[2].styles.style,'dashed')
+})
