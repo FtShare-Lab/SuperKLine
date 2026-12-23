@@ -31,7 +31,7 @@ class FtShareReplayRecord(BaseModel):
     time_basis: Literal["bar_open"] = Field(description="Time basis of the supplied key points")
     start_time: str = Field(description="Estimated display start in Asia/Shanghai, YYYY-MM-DD HH:MM")
     end_time: str = Field(description="Estimated inclusive display end in Asia/Shanghai, YYYY-MM-DD HH:MM")
-    key_points: list[FtShareKeyPoint] = Field(min_length=2, max_length=32)
+    key_points: list[FtShareKeyPoint] | None = Field(default=None, max_length=32)
 
 
 class FtShareDoubleTop(FtShareReplayRecord):
@@ -91,21 +91,27 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
     if start > end:
         raise ValueError("FtShare shape window end must be at or after its start")
     anchors, unresolved, warnings = [], [], []
-    for index, point in enumerate(record.key_points):
-        opened = _exchange_timestamp(point.time)
-        candle = by_open.get(opened)
+    for index, point in enumerate(record.key_points or []):
         anchor = {"index": index, **point.model_dump()}
+        try:
+            opened = _exchange_timestamp(point.time)
+        except ValueError:
+            unresolved.append({**anchor, "reason": "invalid_point_time"})
+            continue
+        candle = by_open.get(opened)
         if candle is None:
             unresolved.append({**anchor, "reason": "missing_bar_open"})
             continue
         anchors.append({**anchor, "bar_close": candle["time"], "bar_open": opened})
         if not any(isclose(point.price, candle[field], rel_tol=0, abs_tol=1e-8) for field in OHLC_FIELDS):
             warnings.append({"index": index, "reason": "price_not_in_bar_ohlc"})
-    if not anchors:
-        raise ValueError("No FtShare pattern points match the supplied 15-minute bars")
-    first = min(start, *(anchor["bar_open"] for anchor in anchors))
-    last = max(end, *(anchor["bar_open"] for anchor in anchors))
+    if not record.key_points:
+        warnings.append({"reason": "no_key_points"})
+    first = min([start, *(anchor["bar_open"] for anchor in anchors)])
+    last = max([end, *(anchor["bar_open"] for anchor in anchors)])
     selected = [bar for bar in candles if bar["time"] > first and bar["open_time"] <= last]
+    if not selected:
+        raise ValueError("Supplied 15-minute candles do not overlap the FtShare pattern window or any key point")
     if isinstance(record, FtSharePattern) and record.include_context:
         selected = candles
     if len(selected) == 1:
@@ -118,7 +124,7 @@ def resolve_pattern(record: FtSharePattern | FtShareDoubleTop, rows: list[dict],
     return selected, {
         "highlight": {"first": span[0], "last": span[-1]} if span else None,
         "pattern": record.pattern,
-        "status": "partial" if unresolved else "complete",
+        "status": "partial" if unresolved or not anchors else "complete",
         "time_basis": "bar_open",
         "shape_start": record.start_time,
         "shape_end": record.end_time,
@@ -149,10 +155,17 @@ def add_pattern_annotations(payload: dict, replay: dict, record: FtSharePattern 
             anchor_price=point["price"], text=point["label"], request_id=f'{request}:{point["index"]}',
         )
         annotation_ids.add(created["id"])
-    if isinstance(record, FtSharePattern):
+    if isinstance(record, FtSharePattern) or not annotation_ids:
         # Keep the visual layer tied to its annotations across redraws and deletion.
         layer = {"name": record.pattern, "highlight": replay["highlight"],
-                 "guides": [guide.model_dump() for guide in record.guides]}
+                 "guides": [guide.model_dump() for guide in getattr(record, "guides", [])]}
+        if replay["unresolved"]:
+            layer["unresolved_count"] = len(replay["unresolved"])
+        if not annotation_ids:
+            layer["point_status"] = "unmatched" if replay["unresolved"] else "not_provided"
+            result["chartCommands"] = [*result["chartCommands"], {
+                "type": "SET_FTSHARE_WINDOW", "interval": "minute", "ftshare_layer": layer,
+            }]
         for command in result["chartCommands"]:
             if command.get("id") in annotation_ids:
                 command["ftshare_layer"] = layer

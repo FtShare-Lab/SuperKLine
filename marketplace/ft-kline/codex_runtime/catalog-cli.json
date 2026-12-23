@@ -471,13 +471,20 @@
                 "type": "boolean"
               },
               "key_points": {
-                "items": {
-                  "$ref": "#/$defs/FtShareKeyPoint"
-                },
-                "maxItems": 32,
-                "minItems": 2,
-                "title": "Key Points",
-                "type": "array"
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/FtShareKeyPoint"
+                    },
+                    "maxItems": 32,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Key Points"
               },
               "pattern": {
                 "enum": [
@@ -534,7 +541,6 @@
               "time_basis",
               "start_time",
               "end_time",
-              "key_points",
               "pattern"
             ],
             "title": "FtSharePattern",

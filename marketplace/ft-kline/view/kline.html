@@ -1724,6 +1724,7 @@
 </section>
 </div>
 <div class="source-handoff-status" id="sourceHandoffStatus" role="status" aria-live="polite" hidden><span id="sourceHandoffText"></span><button class="btn" type="button" id="sourceHandoffRetry" hidden>重新核对当前图</button></div>
+<div class="intelligence-note" id="ftsharePointNotice" role="status" hidden></div>
 <div class="chart-meta" id="chartMeta" aria-live="polite">
   <div class="chart-meta-row muted" id="chartMetaWindow" hidden></div>
   <div class="chart-meta-row" id="chartMetaCandle" hidden></div>
@@ -2921,7 +2922,7 @@ function rememberAnalysisCommands(payload) {
     if (cmd.type === "DRAW_AGENT_RECTANGLE") lastAgentRectangles.push(cmd);
     if (cmd.type === "DRAW_AGENT_FIBONACCI") lastAgentFibonacci.push(cmd);
     if (cmd.type === "DRAW_AGENT_POLYLINE") lastAgentPolylines.push(cmd);
-    if (cmd.type === "DRAW_AGENT_ANNOTATION") lastAgentAnnotations.push(cmd);
+    if (cmd.type === "DRAW_AGENT_ANNOTATION" || cmd.type === "SET_FTSHARE_WINDOW") lastAgentAnnotations.push(cmd);
     if (cmd.type === "DRAW_AGENT_SERIES_LINE") lastAgentSeriesLines.push(cmd);
     if (cmd.type === "DRAW_AGENT_PRICE_BAND") lastAgentPriceBands.push(cmd);
     if (cmd.type === "DRAW_AGENT_PRICE_STICKS") lastAgentPriceSticks.push(cmd);
@@ -9202,12 +9203,22 @@ function drawAgentAnnotationCommands(commands, strict = false) {
   kchart.removeOverlay({ groupId: "agentAnnotations" });
   ftshareWindowId = null;
   // One imported pattern per chart. Never infer reference prices from the key points.
-  const source = commands?.find(c => c?.type === "DRAW_AGENT_ANNOTATION" && c.interval === currentInterval && c.ftshare_layer);
+  const source = commands?.find(c => ["DRAW_AGENT_ANNOTATION", "SET_FTSHARE_WINDOW"].includes(c?.type) && c.interval === currentInterval && c.ftshare_layer);
+  const notice = typeof document !== "undefined" && document.getElementById("ftsharePointNotice");
+  if (notice) {
+    const layer = source?.ftshare_layer;
+    const missing = layer?.unresolved_count || 0;
+    notice.textContent = layer?.point_status === "not_provided"
+      ? workbenchCopy("FtShare 未提供关键点。", "FtShare supplied no key points.")
+      : missing ? workbenchCopy(`有 ${missing} 个关键点无法按时间定位到所提供的 K 线。`, `${missing} key point(s) could not be matched to the supplied candles by time.`) : "";
+    notice.hidden = !notice.textContent;
+  }
   if (source) {
     const { name, highlight, guides } = source.ftshare_layer;
     const first = highlight?.first ?? source.time, last = highlight?.last ?? source.time;
+    const value = source.price ?? currentCandles.find(row => row.time === first)?.close;
     const created = kchart.createOverlay({ name: "ftvFtShareWindow", lock: true, groupId: "agentAnnotations", paneId: "candle_pane",
-      points: [{timestamp:first * 1000, value:source.price}, {timestamp:last * 1000, value:source.price},
+      points: [{timestamp:first * 1000, value}, {timestamp:last * 1000, value},
         ...guides.map(g => ({timestamp:first * 1000, value:g.price}))],
       extendData: { name, highlight, guides },
     });

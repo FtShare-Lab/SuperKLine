@@ -236,3 +236,32 @@ def test_codex_replay_matches_dsh_commands_and_reports_partial_without_guessing(
                 invalid = asyncio.run(codex_server.analyze_kline_rows_tool(**{**args, **override}))
                 assert invalid.isError and not invalid.structuredContent.get("chart_ready")
             store.assert_not_called()
+
+
+def test_range_only_pattern_keeps_inclusive_bars_and_reports_why_no_points_were_drawn():
+    rows, record = sample_replay()
+    record.update(start_time=record["key_points"][2]["time"], end_time=record["key_points"][4]["time"])
+    for supplied in (None, [], [{"label": "点", "price": 10.5, "time": "2026-01-05 09:30"}]):
+        record["key_points"] = supplied
+        result, publish = import_sample(rows, record, legacy=False, indicators=[])
+        replay = result["shape_import"]
+        assert result["chart_ready"] and result["count"] == 3
+        assert replay["status"] == "partial" and replay["anchors"] == []
+        commands = publish.call_args.args[0]["chartCommands"]
+        assert not any(c["type"] == "DRAW_AGENT_ANNOTATION" for c in commands)
+        layer = next(c["ftshare_layer"] for c in commands if c["type"] == "SET_FTSHARE_WINDOW")
+        assert layer["highlight"] == {"first": rows[2]["time"], "last": rows[4]["time"]}
+        assert layer["point_status"] == ("unmatched" if supplied else "not_provided")
+        assert replay["unresolved"] if supplied else replay["warnings"] == [{"reason": "no_key_points"}]
+
+
+def test_single_key_point_and_empty_window():
+    rows, record = sample_replay()
+    record["key_points"] = record["key_points"][:1]
+    result, _ = import_sample(rows, record, legacy=False)
+    assert len(result["shape_import"]["anchors"]) == 1
+    record.update(start_time="2025-12-01 09:30", end_time="2025-12-02 15:00", include_context=True)
+    del record["key_points"]
+    rejected, publish = import_sample(rows, record, legacy=False)
+    assert not rejected["ok"]
+    publish.assert_not_called()
