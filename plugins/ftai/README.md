@@ -1,0 +1,24 @@
+# 超级K线助手 · Super K-Line
+
+免费行情数据。在 FtAi Desktop 右栏看 K 线、对比股票，让 AI 画线、撤销和重做。免费覆盖依公开源与账号权限而定。
+
+## 打开第一张图
+
+在对话标题栏点击 K 线图标，或输入 `/kline` 打开上证指数日 K。也可以直接说「用超级K线助手打开贵州茅台日 K，在最新收盘价画一条水平线」。
+
+在图表顶部搜索股票或指数。输入 `/kline-line` 标出最新收盘价，用 `/kline-undo` 和 `/kline-redo` 撤销或重做。快捷命令无需模型额度，行情查询仍可能消耗 FtShare 额度。
+
+## 数据与权限
+
+- 插件通过 `ftshare.token` 使用当前 FtAi 账号的 FtShare 订阅。可以仅允许本次，无需另填 Key。也可在设置中单独登录或配置 API Key。
+- 行情查询会把证券代码、周期等查询条件发送给 FtShare 或所选数据源。可用范围和延迟以数据源为准。
+- 本机 Python 服务处理行情与图表请求。宿主授权令牌不会写入插件配置。插件本地配置与缓存位于 `~/.config/superkline-ftai/profile`，另行登录和手动保存的凭据请在卸载前从设置中清除。关闭图表前请自行留存重要标注。
+- 当前测试版需要本机已有 Python 3.11+ 和项目依赖，已在 macOS 的 FtAi Desktop 0.16.7 测试。
+
+[使用反馈](https://github.com/FtShare-Lab/SuperKLine/issues)
+
+## English
+
+Free market data for interactive charts in FtAi Desktop. Free coverage depends on public sources and account access. Click the chart icon in the conversation header or type `/kline`. Ask Super K-Line to open a daily chart and draw a line, then use `/kline-undo` or `/kline-redo`.
+
+The plugin uses `ftshare.token` for your FtShare subscription. Quotes may use your allowance. Query parameters go to the selected provider. The local Python service does not persist the host token. Clear separately saved credentials before uninstalling. This test build requires Python 3.11+ with project dependencies.

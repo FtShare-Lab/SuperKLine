@@ -496,9 +496,21 @@
   .settings-about-brand img { width: 36px; height: 36px; }
   .settings-about-brand strong { font-size: 14px; font-weight: 650; }
   .settings-about-brand span { display: block; color: var(--text-soft); font-size: 11px; }
-  .settings-hosts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
-  .settings-hosts span { padding: 2px 0; border: 0; border-radius: 5px; font-size: 11px; }
-  .settings-hosts [aria-current="true"] { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: transparent; color: var(--text); font-weight: 650; }
+  .settings-hosts {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr; gap: 6px; margin: 12px 0;
+  }
+  .settings-hosts span {
+    display: flex; align-items: center; justify-content: center; min-height: 32px;
+    padding: 5px 3px; box-sizing: border-box; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--bg-soft);
+    font-size: 11px; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
+  }
+  .settings-hosts [aria-current="true"] {
+    order: -1; color: var(--text); font-weight: 650;
+    background: color-mix(in srgb, var(--accent) 9%, var(--bg));
+    border-color: color-mix(in srgb, var(--accent) 54%, var(--border));
+  }
   .settings-about p { margin: 0; }
   .settings-popover .settings-section > .settings-info, .settings-popover .settings-section > .settings-help { padding: 0; border: 0; background: transparent; }
   .settings-popover .settings-section > * + * { margin-top: 14px; }
@@ -1375,7 +1387,7 @@
           <div class="settings-about">
             <div class="settings-about-brand"><img src="__KLINE_ICON_DATA__" alt="" /><div><strong data-i18n="productName">超级K线助手</strong><span data-i18n="welcomeFreeData">免费行情数据</span></div></div>
             <p data-i18n="overviewIntro" data-settings-copy="overviewIntro">打开日 K、对比股票，让 AI 画线，随时修改或撤销。</p>
-            <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span><span id="settingsWorkBuddyHost">WorkBuddy</span></div>
+            <div class="settings-hosts" aria-label="支持的应用" id="settingsHosts"><span id="settingsHarnessHost">DeepSeek Harness</span><span id="settingsCodexHost">Codex Desktop</span><span id="settingsWorkBuddyHost">WorkBuddy</span><span id="settingsFtAiHost">FtAi Desktop</span></div>
             <p class="settings-info-hint" data-i18n="overviewCoverage">免费覆盖依公开源、接口与账号权限而定。</p>
           </div>
           <div class="settings-info">

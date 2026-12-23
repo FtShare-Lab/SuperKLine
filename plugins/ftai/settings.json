@@ -1,0 +1,76 @@
+{
+  "overviewIntro": [
+    "在 FtAi Desktop 右栏看行情、对比股票，用对话画线和撤销。",
+    "View charts, compare stocks and draw in the FtAi Desktop side panel."
+  ],
+  "overviewStart": [
+    "输入 /kline 打开上证指数日 K，或在图表顶部搜索股票。",
+    "Type /kline for the Shanghai Composite daily chart or search above the chart."
+  ],
+  "overviewStepOne": [
+    "在 FtAi 对话中说「用 Super K-Line 打开贵州茅台日 K」。",
+    "Ask FtAi to open the daily chart for AAPL.US with Super K-Line."
+  ],
+  "overviewCapabilityThree": [
+    "在对话中画水平线、趋势线，支持撤销和重做。",
+    "Draw horizontal and trend lines in chat, with undo and redo."
+  ],
+  "helpStepOne": [
+    "在对话中输入 /kline 打开右栏，用搜索框切换股票。",
+    "Type /kline to open the side panel, then search for a stock."
+  ],
+  "helpStepTwo": [
+    "输入 /kline-line 在最新收盘价画线。也可以让 FtAi 按指定价格画线。",
+    "Use /kline-line at the latest close or ask FtAi to draw at a specific price."
+  ],
+  "helpStepFour": [
+    "用 /kline-undo 撤销，/kline-redo 重做。快捷命令无需模型额度。",
+    "Use /kline-undo and /kline-redo without using model credits."
+  ],
+  "localDataDescription": [
+    "自选和偏好可导出备份。对话画线记录仅保留在当前图表中。",
+    "Export watchlists and preferences for backup. Chat drawings stay in the current chart."
+  ],
+  "hostPending": ["FtShare · 待授权", "FtShare · Awaiting permission"],
+  "sourceIntro": [
+    "默认使用 FtAi 当前账号的 FtShare 订阅。分钟行情、资讯等取决于账号权限。",
+    "Uses your FtAi account’s FtShare subscription. Intraday and news coverage depend on access."
+  ],
+  "sourceAutoloadTitle": ["使用 FtAi 当前账号", "Use the current FtAi account"],
+  "sourceAutoload": [
+    "查询行情时按提示授权，无需另填 Key。选择「仅允许本次」后，下次请求可能再次询问。",
+    "Approve access when prompted. No separate key is required. One-time access may prompt again."
+  ],
+  "ftshareConfigNote": [
+    "手动配置的 Key 或单独登录的账号优先使用。清除后恢复使用 FtAi 当前账号。",
+    "A manual key or separate sign-in takes priority. Clear it to return to the current FtAi account."
+  ],
+  "ftshareConnectSteps": [
+    "如需使用其他账号，可单独登录或填写 API Key。",
+    "To use another account, sign in separately or enter an API key."
+  ],
+  "ftaiLogin": ["单独登录 FtShare", "Sign in to FtShare separately"],
+  "runtimeHostAuthHint": [
+    "请在 FtAi Desktop 登录后重新打开插件。",
+    "Sign in to FtAi Desktop and reopen the plugin."
+  ],
+  "updateDescription": [
+    "请在 FtAi Desktop 的「插件」中管理本地测试版。更新时安装新的 FtAi 适配包。",
+    "Manage this local build in FtAi Desktop Plugins. Install a newer FtAi package to update."
+  ],
+  "welcomeConnectTitle": ["使用 FtAi 自带的 FtShare 行情", "Use FtShare through FtAi Desktop"],
+  "welcomeConnectDetail": [
+    "查询时按提示授权即可，无需再次登录或填写 Key。",
+    "Approve the request when prompted. No extra login or key is required."
+  ],
+  "welcomeLater": ["返回图表", "Back to chart"],
+  "welcomeSkipHint": ["也可以在设置中更换数据源。", "Manage data sources in Settings."],
+  "welcomeRuntimeRequirement": [
+    "本地测试版使用本机 Python 服务。",
+    "This build uses a local Python service."
+  ],
+  "runtimeReadyHint": [
+    "FtAi Desktop 已连接本机图表服务。",
+    "FtAi Desktop is connected to the local chart service."
+  ]
+}

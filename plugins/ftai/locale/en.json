@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "title": "Super K-Line",
+    "description": "Free market data. View charts, compare stocks and draw or undo in chat. Free coverage depends on public sources and account access."
+  },
+  "openPanel": "Open chart sidebar",
+  "panelUnavailable": "Open a conversation before opening the chart sidebar.",
+  "open": "Open the Shanghai Composite daily chart",
+  "horizontal": "Draw a line at the latest close",
+  "undo": "Undo the last drawing",
+  "redo": "Redo the drawing"
+}
