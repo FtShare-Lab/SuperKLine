@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from socketserver import TCPServer
 import secrets
 import sys
 import threading
@@ -169,6 +170,14 @@ def access_token():
         raise RuntimeError("FtAi sign-in unavailable. Check the network or sign in again.") from None
 
 
+class _LoopbackServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer resolves the hostname on bind. Reverse DNS can stall
+        # before browser launch, and our redirect always uses numeric IPv4.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+
 class _Callback(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # Never log a callback URL or a code.
@@ -202,7 +211,7 @@ class _Callback(BaseHTTPRequestHandler):
 def _authorize(cancel, *, switching: bool):
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
-    with ThreadingHTTPServer(("127.0.0.1", 0), _Callback) as server:
+    with _LoopbackServer(("127.0.0.1", 0), _Callback) as server:
         server.host = f"127.0.0.1:{server.server_port}"
         server.state = secrets.token_urlsafe(32)
         server.done, server.guard, server.timeout = threading.Event(), threading.Lock(), 0.3

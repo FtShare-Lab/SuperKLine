@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
+import socket
 import threading
 import time
 from types import SimpleNamespace
@@ -76,31 +77,47 @@ def test_browser_callback_pkce_no_credentials_in_status(vault, monkeypatch, oper
         assert base64.urlsafe_b64encode(digest).decode().rstrip("=") == params["code_challenge"][0]
         return response(**record(), expires_in=7200, token_type="Bearer")
 
+    opened = threading.Event()
+    workers = []
+    login = auth._login
+
+    def tracked_login(*args):
+        workers.append(threading.current_thread())
+        login(*args)
+
     def browser(url):
-        assert url.startswith(auth.ISSUER + "/oauth2/authorize?")
         params.update(parse_qs(urlsplit(url).query))
+        params["endpoint"] = url.split("?")[0]
+        opened.set()
+        return True
+
+    # A numeric loopback redirect must work without a DNS resolver.
+    monkeypatch.setattr(socket, "getfqdn", lambda *_: pytest.fail("Unexpected reverse DNS"))
+    monkeypatch.setattr(auth, "_post", post)
+    monkeypatch.setattr(auth, "_login", tracked_login)
+    monkeypatch.setattr(auth.webbrowser, "open", browser)
+    assert auth.action(operation)["phase"] == "pending"
+    try:
+        assert opened.wait(5), "OAuth browser did not open"
+        assert params["endpoint"] == auth.ISSUER + "/oauth2/authorize"
+        assert params["prompt"] == [expected_prompt]
         assert params["code_challenge_method"] == ["S256"]
         target = params["redirect_uri"][0]
         assert target.startswith("http://127.0.0.1:")
-        def callback():
-            with requests.Session() as c:
-                c.trust_env = False
-                for state, issuer, status in [("wrong", auth.ISSUER, 400),
-                                               (params["state"][0], "https://example.org", 400),
-                                               (params["state"][0], auth.ISSUER, 200)]:
-                    q = urlencode(dict(code="test-code", state=state, iss=issuer))
-                    assert c.get(target+"?"+q, timeout=3).status_code == status
-        threading.Thread(target=callback, daemon=True).start()
-        return True
-
-    monkeypatch.setattr(auth, "_post", post)
-    monkeypatch.setattr(auth.webbrowser, "open", browser)
-    assert auth.action(operation)["phase"] == "pending"
-    for _ in range(150):
-        if auth.status()["phase"] != "pending":
-            break
-        time.sleep(.03)
-    assert params["prompt"] == [expected_prompt]
+        with requests.Session() as c:
+            c.trust_env = False
+            for state, issuer, status in [("wrong", auth.ISSUER, 400),
+                                          (params["state"][0], "https://example.org", 400),
+                                          (params["state"][0], auth.ISSUER, 200)]:
+                q = urlencode(dict(code="test-code", state=state, iss=issuer))
+                assert c.get(target+"?"+q, timeout=3).status_code == status
+        workers[0].join(5)
+        assert not workers[0].is_alive()
+    finally:
+        if auth._pending is not None:
+            auth.action("cancel")
+            if workers:
+                workers[0].join(5)
     assert auth.action("status") == dict(ok=True, connected=True, persistent=True, phase="idle")
     assert auth.access_token() == "fake-access"
     assert "fake-" not in json.dumps(fetch.ftshare_status())

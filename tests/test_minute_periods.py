@@ -55,6 +55,8 @@ def test_historical_end_pins_the_provider_and_candle_cache(monkeypatch):
     from tools import fetch
 
     requested = []
+    events = []
+    monkeypatch.setattr(fetch, "record_usage", events.append)
     source = {day: bars(stamp(day, 9, 30), 15, 8) + bars(stamp(day, 13, 0), 15, 8) for day in (17, 18, 22)}
 
     def history(_market, *, until_ts_millis, since_ts_millis, **_kwargs):
@@ -79,5 +81,8 @@ def test_historical_end_pins_the_provider_and_candle_cache(monkeypatch):
         assert [row["time"] for row in result["rows"]] == [row["time"] for row in source[day]]
     latest = fetch.fetch_candles("300097.XSHE", **options)
     assert latest["ok"] and latest["rows"][-1]["time"] == stamp(22, 15, 0)
+    # Pinned history and the latest 15m chart use history permission.
+    # A cache hit must not count as another provider request.
+    assert events == ["history"] * 3
     assert requested == [stamp(day, 15, 0) * 1000 for day in (18, 17, 22)]
     assert fetch.fetch_candles("300097.XSHE", history_end_date="2026-02-30", **options)["error"] == "invalid_history_end_date"
