@@ -88,3 +88,10 @@ test('mixed host histories still order charts by their invocation, not their com
     callEvent('A', 1), callEvent('B', 2), modernResultEvent('B', b, 3), resultEvent('A', a, 4),
   ]), {session:b, order:2})
 })
+
+test('staged FtShare JSON opens only the chart returned by a successful plugin call', () => {
+  const call = {name:'mcp__dsh_kline__import_ftshare_chart'}
+  assert.equal(latestChart([result(a, 1, {call})])?.session, a)
+  assert.equal(latestChart([result(a, 1, {call, isError:true})]), undefined)
+  assert.equal(latestChart([result(a, 1, {call:{name:'other__import_ftshare_chart'}})]), undefined)
+})

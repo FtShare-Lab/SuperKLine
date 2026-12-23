@@ -51,7 +51,7 @@ test('a new annotated import is discoverable before mount and stays distinct fro
     await broker.publish(publication())
     for(const prompt of [before,broker.prompt(assembly('A'))]){
       assert.match(prompt,/analyze_kline_rows once/)
-      assert.match(prompt,/Code Mode.*Never retype rows/)
+      assert.match(prompt,/import_ftshare_chart.*Never retype rows/)
       assert.match(prompt,/ftshare_pattern in that call, without a live view/)
       assert.match(prompt,/Keep the input interval/)
       assert.match(prompt,/ftshare_pattern\.include_context=true/)

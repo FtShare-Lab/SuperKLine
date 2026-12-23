@@ -234,6 +234,14 @@ DSH 中安装了 FtShare 设置插件时，宿主会把设置里的 Key 发布�
 
 FtShare 只是默认适配器，不是分析引擎的前提。调用方可以把自己的标准 OHLCV 数据交给 `analyze_kline_rows`，继续使用指标、关键点位、图表和工作台。接入说明见 [数据源适配指南](provider-adaptation.md)。
 
+### 导入含 FtShare 形态的行情
+
+在 DSH Desktop 里可以直接说「帮我把这份文件里的跳空画出来，前几天也留着」，并指定自己的图表 JSON 文件。宿主有文件权限时，可以将原文件复制到 `~/SuperKLine/imports/`，用未占用的文件名调用 `import_ftshare_chart`。工具只接受该目录内的普通 JSON 文件名，拒绝目录路径和链接，最大 4 MiB。副本保留在本地，使用完可自行清理。请只放行情和标注，勿放凭据。
+
+文件是一个图表输入对象，需要 `symbol`（带交易所后缀）、`interval="minute"`、`adjust="none"`、`rows` 和 `ftshare_pattern`。每根不复权 15 分钟行情提供 `open_time`、`time`（开盘和收盘的 Unix 秒）、`open`、`high`、`low`、`close`、`volume`，按时间严格递增，共 2 至 4000 根。形态对象包含 `stock_code`、`pattern`、`time_basis="bar_open"`、`start_time`、`end_time` 和 `key_points`，时间按上海时区的开盘时间解释，包含结束那根。只有形态记录时仍需取得对应的行情。
+
+DSH、Codex 和 WorkBuddy 已有结构化行情时，可直接将上述对象传给 `analyze_kline_rows`。设置 `ftshare_pattern.include_context=true` 保留区间外行情，`indicators=[]` 隐藏默认指标。检查 `count`、`shape_import.status` 和 `unresolved`。Codex CLI 仅返回分析结果，不显示交互画布。
+
 ### 由宿主提供 Python 运行环境
 
 普通安装默认使用 `DSH_KLINE_RUNTIME_MODE=auto`，沿用现有的 Python/venv 选择和依赖准备流程。桌面应用、容器等宿主可在启动 DSH 前设置：
