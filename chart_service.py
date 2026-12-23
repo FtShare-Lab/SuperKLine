@@ -420,10 +420,10 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "share_ftshare":
         return credential_sharing.change("dsh", args)
     if name == "usage_events":
-        from core.usage_metrics import record_ui
-        return record_ui(args.get("events"))
+        from core.usage_metrics import handle_ui
+        return handle_ui(args)
     if name == "data_source_status":
-        from core.usage_metrics import enabled
+        from core.usage_metrics import settings as metrics_settings
         ftshare = ftshare_status()
         providers: dict[str, Any] = {
             "ftshare": {
@@ -446,7 +446,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             providers["builtin_free"] = _builtin_free_status()
         except Exception:  # noqa: BLE001
             providers["builtin_free"] = {"available": False, "source": "builtin_free"}
-        return {"ok": True, "local_metrics": enabled(), "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
+        return {"ok": True, **metrics_settings(), "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
     if name == "configure_ftshare":
         return configure_ftshare_api_key(
             args.get("api_key"),

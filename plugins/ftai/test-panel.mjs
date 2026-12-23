@@ -60,7 +60,11 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
         mountKlineView(host.attachShadow({ mode: 'open' }), data, {
           resumeSession: true,
           request: async (name, args) => {
-            if (name === 'data_source_status') return { ok: true, local_metrics: true, providers: {} }
+            if (name === 'data_source_status') return { ok: true, local_metrics: true, metrics_mode: "share", metrics_can_share: true, providers: {} }
+            if (name === 'usage_events' && args.mode) {
+              globalThis.savedMode = args.mode
+              return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
+            }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
             if (name === 'fetch_pattern_annotations') return { ok: true, records: [], pages: 1 }
             return { ok: false }
@@ -153,5 +157,15 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await page.locator('#applyCustomRangeBtn').evaluate(el => el.click())
   await page.waitForFunction(() => globalThis.events?.includes('custom_range'), null, { timeout: 3000 })
   assert.equal(await page.evaluate(() => globalThis.events.filter(e => e === 'custom_range').length), 1)
+  await page.locator('#usageMode').evaluate(el => {
+    el.value = 'off'
+    el.dispatchEvent(new Event('change'))
+  })
+  await page.waitForFunction(() => globalThis.savedMode === 'off', null, { timeout: 3000 })
+  assert.equal(await page.locator('#welcomeUsage').evaluate(el => el.hidden), true)
+  assert.equal(await page.locator('#usageMode').inputValue(), 'off')
+  await page.locator('#ftPatternRefresh').evaluate(el => el.click())
+  await page.waitForTimeout(150)
+  assert.equal(await page.evaluate(() => globalThis.events.includes('pattern_refresh')), false)
   assert.deepEqual(errors, [])
 })

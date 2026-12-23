@@ -1,4 +1,4 @@
-"""Opt-in local preview. No network, identifiers, query payloads or raw errors."""
+"""Host-scoped daily counts. Only fixed event keys and integer totals are retained."""
 from __future__ import annotations
 
 import json
@@ -56,8 +56,47 @@ def _read(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
+def private_root():
+    root = _root()
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if root.is_symlink() or (os.name == "posix" and
+            (root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077)):
+        raise PermissionError()
+    return root
+
+
+def sharing_available():
+    if os.getenv("SUPERKLINE_METRICS", "share") != "share" or os.getenv("CI"):
+        return False
+    from core.usage_upload import ENDPOINT
+    return ENDPOINT.startswith("https://")
+
+
+def mode():
+    try:
+        policy = os.getenv("SUPERKLINE_METRICS", "share")
+        if policy not in ("local", "share") or (os.getenv("CI") and policy != "local"):
+            return "off"
+        path = _root() / (host() + ".mode")
+        choice = _read(path) if path.exists() else policy
+        if choice == "share":
+            return "share" if sharing_available() else "local"
+        return "local" if choice == "local" else "off"
+    except Exception:
+        return "off"
+
+
 def enabled():
-    return os.getenv("SUPERKLINE_METRICS") == "local"
+    return mode() != "off"
+
+
+def settings():
+    choice = mode()
+    policy = os.getenv("SUPERKLINE_METRICS", "share")
+    return {"local_metrics": choice != "off", "metrics_mode": choice,
+            "metrics_can_share": sharing_available(),
+            "metrics_locked": policy not in ("share", "local") or bool(os.getenv("CI"))}
+
 
 
 # Explicit versioned paths checked against FtShare's four-tier table on 2026-12-23.
@@ -171,6 +210,15 @@ def track_tool(category):
     return decorate
 
 
+def handle_ui(args):
+    if "mode" in args:
+        from core.usage_upload import configure
+        if set(args) != {"mode"} or settings()["metrics_locked"]:
+            return {"ok": False, "error": "invalid_mode"}
+        return configure(args["mode"])
+    return record_ui(args.get("events"))
+
+
 def record_ui(events):
     if not isinstance(events, list) or len(events) > 32 or not all(
             isinstance(e, str) and e in UI_EVENTS for e in events):
@@ -190,31 +238,30 @@ def _record(events):
         return
     try:
         from filelock import FileLock
-        from tempfile import NamedTemporaryFile
+        from core import usage_upload
 
-        root = _root()
-        root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if root.is_symlink() or (os.name == "posix" and
-                (root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077)):
-            return
+        root = private_root()
         path = root / (host() + ".json")
         with FileLock(str(path) + ".lock", timeout=0.1, poll_interval=0.01):
+            choice = mode()
+            if choice == "off":
+                return
             today = _today()
             first = (today - timedelta(days=29)).isoformat()
             data = {k: v for k, v in _read(path).items() if first <= k <= today.isoformat()}
             counts = data.setdefault(today.isoformat(), {})
+            batch = list(events)
             for event in events:
                 # First observation in retained history, across concurrent panels.
                 if event in ("chart_attempt", "chart_visible") and not any(
                         row.get(event) for row in data.values()):
-                    counts["first_" + event.removeprefix("chart_")] = 1
+                    first_event = "first_" + event.removeprefix("chart_")
+                    counts[first_event] = 1
+                    batch.append(first_event)
                 counts[event] = counts.get(event, 0) + 1
-            with NamedTemporaryFile("w", dir=root, delete=False) as tmp:
-                json.dump(data, tmp)
-            try:
-                os.replace(tmp.name, path)
-            finally:
-                Path(tmp.name).unlink(missing_ok=True)
+            usage_upload.atomic(path, data)
+            if choice == "share":
+                usage_upload.enqueue(root, host(), batch, today)
     except Exception:
         # Storage failures must never change a chart, login or data result.
         return

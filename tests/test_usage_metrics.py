@@ -13,9 +13,9 @@ def local(tmp_path, monkeypatch):
     return tmp_path / "data"
 
 
-def test_private_by_default(local, monkeypatch):
+def test_metrics_off(local, monkeypatch):
     metrics.record("arbitrary text")
-    monkeypatch.delenv("SUPERKLINE_METRICS")
+    monkeypatch.setenv("SUPERKLINE_METRICS", "off")
     metrics.record("chart")
     assert not local.exists()
 
@@ -54,7 +54,7 @@ def test_expiry_and_storage_failure(local, monkeypatch):
 
 
 def test_ui_bounded_opt_in_only_and_first_visible(local, monkeypatch):
-    monkeypatch.delenv("SUPERKLINE_METRICS")
+    monkeypatch.setenv("SUPERKLINE_METRICS", "off")
     metrics.record_ui(["pattern_query"])
     assert not local.exists()
     monkeypatch.setenv("SUPERKLINE_METRICS", "local")
@@ -164,3 +164,63 @@ def test_sdk_unknown_and_empty_do_not_imply_tiers(local):
         assert get(path, raw=True, raw_data=payload) is payload
     get("api/v5/market/data/stock-realtime-minute-kline", raw_data=[{"value": 1}])
     assert metrics.snapshot()["rows"][0]["counts"] == {"sdk_unknown": 2, "sdk_empty": 1, "sdk_data": 1}
+
+
+@pytest.fixture
+def shared(local, monkeypatch):
+    from core import usage_upload as upload
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("SUPERKLINE_METRICS")
+    monkeypatch.setattr(upload, "ENDPOINT", "https://example.invalid/v1/counts")
+    monkeypatch.setattr(upload, "schedule", lambda *a: None)
+    return upload
+
+
+def test_share_only_new_events_then_opt_out(shared, local, monkeypatch):
+    sent = []
+    monkeypatch.setattr(shared, "post", lambda key, body: sent.append((key, body)) or True)
+    assert metrics.handle_ui({"mode": "local"})["metrics_mode"] == "local"
+    metrics.record("draw")
+    assert not (local / "dsh.outbox").exists()
+    assert metrics.handle_ui({"mode": "share"})["ok"]
+    metrics.record("chart")
+    shared.flush(local, "dsh")
+    shared.flush(local, "dsh")
+    [(key, body)] = sent
+    assert len(key) == 64
+    assert body == {"schema": 2, "host": "dsh", "day": metrics._today().isoformat(),
+                    "revision": 1, "counts": {"chart": 1}, "d1": 0, "d7": 0}
+    metrics.record("draw")
+    assert metrics.handle_ui({"mode": "off"})["ok"]
+    metrics.record("draw")
+    shared.flush(local, "dsh")
+    assert len(sent) == 1 and not (local / "dsh.outbox").exists()
+    assert metrics.snapshot()["rows"][0]["counts"]["draw"] == 2
+    assert not metrics.handle_ui({"mode": "share", "events": ["chart"]})["ok"]
+
+
+def test_share_rotates_each_day_and_host(shared, local, monkeypatch):
+    reports = []
+    monkeypatch.setattr(shared, "post", lambda key, body: reports.append((key, body)) or True)
+    for offset in (0, 1, 7):
+        monkeypatch.setattr(metrics, "_today", lambda: date(2026, 12, 10) + timedelta(days=offset))
+        metrics.record("chart_visible")
+        shared.flush(local, "dsh")
+    monkeypatch.setenv("FT_KLINE_HOST", "ftai-desktop")
+    metrics.record("chart_visible")
+    shared.flush(local, "ftai-desktop")
+    assert len({k for k, _ in reports}) == 4
+    assert [(r["d1"], r["d7"]) for _, r in reports] == [(0, 0), (1, 0), (0, 1), (0, 0)]
+
+
+def test_share_network_failure_never_breaks_the_chart(shared, local, monkeypatch):
+    def fail(*args):
+        raise OSError()
+    monkeypatch.setattr(shared, "post", fail)
+    metrics.record("chart_visible")
+    shared.flush(local, "dsh")
+    assert metrics.snapshot()["rows"][0]["active"] == 1
+    assert metrics._read(local / "dsh.outbox")["retries"] == 1
+    monkeypatch.setenv("SUPERKLINE_METRICS", "off")
+    assert not metrics.handle_ui({"mode": "share"})["ok"]
+    assert not metrics.enabled()

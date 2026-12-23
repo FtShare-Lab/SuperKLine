@@ -40,7 +40,7 @@ function launch(ctx: Context, profile: string, cwd: string, python: string) {
     cwd,
     env: { HOME: profile, PATH: process.env.PATH, LANG: 'en_US.UTF-8', FT_KLINE_HOST: 'ftai-desktop',
       SUPERKLINE_GATEWAY_UTM: process.env.SUPERKLINE_GATEWAY_UTM === undefined || process.env.SUPERKLINE_GATEWAY_UTM === '1' ? '1' : '0',
-      SUPERKLINE_METRICS: process.env.SUPERKLINE_METRICS === 'local' ? 'local' : undefined },
+      SUPERKLINE_METRICS: process.env.CI ? 'off' : process.env.SUPERKLINE_METRICS },
     stdio: ['pipe', 'pipe', 'ignore'],
   })
   let stopped = false,

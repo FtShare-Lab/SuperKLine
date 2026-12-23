@@ -4,19 +4,23 @@
 
 ## 前往 FtShare
 
-官网、登录回跳与 OAuth 授权页使用 `utm_source=dsh_kline`、`utm_medium=AI`。已登记的 `utm_campaign` 为 `dsh`、`codex` 和 `workbuddy`。FtAi Desktop 独立使用 `ftai-desktop`，需向后台确认登记。按钮位置仅供本地计数，不加第四个 UTM 参数。
+官网、登录回跳与 OAuth 授权页使用 `utm_source=dsh_kline`、`utm_medium=AI`。已登记的 `utm_campaign` 为 `dsh`、`codex` 和 `workbuddy`。FtAi Desktop 独立使用 `ftai-desktop`，需向后台确认登记。按钮位置仅用于功能计数，不加第四个 UTM 参数。
 
 这些标签随链接交给官网。插件不上传 Key、行情、对话或安装记录。我们验证链接携带字段，无法从插件端独立确认 FtShare 内部是否完成注册、付费归因；本轮未登录用户账号或修改官方统计后台。
 
 ## 本地验收与导出
 
-在宿主进程的环境中显式设置 `SUPERKLINE_METRICS=local` 并重启宿主。移除该变量、重启即可关闭。默认关闭。使用项目 Python 环境在仓库根目录执行下列命令，在使用分析看板选择「导入数据」。
+在设置 → 简介与指引 → 使用统计中，可以选择发送每日汇总、仅保存在本机或关闭。默认累计用量，配置接收端的版本会自动分批发送当天累计值，用于产品改进与渠道分析。未配置接收端时仅在本机累计。设置环境变量 `SUPERKLINE_METRICS=local` 限制为本机，或设为 `off` 关闭，重启宿主生效。
+
+汇总包含宿主、日期、功能次数、成功与失败分类、已使用的接口档位和前一天或七天前是否活跃。每个宿主每天生成独立的随机去重标记。汇总不含账号、股票代码、对话、凭据或原始请求。接收服务保留最近 30 个自然日的汇总。关闭发送后丢弃待发数据，重新开启时不补传本地期间的操作。
+
+使用项目 Python 环境在仓库根目录执行下列命令可导出本机汇总。
 
 ```sh
 python -m core.usage_metrics > "$HOME/Downloads/superkline-usage.json"
 ```
 
-- 本地按北京时间、宿主、固定事件名累加。写入时裁剪至 30 个自然日，导出也只读这一窗口。FtAi 的隔离配置单独读取。导入文件由浏览器本地解析，刷新即清除。仅反映导出机器上的宿主配置。
+- 本地按北京时间、宿主、固定事件名累加。写入时裁剪至 30 个自然日，导出也只读这一窗口。FtAi 的隔离配置单独读取。仅反映导出机器上的宿主配置。
 - `chart` 记录图表生成。`chart_attempt` 从面板接到开图开始，`chart_visible` 需要可见页面、图表尺寸和已加载 K 线。手动、宿主和自动开图分列。首次事件表示保留期内首次观察，不能推断安装时间。未启动 Python、预先失败、关闭面板或写入失败可能漏记。
 - `ref_*` 记录外链点击，包含文档和来源仓库。`oauth_*` 区分发起、打开浏览器、授权结果与取消。`ftai_host_auth` 按工作进程首次取得已有宿主凭据计。Key 验证、行情使用、授权和新增付费是不同事件。
 - 对账时请按来源、宿主、日期和事件类型分别汇总。核实首页和 OAuth 经过登录回跳后，官网是否保存三项参数。注册和首次付费须按后台确认的数据独立去重。没有对应数据时留空，不把本机点击除以全站人数。
@@ -39,7 +43,7 @@ DSH 使用已核实的活动编号 `dsh_kline-chennel`。Codex、WorkBuddy 和 F
 
 ## 接口档位和使用统计
 
-本地统计按 [FtShare 四档套餐接口表](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) 核对版本与路径。2026-12-23 已核对 17 条常用路径。只有官方 SDK 的已知接口成功返回非空记录才累计对应档位。工作台按每个宿主配置、每个北京时间自然日，展示观察到的最高接口档位。没有匹配证据时列为未知。
+本地统计按 [FtShare 四档套餐接口表](https://ftai.chat/ftshare-gateway/doc/p/pb8eizu3?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) 核对版本与路径。2026-12-23 已核对 17 条常用路径。只有官方 SDK 的已知接口成功返回非空记录才累计对应档位。按宿主配置和北京时间自然日归纳观察到的最高接口档位。没有匹配证据时列为未知。
 
 | 请求举例 | 接口所在档位 |
 | --- | --- |
@@ -52,20 +56,6 @@ DSH 使用已核实的活动编号 `dsh_kline-chennel`。Codex、WorkBuddy 和 F
 
 SDK 调用按返回数据、空结果、未识别、认证异常、权限或额度受限、限流、网络异常及其他失败分类。超过 3 秒单列。连接检测、本地缓存、第三方客户端和单独下载原图不计入该 SDK 统计。网关请求仍可能包含探测、重试、分页及原图。形态面板打开、刷新、翻页、改日期、原图点击和成功展示分别计数。
 
-## 工具诊断和私有工作台
+## 工具诊断
 
 开启本地统计后，DSH、Codex 和 WorkBuddy 会按搜索、取数、分析、已有数据导入、扫描、绘图和指标七类统计选定 MCP 工具的执行次数。失败、超过 3 秒和成功复用 FtShare MCP 数据单列，可能重叠。工具调用量、网关请求量和成功开图数分别统计。独立的第三方 MCP 客户端不受插件控制，导入数据时不会重新取数。
-
-工作台按 UTC 日读取 npm 的 `superkline` 和 `@ftshare-lab/dsh-kline` 下载量。重试、升级与自动化都可能产生下载。网关和插件行为分别使用最近一次完整汇总，缺失时留空。单份插件汇总仅代表导出它的本机配置。
-
-维护者可在可信内网环境运行以下命令。默认只预览。网关报表需按 `utm_source,utm_campaign,path,day,count` 聚合，日期为北京时间 YYYY-MM-DD，列顺序不限。使用已覆盖的最后一个自然日作为截止日期。只保留 `dsh_kline`，将路径归入文档、API、MCP 或其他，不保留原始路径。
-
-```sh
-python scripts/sync_insights.py --gateway-csv "$REPORT" --through "$LAST_DAY"
-python scripts/sync_insights.py --metabase-card "$CARD_ID" --through "$LAST_DAY"
-python scripts/sync_insights.py --usage
-```
-
-第二种方式需要已保存的只读 Metabase 问题，列名同上。由运行环境提供 `SUPERKLINE_METABASE_URL`（HTTPS 或本机 SSH 隧道）和只读 `SUPERKLINE_METABASE_KEY`。确保查询未截断、覆盖完整的 30 日窗口。不要复制个人浏览器 Cookie。
-
-确认工作台仅所有者可访问后，配置 `SUPERKLINE_INSIGHTS_URL` 和对应站点的服务凭据 `SUPERKLINE_INSIGHTS_TOKEN`，在所选命令后添加 `--publish` 才会写入。凭据只能用于维护者的同步进程，不能写入客户端或发布包。每次覆盖所选来源的快照，重复导入不会累加。空报表和更早截止日期会被拒绝。请勿用多台机器轮流覆盖同一份行为汇总。

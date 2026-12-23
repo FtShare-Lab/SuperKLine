@@ -945,14 +945,14 @@ if not IS_CLI:
                 data = await asyncio.to_thread(managed_update.update, host, Path(__file__).resolve().parent,
                                                arguments.get("target_version"))
             elif action == "usage_events":
-                from core.usage_metrics import record_ui
+                from core.usage_metrics import handle_ui
                 _app_context(arguments, app_instance, consume=True)
-                data = await asyncio.to_thread(record_ui, arguments.get("events"))
+                data = await asyncio.to_thread(handle_ui, {k: arguments[k] for k in ("events", "mode") if k in arguments})
             elif action == "data_source_status":
-                from core.usage_metrics import enabled
+                from core.usage_metrics import settings as metrics_settings
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)
-                data["local_metrics"] = enabled()
+                data.update(metrics_settings())
                 data["sharing"] = credential_sharing.options(SHARE_TARGET)
             elif action == "symbol_directory":
                 context_ref = _app_context(arguments, app_instance)

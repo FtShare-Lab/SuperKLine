@@ -237,7 +237,7 @@ Valid until **December 28**, subject to WeChat’s prompt. If expired, request a
 
 ## Documentation
 
-DSH, Codex, WorkBuddy and FtAi Desktop include channel tags on official FtShare data requests by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to turn them off. Local usage counters are off by default.
+DSH, Codex, WorkBuddy and FtAi Desktop include channel tags on official FtShare data requests by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to turn them off. Usage counting is on by default. Builds with a reporting endpoint automatically send daily totals by host, including feature counts, API access tiers and return flags. Aggregates are retained for 30 days. Choose local only or turn counting off in Settings under Usage statistics.
 
 | Topic | Link |
 | --- | --- |
