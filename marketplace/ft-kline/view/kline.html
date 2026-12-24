@@ -351,7 +351,6 @@
   .range-custom-popover .window-field input { width: 100%; }
   .range-custom-popover .window-field:has(input[type=time][hidden]) input[type=date] { grid-column: 2 / -1; }
   .range-custom-popover footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
-  .chart-window-summary { margin: 3px 0; font-size: 11px; color: var(--text-soft); }
   .range-custom-popover input { min-width: 0; height: 28px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-soft); color: var(--text); font: inherit; }
   .toolbar { position: relative; z-index: 35; padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
   .market-data-status { display: flex; align-items: center; gap: 7px; min-height: 27px; padding: 4px 12px; border-bottom: 1px solid var(--border); color: var(--text-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -1604,10 +1603,6 @@
     <footer><span id="windowTimezone" class="muted"></span>
     <button class="btn primary" id="applyCustomRangeBtn" type="button">应用</button></footer>
   </div>
-</div>
-<div class="chart-window-summary" id="customWindowSummary" role="status" hidden>
-  <div id="customWindowRequested"></div>
-  <div id="customWindowBars"></div>
 </div>
 <div class="toolbar">
   <div class="toolbar-hint" id="toolbarHint">单击引用 K 线 · 再点选区间 · 点击标记引用分析</div>
@@ -4046,17 +4041,6 @@ function renderChartWindow() {
   const row = document.getElementById("chartMetaWindow");
   if (!row) return;
   const warmup = lastChartPayload?.data_meta?.chart_context?.warmup_bars;
-  if (lastChartPayload?.display_window) {
-    const labels = document.getElementById("customWindowBars");
-    if (labels) {
-      const first = currentCandles[0], last = currentCandles.at(-1);
-      const time = value => exchangeClockValue(value).slice(0, 16).replace("T", " ");
-      const en = viewLanguage === "en";
-      const text = lastChartPayload.interval === "minute" && first?.open_time && last?.time
-        ? `${en ? "First bar open" : "首根开盘"} ${time(first.open_time)} · ${en ? "Last bar close" : "末根收盘"} ${time(last.time)}` : "";
-      if (labels.textContent !== text) labels.textContent = text;
-    }
-  }
   const history = Number.isInteger(warmup) && warmup > 0
     ? (viewLanguage === "zh" ? ` · 指标使用 ${warmup} 根前置 K 线` : ` · ${warmup} earlier bars used for indicators`) : "";
   row.textContent = currentCandles.length
@@ -10613,13 +10597,7 @@ function renderCustomWindowControls(fill = false) {
   const zoneLabel = zoneNames[exchangeTimezone]?.[en ? 1 : 0] ?? new Intl.DateTimeFormat(en ? "en" : "zh-CN", {timeZone:exchangeTimezone, timeZoneName:"longGeneric"}).formatToParts().find(part => part.type === "timeZoneName")?.value;
   document.getElementById("windowTimezone").textContent = zoneLabel;
   document.getElementById("customRangePopover").setAttribute("aria-label", en ? "Custom time window" : "自定义时间窗口");
-  const summary = document.getElementById("customWindowSummary");
-  summary.hidden = !window;
-  if (window) {
-    const start = minute && window.start_time ? `${window.start_date} ${window.start_time}` : window.start_date;
-    const end = minute && window.end_time ? `${window.end_date} ${window.end_time}` : window.end_date;
-    document.getElementById("customWindowRequested").textContent = `${start} — ${end} · ${zoneLabel}`;
-  }
+
 }
 function rangeDisplayLimit(key = currentRangeKey) {
   if (key === "1d") return 250;
@@ -11122,7 +11100,12 @@ function syncTimeControls() {
     button.disabled = false;
     button.title = "";
   });
-  if (document.getElementById("customWindowSummary")) renderCustomWindowControls();
+  const custom = document.getElementById("customRangeBtn");
+  if (custom) {
+    const step = sourceCandleInterval === "minute" ? validMinuteStep(sourceCandleIntervalValue) : null;
+    custom.textContent = currentRangeKey === "custom" && step ? t("custom") + " · " + minutePeriodLabel(step, true) : t("custom");
+    renderCustomWindowControls();
+  }
   queueOverflowLayout();
 }
 function hasLocalRowsForRange(key) {
@@ -13902,7 +13885,8 @@ async function openSymbol(symbol, name, options = {}) {
     }
     const previous = { symbol: currentSymbol, name: currentName, rangeKey: currentRangeKey, interval: currentInterval,
       window: customWindow, zone: exchangeTimezone, step: selectedMinuteStep, sessions: minuteSessionCount, rows: sourceCandles, sourceInterval: sourceCandleInterval,
-      sourceStep: sourceCandleIntervalValue, adjust: currentAdjust, meta: localChartDataMeta, payload: lastChartPayload };
+      sourceStep: sourceCandleIntervalValue, adjust: currentAdjust, meta: localChartDataMeta, payload: lastChartPayload,
+      indicators: indicatorVisibilitySnapshot(), beforeIntraday: indicatorsBeforeIntraday };
     rollback = () => {
       currentSymbol = previous.symbol;
       currentName = previous.name;
@@ -13918,10 +13902,8 @@ async function openSymbol(symbol, name, options = {}) {
       currentAdjust = previous.adjust;
       localChartDataMeta = previous.meta;
       if (previous.payload) rememberAnalysisCommands(previous.payload);
-      if (previousMinute !== intraday) {
-        if (previousMinute) applyIntradayPresentationDefaults();
-        else restorePreIntradayIndicators();
-      }
+      indicatorsBeforeIntraday = previous.beforeIntraday;
+      restoreIndicatorVisibility(previous.indicators);
       applyMarketPalette(currentSymbol);
       syncTimeControls();
     };
@@ -13932,8 +13914,11 @@ async function openSymbol(symbol, name, options = {}) {
     selectedMinuteStep = intraday ? minuteStep : null;
     minuteSessionCount = intraday ? candleRequest.session_count : null;
     currentInterval = intraday ? "minute" : (options.interval || lastNonMinuteInterval);
-    if (intraday && !previousMinute) applyIntradayPresentationDefaults();
-    if (!intraday && previousMinute) restorePreIntradayIndicators();
+    if (intraday && !minuteStep && isIntradayRange(rangeKey)) {
+      if (!indicatorsBeforeIntraday) applyIntradayPresentationDefaults();
+    } else if (indicatorsBeforeIntraday) {
+      restorePreIntradayIndicators();
+    }
     sourceCandles = fetched.rows.slice();
     sourceCandleInterval = String(fetched.interval || (intraday ? "minute" : currentInterval) || "day");
     sourceCandleIntervalValue = Number.isInteger(fetched.interval_value) && fetched.interval_value >= 1 && fetched.interval_value <= 240 ? fetched.interval_value : null;
@@ -14162,7 +14147,6 @@ async function handleToolResult(result) {
     // draw_kline payload is often a daily warm-up series, so replace it before
     // rendering rather than leaving a disabled day chart under an intraday tab.
     if (!structured.drawing_only && !structured.local_render && isIntradayRange() && sourceCandleInterval !== "minute" && currentSymbol && !openingSymbol) {
-      applyIntradayPresentationDefaults();
       await openSymbol(currentSymbol, currentName);
       return;
     }
