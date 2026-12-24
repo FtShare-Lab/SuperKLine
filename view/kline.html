@@ -305,7 +305,7 @@
   .ticker-placeholder { padding: 0 13px; font-size: 10px; }
   @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-30%); } }
   .timebar { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 5px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  #minuteInterval { width: auto; min-width: 64px; flex: 0 0 auto; }
+  #customMinuteStep { width: 9em; }
   .timebar-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
   .drawing-multi-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; max-height: 88px; overflow: auto; padding: 6px 0; border-top: 1px solid var(--border); }
   .drawing-multi-options[hidden] { display: none; }
@@ -1335,7 +1335,7 @@
   #ftPatternStatus { order:2; margin:0; color:var(--muted); }
   #ftPatternStatus:empty, #ftPatternList:empty { display:none; }
   #ftPatternPanel img { max-height:110px; object-fit:contain; }
-  .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus:is([data-reason="source_snapshot_mismatch"],[data-reason="not_checked"],[data-reason="source_handoff_pending"]) { display:none; }
+  .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus:is([data-reason="source_missing"],[data-reason="source_snapshot_mismatch"],[data-reason="not_checked"],[data-reason="source_handoff_pending"]) { display:none; }
   .toolbar .workbench-field:has(>span:first-child):not(#workbenchTypeField, [hidden]),
   .toolbar .pattern-options label:has(>span:first-child), .toolbar .indicator-field {
     grid-template-columns: fit-content(46%) minmax(0, 1fr); align-items:center; column-gap:6px;
@@ -1596,16 +1596,9 @@
     <button class="btn" type="button" data-interval="quarter">Quarterly</button>
     <button class="btn" type="button" data-interval="year">Yearly</button>
   </div>
-  <select class="btn" id="minuteInterval" aria-label="分钟周期">
-    <option value="" disabled>分钟</option>
-    <option value="1">1分钟</option>
-    <option value="5">5分钟</option>
-    <option value="15">15分钟</option>
-    <option value="20">20分钟</option>
-    <option value="40">40分钟</option>
-  </select>
   <div class="overflow-menu" id="timebarOverflow" hidden><button class="btn" id="timebarOverflowBtn" type="button" aria-label="更多时间与周期" aria-expanded="false" aria-controls="timebarOverflowPanel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button><div class="overflow-panel" id="timebarOverflowPanel" role="group" aria-label="更多时间与周期"></div></div>
   <div class="range-custom-popover" id="customRangePopover" role="dialog" aria-label="自定义时间范围">
+    <label class="window-field"><span id="customStepLabel">每根 K 线</span><input type="number" id="customMinuteStep" min="1" max="240" step="1" placeholder="当前周期"></label>
     <div class="window-field"><span id="windowStartLabel">开始</span><input id="customRangeStart" type="date" aria-label="开始日期" /><input id="customRangeStartTime" type="time" aria-label="开始时间" /></div>
     <div class="window-field"><span id="windowEndLabel">结束</span><input id="customRangeEnd" type="date" aria-label="结束日期" /><input id="customRangeEndTime" type="time" aria-label="结束时间" /></div>
     <div id="windowTimezone" class="muted"></div>
@@ -9130,9 +9123,7 @@ function drawAgentAnnotationCommands(commands, strict = false) {
   if (notice) {
     const layer = source?.ftshare_layer;
     const missing = layer?.unresolved_count || 0;
-    notice.textContent = layer?.point_status === "not_provided"
-      ? workbenchCopy("FtShare 未提供关键点。", "FtShare supplied no key points.")
-      : missing ? workbenchCopy(`有 ${missing} 个关键点无法按时间定位到所提供的 K 线。`, `${missing} key point(s) could not be matched to the supplied candles by time.`) : "";
+    notice.textContent = missing ? workbenchCopy(`有 ${missing} 个关键点无法按时间定位到所提供的 K 线。`, `${missing} key point(s) could not be matched to the supplied candles by time.`) : "";
     notice.hidden = !notice.textContent;
   }
   if (source) {
@@ -10592,7 +10583,14 @@ function activeCustomWindow() {
 }
 function renderCustomWindowControls(fill = false) {
   const en = viewLanguage === "en";
-  const minute = sourceCandleInterval === "minute";
+  const field = document.getElementById("customMinuteStep");
+  if (fill) {
+    field.value = sourceCandleInterval === "minute" ? sourceCandleIntervalValue ?? "" : "";
+    field.dataset.suggestMinuteWindow = String(!activeCustomWindow() && sourceCandleInterval === "day");
+  }
+  field.placeholder = t(currentInterval === "minute" ? lastNonMinuteInterval : currentInterval);
+  document.getElementById("customStepLabel").textContent = en ? "Minutes per bar" : "每根 K 线（分钟）";
+  const minute = Boolean(field.value);
   const first = currentCandles[0], last = currentCandles.at(-1);
   const window = activeCustomWindow();
   const values = {
@@ -11114,16 +11112,6 @@ function syncTimeControls() {
     button.setAttribute("aria-disabled", String(unavailable));
     button.title = unavailable ? t("ftshareIntradayUnavailable") : "";
   });
-  const minute = document.getElementById("minuteInterval");
-  if (minute) {
-    const step = sourceCandleInterval === "minute" ? sourceCandleIntervalValue : null;
-    const steps = [...new Set([1, 5, 15, 20, 40, ...(step ? [step] : [])])].sort((a, b) => a - b);
-    minute.replaceChildren(new Option(minutePeriodLabel(null), "", false, !step),
-      ...steps.map(value => new Option(minutePeriodLabel(value, true), String(value), false, value === step)));
-    minute.options[0].disabled = true;
-    minute.setAttribute("aria-label", viewLanguage === "en" ? "Minute interval" : "分钟周期");
-    minute.classList.toggle("active", sourceCandleInterval === "minute");
-  }
   document.querySelectorAll("[data-interval]").forEach((button) => {
     const active = button.dataset.interval === currentInterval;
     button.classList.toggle("active", active);
@@ -11174,18 +11162,6 @@ async function setRange(key) {
   if (!currentSymbol) return;
   if (hasLocalRowsForRange(key)) await renderLocalChartWithFeedback();
   else await openSymbol(currentSymbol, currentName, { preserveOnFailure: true });
-}
-async function setMinuteInterval(step) {
-  if (!validMinuteStep(step) || step === sourceCandleIntervalValue && sourceCandleInterval === "minute") return;
-  const rangeKey = isIntradayRange() || sourceCandleInterval === "minute" || activeCustomWindow() ? currentRangeKey : "5d";
-  window.__DSH_KLINE_USAGE__?.count("minute_select");
-  if (step === 15) window.__DSH_KLINE_USAGE__?.count("minute_15");
-  if (currentSymbol) await openSymbol(currentSymbol, currentName, { rangeKey, minuteStep: step });
-  else {
-    selectedMinuteStep = step;
-    currentRangeKey = rangeKey;
-    saveWorkspacePreferences();
-  }
 }
 async function setInterval(interval) {
   if (!["day", "week", "month", "quarter", "year"].includes(interval)) return;
@@ -15410,13 +15386,20 @@ document.getElementById("timebar").addEventListener("click", (event) => {
 document.getElementById("chartZoomOutBtn").addEventListener("click", () => zoomChartViewport(-1));
 document.getElementById("chartZoomInBtn").addEventListener("click", () => zoomChartViewport(1));
 document.getElementById("customRangePopover").addEventListener("click", (event) => event.stopPropagation());
-document.getElementById("minuteInterval").addEventListener("change", (event) => {
-  const step = Number(event.target.value);
-  syncTimeControls();
-  setMinuteInterval(step).catch(console.warn);
+document.getElementById("customMinuteStep").addEventListener("input", ({target}) => {
+  if (target.value && target.dataset.suggestMinuteWindow === "true") {
+    const start = document.getElementById("customRangeStart");
+    if (start.value === dateInputValue(currentCandles[0]?.time))
+      start.value = dateInputValue((currentCandles.at(-5) || currentCandles[0])?.time);
+    target.dataset.suggestMinuteWindow = "false";
+  }
+  renderCustomWindowControls();
 });
 document.getElementById("applyCustomRangeBtn").addEventListener("click", async () => {
-  const minute = sourceCandleInterval === "minute";
+  const field = document.getElementById("customMinuteStep");
+  if (!field.reportValidity()) return;
+  const step = validMinuteStep(field.valueAsNumber);
+  const minute = step !== null;
   const requestedWindow = normalizeCustomWindow({
     start_date: document.getElementById("customRangeStart").value,
     end_date: document.getElementById("customRangeEnd").value,
@@ -15430,9 +15413,11 @@ document.getElementById("applyCustomRangeBtn").addEventListener("click", async (
   document.getElementById("customRangePopover").classList.remove("open");
   if (!currentSymbol) return;
   window.__DSH_KLINE_USAGE__?.count("custom_range");
+  if (step) window.__DSH_KLINE_USAGE__?.count("minute_select");
+  if (step === 15) window.__DSH_KLINE_USAGE__?.count("minute_15");
   await openSymbol(currentSymbol, currentName, {
-    rangeKey: "custom", displayWindow: requestedWindow, minuteStep: minute ? sourceCandleIntervalValue : null,
-    interval: currentInterval, skipWorkspace: true,
+    rangeKey: "custom", displayWindow: requestedWindow, minuteStep: step,
+    interval: currentInterval === "minute" ? lastNonMinuteInterval : currentInterval, skipWorkspace: true,
   });
 });
 document.getElementById("searchResults").addEventListener("click", (event) => {

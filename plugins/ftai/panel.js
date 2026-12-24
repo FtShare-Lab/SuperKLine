@@ -112,9 +112,14 @@ async function ftaiCommand(args, entry = 'host') {
     if (!/^[A-Z0-9._-]{1,32}$/.test(symbol)) throw chartError('invalid_argument', '请指定证券代码和交易所')
     window.__DSH_KLINE_USAGE__?.count('chart_attempt', 'open_' + entry)
     setSecurityTab('chart')
+    const hasWindow = ['start_date','end_date','start_time','end_time'].some(k => args[k] !== undefined)
+    const displayWindow = hasWindow ? normalizeCustomWindow(args) : null
+    if (hasWindow && (!displayWindow || (!args.interval_value && (args.start_time || args.end_time)) || !customWindowBounds(displayWindow, Boolean(args.interval_value))))
+      throw chartError('invalid_argument', '请检查起止日期、时间和分钟周期')
     const ok = await openSymbol(symbol, symbol, {
-      rangeKey: '1y',
-      minuteStep: null,
+      rangeKey: displayWindow ? 'custom' : args.interval_value ? '5d' : '1y',
+      displayWindow,
+      minuteStep: args.interval_value ?? null,
       interval: 'day',
       refresh: true,
     })
@@ -130,7 +135,7 @@ async function ftaiCommand(args, entry = 'host') {
             : /无数据|没有可用|未返回|不足|no data|empty|not found|invalid symbol|不存在/i.test(message)
               ? '未取得足够行情，请检查代码和交易所'
               : '未加载，请核对代码、交易所及右栏行情提示'
-      throw chartError('market_data_unavailable', symbol + ' 日 K：' + detail)
+      throw chartError('market_data_unavailable', symbol + '：' + detail)
     }
     restoredKey = undefined
   }
@@ -219,6 +224,8 @@ async function ftaiCommand(args, entry = 'host') {
     restoredFromCache: key === restoredKey,
     symbol: currentSymbol,
     interval: currentInterval,
+    interval_value: sourceCandleIntervalValue,
+    display_window: activeCustomWindow(),
     bars: currentCandles.length,
     close: bar.close,
     visible:

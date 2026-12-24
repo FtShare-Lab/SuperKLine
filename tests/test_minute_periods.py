@@ -21,16 +21,16 @@ def bars(start, step=5, count=24):
     ]
 
 
-@pytest.mark.parametrize(("step", "per_half"), [(15, 8), (20, 6), (40, 3)])
+@pytest.mark.parametrize(("step", "per_half"), [(15, 8), (19, 6), (20, 6), (40, 3)])
 def test_verified_intervals_restart_at_each_session_and_match_ohlcv(step, per_half):
-    source_step = 15 if step == 15 else 5
+    source_step = 15 if step == 15 else 1 if step == 19 else 5
     starts = [stamp(day, h, m) for day in (17, 18) for h, m in ((9, 30), (13, 0))]
     rows = [row for start in starts for row in bars(start, source_step, 120 // source_step)]
     result = _mainland_minute_bars(rows, source_step=source_step, step=step, closed_at=stamp(18, 15, 0))
     assert len(result) == len(starts) * per_half
     for index, start in enumerate(starts):
         actual = result[index * per_half:(index + 1) * per_half]
-        assert [row["open_time"] for row in actual] == list(range(start, start + 7200, step * 60))
+        assert [row["open_time"] for row in actual] == [start + i * step * 60 for i in range(per_half)]
         assert all(row["time"] - row["open_time"] == step * 60 for row in actual)
         for bar, row in enumerate(actual):
             first, last = bar * (step // source_step), (bar + 1) * (step // source_step) - 1

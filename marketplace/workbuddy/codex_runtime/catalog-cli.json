@@ -904,6 +904,22 @@
             "default": null,
             "title": "Context Ref"
           },
+          "display_window": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional exchange-local window: start_date and end_date (YYYY-MM-DD), optional start_time and end_time (HH:MM) for minute bars. For 19-minute bars use interval=minute, interval_value=19.",
+            "title": "Display Window"
+          },
           "indicators": {
             "anyOf": [
               {

@@ -61,6 +61,7 @@ from tools.fetch import (
     data_source_capability_contract,
     fetch_candles,
     lookup_ftshare_patterns,
+    fetch_chart_window,
     fetch_market_board_detail,
     fetch_market_pulse,
     fetch_security_intelligence,
@@ -970,6 +971,7 @@ async def analyze_kline(
     volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
     atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
     compare_symbols: Annotated[list[str] | None, Field(max_length=4, description="最多四个同行代码，同图对比并返回共同区间涨跌幅。画线只作用于主标的。")] = None,
+    display_window: Annotated[dict[str, str] | None, Field(description="Optional exchange-local window: start_date and end_date (YYYY-MM-DD), optional start_time and end_time (HH:MM) for minute bars. For 19-minute bars use interval=minute, interval_value=19.")] = None,
 ) -> types.CallToolResult:
     """Use this single call for ordinary K-line analysis; it also opens the native chart sidebar."""
     canonical_adjust = normalize_adjustment(adjust)
@@ -985,7 +987,7 @@ async def analyze_kline(
         return _result({"ok": False, **symbol_error}, symbol_error["message"], error=True)
     requested = max(2, min(int(limit), 4000))
     fetch_limit = requested if normalized_interval == "minute" else min(4000, max(requested, int(requested * 1.8)))
-    fetched = fetch_candles(
+    fetched = fetch_chart_window(resolved_symbol or symbol, normalized_interval, interval_value, adjust, display_window) if display_window is not None else fetch_candles(
         resolved_symbol or symbol,
         interval=normalized_interval or "day",
         interval_value=interval_value,
@@ -1000,6 +1002,8 @@ async def analyze_kline(
         data = adjustment_error(metadata=True)
         return _result(data, data["message"], error=True)
 
+    if display_window is not None:
+        requested = len(fetched["rows"])
     rows = list(fetched.get("rows") or [])[-requested:]
     if len(rows) < 2:
         data = {"ok": False, "error": "insufficient_candles", "message": "fewer than two candles", "symbol": symbol}
@@ -1042,6 +1046,8 @@ async def analyze_kline(
         rsi_period=rsi_period,
         atr_period=atr_period,
     )
+    if display_window is not None:
+        chart_payload.update(range_key="custom", display_window=display_window)
     chart_payload["adjust"] = effective_adjust
     chart_payload["interval_value"] = fetched.get("interval_value", interval_value)
     if normalized_interval == "minute":

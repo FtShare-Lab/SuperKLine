@@ -13,6 +13,8 @@ function validate(args: unknown) {
   const a = args as Record<string, unknown>
   if (!['open', 'inspect', 'horizontal', 'trend', 'undo', 'redo'].includes(String(a.action)))
     return '支持 open、inspect、horizontal、trend、undo、redo。收起右栏请点击 FtAi 的「隐藏标签页」。'
+  if (a.interval_value !== undefined && (a.action !== 'open' || typeof a.interval_value !== 'number' || !Number.isInteger(a.interval_value) || a.interval_value < 1 || a.interval_value > 240))
+    return 'open 的分钟周期须为 1 到 240 的整数'
   if (a.offset !== undefined || a.limit !== undefined) {
     if (a.action !== 'inspect') return '分页参数仅用于 inspect'
     if (a.offset !== undefined && (typeof a.offset !== 'number' || !Number.isSafeInteger(a.offset) || a.offset < 0))
@@ -54,7 +56,7 @@ export class Superkline extends TypertRemoteService {
           defineTool({
             name: 'superkline_chart',
             description:
-              'Super K-Line 超级K线助手。在当前对话右栏打开股票或指数日K、读取当前图、画水平线或趋势线、撤销或重做。Use open for a symbol, then horizontal or trend for drawings. For undo/redo do not reopen. Only report the returned chart result. inspect 会打开右栏。收起时请点击 FtAi 标题栏的「隐藏标签页」。端点 iso 使用 UTC，timeZone 表示交易所时区。latestTruncated 仅说明最近画线摘要有省略，分页读到 nextOffset=null 即结束。',
+              'Super K-Line 超级K线助手。在当前对话右栏打开股票或指数K线、读取当前图、画水平线或趋势线、撤销或重做。Use open for a symbol, then horizontal or trend for drawings. For undo/redo do not reopen. Only report the returned chart result. inspect 会打开右栏。收起时请点击 FtAi 标题栏的「隐藏标签页」。端点 iso 使用 UTC，timeZone 表示交易所时区。latestTruncated 仅说明最近画线摘要有省略，分页读到 nextOffset=null 即结束。',
             parameters: {
               action: {
                 type: 'string',
@@ -66,6 +68,11 @@ export class Superkline extends TypertRemoteService {
                 description:
                   'open 必填，例如 600519.XSHG、000001.XSHG、000001.XSHE、AAPL.US。其他操作可传入以核对当前图',
               },
+              interval_value: { type: 'integer', description: 'open 每根 K 线的分钟数，如 19。省略为日线。' },
+              start_date: { type: 'string', description: 'open 可选起始日期 YYYY-MM-DD，与 end_date 配对' },
+              end_date: { type: 'string', description: 'open 截止日期 YYYY-MM-DD' },
+              start_time: { type: 'string', description: '分钟窗口可选开始时间 HH:MM，交易所本地时间' },
+              end_time: { type: 'string', description: '分钟窗口可选截止时间 HH:MM，交易所本地时间' },
               offset: { type: 'integer', description: 'inspect 从第几条开始，0 为最早。读 items，再用 nextOffset 翻页直到 null。' },
               limit: { type: 'integer', description: 'inspect 每页 1 至 50 条，传 offset 时默认 20 条。' },
               price: { type: 'number', description: '水平线价格，省略使用最后收盘价' },

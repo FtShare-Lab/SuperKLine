@@ -3142,13 +3142,19 @@ def _mainland_minute_bars(
         offset = opened - start
         if offset % source_seconds:
             continue
+        if step > 120:
+            first = int(local.replace(hour=9, minute=30, second=0, microsecond=0).timestamp())
+            trading_offset = offset + (7200 if session == "afternoon" else 0)
+            if trading_offset < seconds:
+                grouped.setdefault(first, {})[trading_offset] = row
+            continue
         bar_start = start + offset // seconds * seconds
         if bar_start + seconds > start + 120 * 60 or bar_start + seconds > closed_at:
             continue
         grouped.setdefault(bar_start, {})[opened] = row
     result = []
     for start, parts in sorted(grouped.items()):
-        required = range(start, start + seconds, source_seconds)
+        required = range(0, seconds, source_seconds) if step > 120 else range(start, start + seconds, source_seconds)
         if all(point in parts for point in required):
             row = parts[start] if source_step == step else _aggregate_ohlcv([parts[point] for point in required])
             result.append({**row, "open_time": start})
@@ -3311,8 +3317,8 @@ def _fetch_candles_ftshare(
             "next_action": "Use daily-or-larger candles for the global index, or pass verified minute rows from another provider.",
             "retryable": False,
         }
-    verified_minute = normalized_interval == "minute" and step in {15, 20, 40}
-    source_step = 5 if verified_minute and step in {20, 40} else step
+    verified_minute = normalized_interval == "minute" and step not in {1, 5}
+    source_step = (5 if step % 5 == 0 else 1) if verified_minute and step != 15 else step
     if verified_minute and (exchange_timezone != "Asia/Shanghai" or is_index and adj != "none"):
         return {
             "ok": False, "error": "minute_period_unverified", "source": "ftshare", "symbol": sym,
@@ -3534,6 +3540,8 @@ def _fetch_candles_ftshare(
         complete_dates = _complete_intraday_session_dates(
             rows, timezone_name=exchange_timezone, interval_value=step,
         )
+        if verified_minute and step > 120:
+            complete_dates = {datetime.fromtimestamp(r["time"], ZoneInfo(exchange_timezone)).date() for r in rows}
         selected_dates = set(sorted(complete_dates)[-sessions:])
         rows = [
             row
@@ -3820,6 +3828,38 @@ def _free_foreign_candles_result(
         "warnings": warning,
         **({"fallback_from": "ftshare"} if after_ftshare_failure else {}),
     }
+
+
+def fetch_chart_window(symbol, interval, interval_value, adjust, window):
+    """Fetch and cut complete bars to an explicit exchange-local display window."""
+    from datetime import time
+
+    try:
+        if not isinstance(window, dict) or window.keys() - {"start_date", "end_date", "start_time", "end_time"}:
+            raise ValueError()
+        zone = ZoneInfo(_exchange_timezone(_canonical_market_symbol(symbol)))
+        days = [date.fromisoformat(window[k]) for k in ("start_date", "end_date")]
+        bounds = []
+        for day, key, default in zip(days, ("start_time", "end_time"), (time.min, time.max)):
+            clock = window.get(key)
+            if clock and (interval != "minute" or not re.fullmatch(r"[0-9]{2}:[0-9]{2}", clock)):
+                raise ValueError()
+            bounds.append(datetime.combine(day, time.fromisoformat(clock) if clock else default, tzinfo=zone).timestamp())
+        if bounds[0] > bounds[1]:
+            raise ValueError()
+    except (TypeError, KeyError, ValueError):
+        return {"ok": False, "error": "invalid_display_window", "message": "请填写有效的交易所本地起止日期和时间。"}
+    options = {"history_end_date": days[1].isoformat(), "session_count": 10} if interval == "minute" else {}
+    result = fetch_candles(symbol, interval=interval, interval_value=interval_value, adjust=adjust, limit=4000, **options)
+    if not result.get("ok"):
+        return result
+    rows = result["rows"]
+    if not rows or datetime.fromtimestamp(rows[0]["time"], zone).date() > days[0] or datetime.fromtimestamp(rows[-1]["time"], zone).date() < days[1]:
+        return {"ok": False, "error": "custom_window_unavailable", "message": "行情未覆盖所选日期。"}
+    rows = [r for r in rows if bounds[0] <= r.get("open_time", r["time"]) and r["time"] <= bounds[1]]
+    if len(rows) < 2:
+        return {"ok": False, "error": "custom_window_empty", "message": "所选范围内不足两根完整 K 线。"}
+    return {**result, "rows": rows, "count": len(rows)}
 
 
 def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1,

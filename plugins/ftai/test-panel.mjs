@@ -61,6 +61,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
           resumeSession: true,
           request: async (name, args) => {
             if (name === 'data_source_status') return { ok: true, local_metrics: true, metrics_mode: "share", metrics_can_share: true, providers: {} }
+            if (name === 'fetch_candles') globalThis.lastCandleRequest = args
             if (name === 'usage_events' && args.mode) {
               globalThis.savedMode = args.mode
               return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
@@ -162,6 +163,17 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await page.locator('#applyCustomRangeBtn').evaluate(el => el.click())
   await page.waitForFunction(() => globalThis.events?.includes('custom_range'), null, { timeout: 3000 })
   assert.equal(await page.evaluate(() => globalThis.events.filter(e => e === 'custom_range').length), 1)
+  assert.equal(await page.locator('#minuteInterval').count(), 0)
+  await page.locator('#customRangeBtn').evaluate(el => el.click())
+  await page.locator('#customMinuteStep').fill('19')
+  await page.locator('#customRangeStart').fill('2026-02-03')
+  await page.locator('#customRangeEnd').fill('2026-02-03')
+  await page.locator('#applyCustomRangeBtn').click()
+  await page.waitForFunction(() => globalThis.lastCandleRequest?.interval_value === 19)
+  assert.equal(await page.evaluate(() => globalThis.lastCandleRequest.history_end_date), '2026-02-03')
+  await assert.rejects(cmd('open', { symbol: '600519.XSHG', interval_value: 37, start_date: '2026-02-04', end_date: '2026-02-04' }))
+  assert.equal(await page.evaluate(() => globalThis.lastCandleRequest.interval_value), 37)
+  assert.equal(await page.evaluate(() => globalThis.lastCandleRequest.history_end_date), '2026-02-04')
   await page.locator('#usageMode').evaluate(el => {
     el.value = 'off'
     el.dispatchEvent(new Event('change'))

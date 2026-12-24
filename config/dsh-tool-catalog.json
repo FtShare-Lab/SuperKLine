@@ -1569,6 +1569,22 @@
             "description": "最多四个同行代码，同图对比并返回共同区间涨跌幅。画线只作用于主标的。",
             "title": "Compare Symbols"
           },
+          "display_window": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional exchange-local window: start_date and end_date (YYYY-MM-DD), optional start_time and end_time (HH:MM) for minute bars. For 19-minute bars use interval=minute, interval_value=19.",
+            "title": "Display Window"
+          },
           "indicators": {
             "anyOf": [
               {

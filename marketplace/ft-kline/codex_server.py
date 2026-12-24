@@ -555,6 +555,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
                              boll_std: Annotated[float, Field(ge=0.5, le=5)] = DEFAULT_BOLL_STD,
                              volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
                              atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
+                             display_window: Annotated[dict[str, str] | None, Field(description="Optional exchange-local window: start_date and end_date (YYYY-MM-DD), optional start_time and end_time (HH:MM) for minute bars. For 19-minute bars use interval=minute, interval_value=19.")] = None,
                              context_ref: str | None = None,
                              compare_symbols: Annotated[list[str] | None, Field(max_length=4, description="Up to four peer symbols for normalized comparison on the same chart. Drawings target the primary only.")] = None) -> Annotated[types.CallToolResult, ToolOutput]:
     try:
@@ -564,7 +565,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
             data = analyze_symbol(symbol, interval=interval, interval_value=interval_value, session_count=session_count, limit=limit,
                                   adjust=adjust, indicators=indicators, metrics=metrics, mark_support_resistance=mark_support_resistance,
                                   ma_periods=ma_periods, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std,
-                                  volume_ma=volume_ma, atr_period=atr_period)
+                                  volume_ma=volume_ma, atr_period=atr_period, **({"display_window": display_window} if display_window is not None else {}))
             attach_comparisons(data, compare_symbols, resolve_symbol=resolve_symbol, fetch_candles=fetch_candles,
                                interval_value=interval_value, session_count=session_count, limit=limit)
     except Exception as exc: return result({"ok": False, "error": "analysis_failed", "message": str(exc)}, str(exc), error=True)
