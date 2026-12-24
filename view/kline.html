@@ -381,6 +381,7 @@
   .overflow-panel > div { width: 100%; }
   .timebar .btn, .toolbar-actions .btn, .workbench-tool-row .btn, .overflow-panel .btn { height: 28px; min-height: 28px; padding-block: 2px; }
   .toolbar-primary > .btn, .toolbar-indicators .indicator-menu-wrap > .btn, .toolbar-tools > div > .btn { min-height: 28px; padding-inline: 9px; }
+  #ftPatternToggle.has-records[aria-expanded="false"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
   #ftPatternToggle.has-records::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 4px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
   #ftPatternToggle.has-records[aria-expanded="true"]::after { background: currentColor; }
   #ftPatternPanel header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -14520,7 +14521,7 @@ function makeOverflowRow(rowId, menuId, items) {
     button.setAttribute("aria-expanded", "false");
     if (row.scrollWidth <= row.clientWidth + 1) return;
     menu.hidden = false;
-    const movable = records.filter(({ item }) => item.getClientRects().length && !item.classList.contains("active")) .reverse();
+    const movable = records.filter(({ item }) => item.getClientRects().length && !item.classList.contains("active") && !item.classList.contains("has-records")).reverse();
     for (const { item } of movable) {
       panel.appendChild(item);
       if (row.scrollWidth <= row.clientWidth + 1) break;
@@ -14875,7 +14876,9 @@ const ftPatternStatus = document.getElementById("ftPatternStatus");
 const ftPatternList = document.getElementById("ftPatternList");
 let hintTimer, hintKey = "", hintFetched = 0, firstPatternPage;
 function setPatternHint(found) {
+  const changed = ftPatternToggle.classList.contains("has-records") !== found;
   ftPatternToggle.classList.toggle("has-records", found);
+  if (changed) queueOverflowLayout();
   if (found) {
     ftPatternToggle.title = workbenchCopy("FtShare 已识别到形态，点击查看", "FtShare found patterns. Open to view.");
     ftPatternToggle.setAttribute("aria-label", ftPatternToggle.title);
@@ -14892,7 +14895,7 @@ function schedulePatternHint() {
   hintKey = key; hintFetched = Date.now(); firstPatternPage = undefined;
   setPatternHint(false);
   clearTimeout(hintTimer);
-  if (date && /^\d{6}\.(XSHG|XSHE|BJSE)$/.test(symbol)) {
+  if (date && /^(?:(?:60[0135]|68[89])\d{3}\.XSHG|(?:00[0-3]|30[0-2])\d{3}\.XSHE|(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE)$/.test(symbol)) {
     hintTimer = setTimeout(() => {
       if (window.__DSH_KLINE_DISPOSED__ || key !== hintKey || symbol !== currentSymbol) return;
       loadPatternPage(symbol,date,1).catch(() => {});
@@ -14986,7 +14989,7 @@ function patternProblem(error) {
     case "unsupported_symbol": return workbenchCopy("请选择一只 A 股股票查询形态。", "Select a mainland A-share stock to view its patterns.");
     case "rate_limited": return workbenchCopy("查询过于频繁，请稍后再试。", "Too many requests. Try again later.");
     case "image_too_large": return workbenchCopy("原图超过可显示的大小。", "The reference image is too large to display.");
-    case "unsupported_chart_action": return workbenchCopy("当前宿主尚未加载形态工具，请重新加载插件后查询。", "The host has not loaded the pattern tool. Reload the plugin and try again.");
+    case "unsupported_chart_action": return workbenchCopy("当前运行的插件服务不支持形态查询。请更新超级K线助手，并重启宿主后再查。", "The running plugin service does not support pattern queries. Update Super K-Line and restart the host.");
     case "runtime_preparing": return workbenchCopy("行情服务正在启动，请稍后再查。", "The chart service is starting. Try again shortly.");
     case "backend_unreachable": case "service_locator_missing": case "backend_process_exited":
       return workbenchCopy("无法连接本机行情服务，请检查插件运行状态。", "The local chart service is unavailable. Check the plugin status.");

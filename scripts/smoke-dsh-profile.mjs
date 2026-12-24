@@ -189,6 +189,8 @@ try {
     const data=await result.json()
     return data.structuredContent || data
   }
+  const patternProbe=await post('fetch_pattern_annotations',{symbol:'000001.XSHG',date:'20261218'})
+  assert.equal(patternProbe.error,'unsupported_symbol','pattern queries must reach the backend stock filter')
   const oauthStatus=await post('ftai_oauth',{operation:'status'})
   assert.deepEqual(Object.keys(oauthStatus).sort(),['connected','ok','persistent','phase'])
   const before=await post('watchlist_get',{})

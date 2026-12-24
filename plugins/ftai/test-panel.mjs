@@ -172,6 +172,9 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await page.locator('#ftPatternRefresh').evaluate(el => el.click())
   await page.waitForTimeout(150)
   assert.equal(await page.evaluate(() => globalThis.events.includes('pattern_refresh')), false)
+  await mount('index-hint', true, '000001.XSHG')
+  await page.waitForTimeout(650)
+  assert.equal(await page.evaluate(() => globalThis.patternRequests || 0), 0)
   await mount('hint', true)
   const pattern = page.locator('#ftPatternToggle')
   await page.locator('#ftPatternToggle.has-records').waitFor({ state: 'attached' })
@@ -204,6 +207,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
     })
     const more = page.locator('#toolbarOverflowBtn')
     if (width === 375) {
+      assert.equal(await pattern.isVisible(), true)
       await more.click()
       assert.equal(await page.locator('#toolbarOverflowPanel').isVisible(), true)
       await more.click()
@@ -214,7 +218,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await pattern.evaluate(el => el.click())
   for (const [response, message] of [
     [{ ok: false, error: 'upstream_http', http_status: 503 }, /HTTP 503/],
-    [{ ok: false, error: 'unsupported_chart_action' }, /宿主尚未加载/],
+    [{ ok: false, error: 'unsupported_chart_action' }, /插件服务不支持形态查询/],
     [{ ok: true, records: [], pages: 0 }, /暂无形态记录/],
   ]) {
     await page.evaluate(value => { globalThis.patternResponse = value }, response)
