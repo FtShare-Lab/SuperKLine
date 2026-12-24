@@ -63,6 +63,7 @@
     "查询时按提示授权即可，无需再次登录或填写 Key。",
     "Approve the request when prompted. No extra login or key is required."
   ],
+  "firstChart": ["打开上证指数日 K", "Open Shanghai Composite daily chart"],
   "welcomeLater": ["返回图表", "Back to chart"],
   "welcomeSkipHint": ["也可以在设置中更换数据源。", "Manage data sources in Settings."],
   "welcomeRuntimeRequirement": [

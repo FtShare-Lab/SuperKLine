@@ -1,7 +1,7 @@
 {
   "name": "@ftshare-lab/superkline-ftai",
   "description": "Free market data for interactive charts in FtAi Desktop. Compare stocks and draw in chat. Free coverage depends on public sources and account access.",
-  "version": "0.2.9",
+  "version": "0.10.0",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

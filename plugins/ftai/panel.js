@@ -1,3 +1,25 @@
+function showFtaiFirstChart() {
+  const button = document.createElement('button')
+  button.id = 'ftaiFirstChart'
+  button.type = 'button'
+  button.className = 'btn primary'
+  button.dataset.i18n = 'firstChart'
+  button.textContent = t('firstChart')
+  Object.assign(button.style, { position: 'absolute', top: '40%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: '10' })
+  button.addEventListener('click', async () => {
+    if (openingSymbol) return
+    button.disabled = true
+    try {
+      await ftaiCommand({ action: 'open', symbol: '000001.XSHG' })
+    } catch (error) {
+      setChartStatus(error.message)
+    } finally {
+      button.disabled = false
+    }
+  })
+  document.getElementById('chartStatus').before(button)
+}
+
 // Runs in mountKlineView's lexical scope. Use the same overlay renderer and
 // history buttons as the DSH chart, without inventing a DSH broker session.
 // Only store the added line for each edit, not a quadratic list of all

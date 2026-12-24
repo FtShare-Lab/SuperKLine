@@ -36,9 +36,9 @@ copy(lib + '/client/generated-view.js')
 const target = 'shared/client/generated-view.js'
 let source = readFileSync(target, 'utf8')
 function replace(needle, value) {
-  const updated = source.replace(needle, () => value)
-  if (updated === source) throw Error('Check FtAi adapter: ' + needle)
-  source = updated
+  const found = typeof needle === 'string' ? source.includes(needle) : needle.test(source)
+  if (!found) throw Error('Check FtAi adapter: ' + needle)
+  source = source.replace(needle, () => value)
 }
 replace(
   /const fetch = \(input, init\) => \{[\s\S]*?\n    \};/,
@@ -105,6 +105,15 @@ replace('window.__DSH_KLINE_EMBED__ = {', 'window.__DSH_KLINE_EMBED__ = { comman
 replace(
   'const embed = window.__DSH_KLINE_EMBED__;',
   readFileSync('panel.js', 'utf8') + '\nconst embed = window.__DSH_KLINE_EMBED__;',
+)
+// Offer a first chart only while this panel has no instrument.
+replace(
+  'setChartStatus(isLauncher ? "搜索股票名称或代码开始查看 K 线" : "");',
+  'if (isLauncher && !currentSymbol) showFtaiFirstChart(); else setChartStatus("");',
+)
+replace(
+  'symbolEl.textContent = normalizedSymbol || "—";',
+  'if (normalizedSymbol && rows?.length) document.getElementById("ftaiFirstChart")?.remove();\n        symbolEl.textContent = normalizedSymbol || "—";',
 )
 // Local desktop builds have their own version and update channel.
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version

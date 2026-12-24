@@ -14,9 +14,9 @@
 - 原版仓库 [FtShare-Lab/SuperKLine](https://github.com/FtShare-Lab/SuperKLine)
 - 作者 FtShare-Lab，许可证 MIT
 - 中文名 **超级K线助手**
-- 中文简介　免费行情数据。在 FtAi 对话右栏看 K 线、对比股票，用一句话画支撑线或趋势线，支持撤销和重做。免费覆盖依公开数据源与账号权限而定。
+- 中文简介　免费行情数据。在 FtAi 里说「打开贵州茅台日 K」，即可在右栏看图、对比股票，再让 AI 画线。免费覆盖依公开源与账号权限而定。
 - 英文名 **Super K-Line**
-- 英文简介　Free market data. Compare stocks in the FtAi sidebar and draw support or trend lines from chat. Undo or redo any drawing. Free coverage depends on public sources and account access.
+- 英文简介　Free market data. Ask FtAi to “open the daily chart for Kweichow Moutai (600519.SH)” to view it in the sidebar, compare stocks or draw a line. Free coverage depends on public sources and account access.
 - 标签建议：K线、行情、股票对比、画线。分类从平台当时提供的选项中选择与行情最接近的一项。
 - 主页与原版仓库均可填 https://github.com/FtShare-Lab/SuperKLine 。Fork 仓库留空。
 - 图标用仓库 assets/superkline-market.png 原图，512 × 512。FtAi Desktop 0.16.7 的「已安装」卡片按 npm 包名匹配市场条目，读取条目的 `icon`（支持 HTTPS 或 `data:image/`）。本地未收录的包使用宿主默认图标。包内 PNG 用于对话和图表入口。
@@ -27,9 +27,9 @@
 
 在 FtAi 对话标题栏一键打开图表，复用当前账号的 FtShare 订阅。支持多股对比、水平线、趋势线、撤销与重做。没有模型额度时也可使用快捷命令。
 
-0.2.8 支持按页查询全部画线，区分 UTC 时间与交易所时区，并说明如何收起右栏。
+0.10.0 支持按页查询全部画线，区分 UTC 时间与交易所时区，并说明如何收起右栏。
 
-Version 0.2.8 adds paginated drawing inspection, identifies UTC timestamps separately from the exchange time zone, and explains how to hide the chart sidebar.
+Version 0.10.0 adds paginated drawing inspection, identifies UTC timestamps separately from the exchange time zone, and explains how to hide the chart sidebar.
 
 ## 审核复现
 
@@ -39,7 +39,7 @@ Version 0.2.8 adds paginated drawing inspection, identifies UTC timestamps separ
 
 ## 公开发布前仍需处理
 
-- 核实 npm scope 发布权限、最终包名和正式版本。当前 0.2.8 仅用于本机验证，保留 private 防止误发。
+- 核实 npm scope 发布权限、最终包名。0.10.0 为本次候选版本，保留 private 防止误发。
 - 本机已有 Python 环境。普通用户首次安装还要解决依赖准备，验证无 DSH 的全新机器、默认源重启和卸载清理。
 - 复核双语错误提示、隐私说明、运行依赖和开源许可。上架图标使用平台表单支持的方式提供，不能将本机路径填入公开记录。
 - 独立确认发布授权后才可操作。按仓库规则先合入 main，再发布 npm 公共包。网页新建插件、选择精确版本生成草稿、提交审核、等待镜像同步及审核通过，最后手动上架。首次资料和版本一起审核，后续资料变更通过即生效。
