@@ -9,6 +9,7 @@ import { InterfaceContext, readAutoOpen, readDisplayMode, resolveDisplayMode } f
 import { readHostOptions, subscribeHostOptions } from './host-options.ts'
 import { registerNativeTab, type NativeTabRegistration } from './native-sidebar-register'
 import type { NativeTabBodyProps, SidebarRightService, SidebarRightTabsService, SlotsService } from './native-sidebar-services'
+import { clearPendingSymbolNavigation, requestSymbolNavigation } from './symbol-navigation'
 
 /**
  * The chart as a tab of the host's own right column.
@@ -76,6 +77,8 @@ export interface NativeSidebarBridge {
   available(): boolean
   /** Open (or reveal) the chart tab of the session on screen. */
   open(): void
+  /** Open (or reveal) the chart tab of the session on screen and select a symbol. */
+  openSymbol(symbol: string, name?: string): boolean
 }
 
 /**
@@ -93,6 +96,19 @@ export function registerNativeSidebar(ctx: ClientContext, onChange: () => void):
   const bridge: NativeSidebarBridge = {
     available: () => registration?.available() ?? false,
     open: () => registration?.open(),
+    openSymbol: (symbol, name) => {
+      const sessionId = currentConversationId(ctx.sessions.list.getSnapshot())
+      if (sessionId === undefined || registration === undefined || !registration.available()) return false
+      if (!requestSymbolNavigation(sessionId, symbol, name)) return false
+      try {
+        registration.open()
+        return true
+      } catch (error) {
+        clearPendingSymbolNavigation(sessionId)
+        console.warn('[dsh-kline] could not open the requested symbol:', error)
+        return false
+      }
+    },
   }
   ctx.inject(['sidebarRightTabs', 'sidebarRight', 'slots'], scope => {
     scope.effect(() => {

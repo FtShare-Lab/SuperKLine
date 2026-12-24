@@ -12,6 +12,7 @@ import { captureOnboarding } from './ui-onboarding'
 import { readHostOptions, setHostOptions, subscribeHostOptions } from './host-options.ts'
 import { registerPanelHosts } from './PanelHost'
 import { installPriceAlertNotices } from './price-alert-notifications.ts'
+import type { KlineNavigationService } from './symbol-navigation'
 
 export const inject = ['sessions']
 export type { ClientContext } from './client-context'
@@ -28,6 +29,10 @@ export function apply(ctx: ClientContext) {
   // Registered before the router paints, so the first frame already knows
   // whether the host owns a right column this plugin can put a tab in.
   const native = registerNativeSidebar(ctx, emit)
+  // Optional integration face for host plugins that link to a symbol chart.
+  ctx.provide('klineNavigation', {
+    openSymbol: (symbol, name) => native.openSymbol(symbol, name),
+  } satisfies KlineNavigationService)
   // A host client plugin can provide `klineHost` to switch the chrome it wants
   // (its own chart entry, its own first-run experience). Without that service
   // every default below stays exactly as upstream.

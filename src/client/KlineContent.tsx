@@ -3,6 +3,7 @@ import { mountKlineView } from './generated-view'
 import { InterfaceContext } from './mode-preferences'
 import { onboardingKind, acknowledgeOnboarding } from './ui-onboarding'
 import { klineHostDataset, sameSymbol, type KlineEmbedApi, type KlineHostProps } from './embed'
+import { registerSymbolNavigator } from './symbol-navigation'
 
 export interface ChartSession {
   ok: true
@@ -158,6 +159,18 @@ export function StandaloneKlineApp({ conversationId, ownerConversationId, visibl
     if (sameSymbol(bridge.current?.currentSymbol(), symbol)) return
     void bridge.current?.openSymbol(symbol, name).catch(() => {})
   }, [ready, symbol, name])
+
+  // Expose this regular sidebar/tab chart to the optional cross-plugin
+  // navigation service. Embedded hosts already have their own window bridge.
+  useEffect(() => {
+    if (!ready || embedded) return
+    const ownerId = ownerConversationId ?? conversationId
+    return registerSymbolNavigator(ownerId, (nextSymbol, nextName) => {
+      const current = bridge.current
+      if (current === null) return Promise.resolve()
+      return current.openSymbol(nextSymbol, nextName)
+    })
+  }, [ready, embedded, ownerConversationId, conversationId])
 
   // A host palette pins the chart theme; a change repaints without a remount.
   // No theme means "follow the host document", which is the old behaviour.

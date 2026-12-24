@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as embed from '../src/client/embed.ts'
+import * as symbolNavigation from '../src/client/symbol-navigation.ts'
 
 const source = readFileSync(new URL('../src/client/KlineContent.tsx', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: {
@@ -49,6 +50,7 @@ function hostHarness() {
       if (id === 'react') return react
       if (id === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }) }
       if (id === './embed') return embed
+      if (id === './symbol-navigation') return symbolNavigation
       if (id === './mode-preferences' || id === './ui-onboarding') return {}
       assert.equal(id, './generated-view')
       return { mountKlineView(_root, _payload, dependencies) {
