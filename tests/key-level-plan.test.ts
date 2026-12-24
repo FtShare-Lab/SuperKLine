@@ -26,7 +26,7 @@ test('key-level plan shows each current price only once', () => {
 })
 
 test('point panel has one reference list and draws a chosen price only once', () => {
-  const panel = html.slice(html.indexOf('id="levelPopover"'), html.indexOf('id="alertMenuBtn"'))
+  const panel = html.slice(html.indexOf('id="levelPopover"'), html.indexOf('id="compareMenuBtn"'))
   assert.match(panel, /id="keyLevelPlanCards"/)
   assert.doesNotMatch(panel, /id="analysisLevelList"|转我的/)
   assert.match(html, /data-key-plan-save="true"/)
