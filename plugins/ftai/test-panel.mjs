@@ -257,6 +257,13 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
       await new Promise(requestAnimationFrame)
       return Math.ceil(el.getBoundingClientRect().height)
     }, width)
+    const candleRow = page.locator('#chartMetaCandle')
+    assert.ok(await candleRow.evaluate(row => {
+      const edge = row.parentElement.getBoundingClientRect().right
+      return row.children.length === 6 && [...row.children].every(field => field.getBoundingClientRect().right <= edge)
+    }), 'all six candle fields fit at ' + width)
+    const help = page.locator('#ftPatternPanel details')
+    assert.equal(await help.getAttribute('open'), null)
     assert.ok(height > 0 && height <= 150)
     console.log('Pattern panel height at', width, 'px:', height)
   }

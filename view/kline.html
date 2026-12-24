@@ -613,8 +613,8 @@
   #klineChart { width: 100%; min-width: 280px; height: 344px; background: var(--bg); }
   .chart-wrap { --chart-right-gutter: 48px; position: relative; min-width: 280px; overflow: hidden; border-bottom: 1px solid var(--border); }
   .chart-wrap::after { content: ""; position: absolute; z-index: 8; top: 0; bottom: 0; right: var(--chart-right-gutter); width: 1px; background: var(--border); pointer-events: none; }
-  .chart-meta { display: grid; gap: 2px; min-height: 42px; padding: 5px 12px 4px; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; overflow: hidden; }
-  .chart-meta-row { display: flex; align-items: baseline; gap: 10px; min-width: max-content; white-space: nowrap; }
+  .chart-meta { display: grid; grid-template-columns:minmax(0, 1fr); gap: 2px; min-height: 42px; padding: 5px 12px 4px; border-bottom: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; overflow: hidden; }
+  .chart-meta-row { display: flex; align-items: baseline; gap: 2px 10px; min-width: 0; flex-wrap: wrap; white-space: nowrap; }
   .chart-meta-row[hidden] { display: none; }
   .chart-meta-label { color: var(--text-soft); }
   .chart-meta-value { color: var(--text); }
@@ -1334,7 +1334,7 @@
   #ftPatternPanel summary { cursor:pointer; }
   #ftPatternPanel details p { margin:3px 0; }
   #ftPatternStatus { order:2; margin:0; color:var(--muted); }
-  #ftPatternPanel > [data-i18n="ftIntro"] { order:3; flex:1 0 100%; margin:0; color:var(--text-soft); font-size:11px; line-height:1.5; }
+  #ftPatternPanel > details { order:3; max-width:100%; margin:0; color:var(--text-soft); font-size:11px; line-height:1.5; }
   #ftPatternStatus.no-results { color:var(--danger); }
   .toolbar > :is(.indicator-popover,.level-popover,.compare-popover,.drawing-workbench).open { margin-top:4px; padding-block:4px; }
   .industry-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
@@ -1708,7 +1708,7 @@
   <header><label><span data-i18n="ftSnapshot">日期</span> <input id="ftPatternDate" type="date"></label>
     <button class="btn primary" id="ftPatternRefresh" type="button" data-i18n="ftQuery">查询</button></header>
   <p id="ftPatternStatus" role="status" class="intelligence-note"></p><div id="ftPatternList"></div>
-  <p data-i18n="ftIntro">K线形态简介：FtShare特色因子接口，把形态用在量化策略复盘里。按日期回看 FtShare 识别的双重顶、箱体整理等形态，在 15 分钟 K 线上核对区间和关键价位。</p>
+  <details><summary data-i18n="ftPatternHelp">形态说明</summary><p data-i18n="ftIntro">K线形态简介：FtShare特色因子接口，把形态用在量化策略复盘里。按日期回看 FtShare 识别的双重顶、箱体整理等形态，在 15 分钟 K 线上核对区间和关键价位。</p></details>
 </section>
 <section class="drawing-workbench" id="drawingWorkbench" aria-label="绘图工具">
   <div class="workbench-tool-row" id="workbenchToolRow"><label class="workbench-field" id="workbenchTypeField"><span data-i18n="drawingTool">工具</span><select id="workbenchType"><option value="horizontal" data-i18n="drawHorizontal">水平线</option><option value="trend" data-i18n="drawTrend">趋势线</option><option value="channel" data-i18n="drawChannel">平行通道</option><option value="rectangle" data-i18n="drawRectangle">平台框</option><option value="fibonacci" data-i18n="drawFibonacci">斐波那契</option><option value="abc" data-i18n="drawAbc">ABC</option><option value="pattern_double_top" data-i18n="drawDoubleTop">双顶</option><option value="pattern_double_bottom" data-i18n="drawDoubleBottom">双底</option><option value="pattern_head_shoulders_top" data-i18n="drawHeadShouldersTop">头肩顶</option><option value="pattern_head_shoulders_bottom" data-i18n="drawHeadShouldersBottom">头肩底</option><option value="pattern_platform" data-i18n="drawPlatformStatus">平台突破／失效</option><option value="nine_count" data-i18n="drawNineCount">九转计数</option></select></label><span id="workbenchIndicatorTitle" hidden></span><div class="workbench-actions"><button class="btn primary" id="workbenchCandidateBtn" type="button" hidden>绘图</button><button class="btn" id="workbenchPick" type="button">手动选点</button><button class="btn" id="workbenchMoreButton" type="button" aria-expanded="false">设置</button></div><div class="pattern-actions"><button class="btn primary" id="patternAnalyze" type="button">绘图</button><button class="btn" id="patternManual" type="button" hidden>手动选点</button><button class="btn" id="patternMoreButton" type="button" aria-expanded="false">设置</button></div><button class="btn" id="workbenchMultiBtn" data-i18n="multiDraw" type="button" aria-expanded="false" aria-controls="drawingMultiOptions" title="一次绘制多个图形">多图</button><button class="btn" id="clearBtn" type="button" aria-haspopup="dialog" aria-expanded="false">清除</button><div class="overflow-menu" id="workbenchOverflow" hidden><button class="btn" id="workbenchOverflowBtn" type="button" aria-label="更多绘图操作" aria-expanded="false" aria-controls="workbenchOverflowPanel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button><div class="overflow-panel" id="workbenchOverflowPanel" role="group" aria-label="更多绘图操作"></div></div><button class="btn" id="drawingTemplatesBtn" type="button" data-i18n="drawingTemplates">模板</button><button class="btn workbench-close" id="workbenchClose" type="button" aria-label="关闭绘图面板" title="关闭绘图面板">×</button></div>
@@ -2243,7 +2243,7 @@ const UI_COPY = {
     keyLevels: "关键点位", keyLevelsLoading: "正在分析关键点位…", keyLevelsNeedData: "请先加载有效的 K 线数据，再分析关键点位。", keyLevelsFailed: "温馨提示：当前数据暂时无法完成关键点位分析，请稍后重试。", keyLevelPlanTitle: "参考价位", keyLevelPlanNote: "仅供参考", keyPlanSupport: "支撑位", keyPlanResistance: "压力", keyPlanBreakout: "突破", keyPlanStop: "风险", keyPlanTarget: "下一压力", keyPlanSupportDetail: "回落时关注", keyPlanResistanceDetail: "上方阻力", keyPlanBreakoutDetail: "站稳后再确认", keyPlanStopDetail: "跌破后重新评估", keyPlanTargetDetail: "下一阻力", keyPlanSave: "画线", keyPlanDrawn: "已画", keyPlanSaved: "已添加价位线", helpExamplesTitle: "可以这样提问", helpExampleOne: "查看紫金矿业的 K 线", helpExampleTwo: "分析最近一个月的支撑位和压力位", helpExampleThree: "比较紫金矿业和沪深 300", helpExampleFour: "查看这只股票最近的新闻和公司资料",
     welcomeItemLevels: "需要时点击“关键点位”，查看支撑位和压力位分析。",
     clear: "清标注", search: "搜索", searchSubmit: "提交搜索", searchPlaceholder: "搜索代码或名称", searchLabel: "搜索股票", versionUpdates: "版本与更新", currentSource: "当前数据源", sourceCapabilities: "可用能力", sourceCapabilityDaily: "日 K 与常用技术指标", sourceCapabilityOptional: "分钟 K / 新闻 / 大盘 / 简况：按数据源与套餐提供", externalSourceTitle: "其他数据源", externalSourceDetail: "接入其他行情数据后，也可以继续使用 K 线和指标。", externalSourceHint: "请先在 DeepSeek Harness 中完成接入；当前设置页暂不支持直接切换。", sourceFreeMode: "FtShare 按套餐提供不同数据权限：免费版可用基础股票 K 线；分钟 K、新闻等能力以具体接口和套餐为准。保存 Key 后可查看当前能力状态。", themeCurrent: "当前主题", languageCurrent: "当前语言", followHost: "跟随宿主（默认）", themeLight: "浅色", themeDark: "深色", overviewRoleTitle: "插件如何工作", overviewIntro: "超级K线助手是 DeepSeek Harness 的行情分析插件。DeepSeek Harness 负责理解你的需求，插件负责取数、计算和展示；分析结果会回到对话中。", overviewStepOne: "在 DeepSeek Harness 对话中提出需求，例如“查看某标的 K 线并分析关键点位”。", overviewStepTwo: "插件加载数据，完成 K 线、技术指标和支撑位/压力位分析。", overviewStepThree: "图表在右侧展示，分析结论在对话中返回；你可以继续切换周期和指标。", overviewCapabilitiesTitle: "可以做什么", overviewCapabilityOne: "查看行情与日线、周线、月线等不同周期的 K 线。", overviewCapabilityTwo: "使用 MA、MACD、KDJ、BOLL、RSI、ATR、VWAP 和成交量等指标。", overviewCapabilityThree: "识别并标注支撑位、压力位等关键点位，辅助观察趋势和价格区间。", overviewCapabilityFour: "进行区间统计、标的对比、自选和画线。", overviewCapabilityFive: "默认使用 FtShare，也支持其他数据源提供行情数据。", overviewStartTitle: "开始使用", overviewStart: "在 DeepSeek Harness 对话中直接提出需求，或在顶部搜索栏检索标的；选中后即可查看图表。", feedbackDescription: "遇到问题或有改进建议？欢迎提交反馈。", feedbackOpen: "提交反馈 / Send feedback", feedbackPrivacy: "反馈会打开 GitHub，提交内容由你主动填写。", helpWorkflow: "使用流程", helpStepOne: "在顶部搜索栏输入代码或名称，按回车检索标的。", helpStepTwo: "点击标的后加载行情和分析数据。", helpStepThree: "1D/5D 需要分钟 K；不支持时可切换到 30日，或按套餐配置 FtShare。", helpStepFour: "自选和分组会保存在当前用户的插件中；换设备仍可通过导出与导入迁移。", updateDescription: "查看当前版本、更新记录和发布说明。",
-    ftIntro: "K线形态简介：FtShare特色因子接口，把形态用在量化策略复盘里。按日期回看 FtShare 识别的双重顶、箱体整理等形态，在 15 分钟 K 线上核对区间和关键价位。", ftPatterns: "K线形态", ftPatternHeading: "FtShare 形态", ftSnapshot: "日期", ftQuery: "查询", ftCollapse: "收起", indicators: "指标", indicatorHeading: "显示指标", drawingWorkbench: "绘图", canvasZoom: "画布缩放", moreTools: "更多工具", apply: "应用",
+    ftPatternHelp: "形态说明", ftIntro: "K线形态简介：FtShare特色因子接口，把形态用在量化策略复盘里。按日期回看 FtShare 识别的双重顶、箱体整理等形态，在 15 分钟 K 线上核对区间和关键价位。", ftPatterns: "K线形态", ftPatternHeading: "FtShare 形态", ftSnapshot: "日期", ftQuery: "查询", ftCollapse: "收起", indicators: "指标", indicatorHeading: "显示指标", drawingWorkbench: "绘图", canvasZoom: "画布缩放", moreTools: "更多工具", apply: "应用",
     maNote: "均线", vwapNote: "成交量加权", volNote: "万股", macdNote: "动能", kdjNote: "随机指标", bollNote: "布林带", rsiNote: "强弱", atrNote: "波动率",
     maPeriods: "MA 周期（逗号分隔）", volumeMa: "VOL 均线周期", bollPeriod: "BOLL 周期", bollStd: "BOLL 标准差", rsiPeriod: "RSI 周期", atrPeriod: "ATR 周期",
     volume: "量", volumeUnit: "成交量单位", switchVolume: "切换成交量单位", noResults: "未找到标的", searching: "搜索中…", loading: "加载 K 线…", fetchingData: "正在拉取数据…", renderingChart: "正在更新图表…", dataReady: "数据拉取完成", dataFailed: "数据拉取失败", retry: "重试", sessionOpen: "开盘", sessionClose: "收盘", intradayRangeFallback: "{range} 历史分钟数据暂未返回，已切换为 1D",
@@ -2264,7 +2264,7 @@ const UI_COPY = {
     keyLevels: "Key levels", keyLevelsLoading: "Analyzing key levels…", keyLevelsNeedData: "Load valid K-line data before analyzing key levels.", keyLevelsFailed: "Notice: key-level analysis is temporarily unavailable. Try again later.", keyLevelPlanTitle: "Reference levels", keyLevelPlanNote: "For reference", keyPlanSupport: "Support", keyPlanResistance: "Resistance", keyPlanBreakout: "Breakout", keyPlanStop: "Risk", keyPlanTarget: "Next resistance", keyPlanSupportDetail: "Watch on pullbacks", keyPlanResistanceDetail: "Resistance above", keyPlanBreakoutDetail: "Confirm after breakout", keyPlanStopDetail: "Reassess if broken", keyPlanTargetDetail: "Next resistance", keyPlanSave: "Draw line", keyPlanDrawn: "Drawn", keyPlanSaved: "Price line added", helpExamplesTitle: "Try asking", helpExampleOne: "Show the K-line for Zijin Mining", helpExampleTwo: "Analyze support and resistance for the past month", helpExampleThree: "Compare Zijin Mining with the CSI 300", helpExampleFour: "Show recent news and company information for this symbol",
     welcomeItemLevels: "Click “Key levels” when you want support and resistance analysis.",
     clear: "Clear", search: "Search", searchSubmit: "Submit search", searchPlaceholder: "Search symbol or name", searchLabel: "Search symbols", versionUpdates: "Version & updates", currentSource: "Active data source", sourceCapabilities: "Available capabilities", sourceCapabilityDaily: "Daily bars and common indicators", sourceCapabilityOptional: "Minute bars / news / market data / company data: source and plan dependent", externalSourceTitle: "Other sources", externalSourceDetail: "Connect another market-data source and keep using charts and indicators.", externalSourceHint: "Connect it through DeepSeek Harness first; direct switching here is not available yet.", sourceFreeMode: "FtShare access is tiered: free plans include basic stock K-lines; minute bars, news, and other capabilities depend on the specific API and plan.", themeCurrent: "Current theme", languageCurrent: "Current language", followHost: "Follow host (default)", themeLight: "Light", themeDark: "Dark", overviewRoleTitle: "How the plugin works", overviewIntro: "Super K-Line is a market-analysis plugin for DeepSeek Harness. DeepSeek Harness understands your request; the plugin loads data, performs the analysis, and presents the chart. Results are returned to the conversation.", overviewStepOne: "Ask in the DeepSeek Harness conversation, for example: “Show a symbol’s K-line and analyze its key levels.”", overviewStepTwo: "The plugin loads the data and analyzes K-lines, technical indicators, and support/resistance levels.", overviewStepThree: "The chart opens on the right and the conclusion appears in the conversation; you can continue with other ranges and indicators.", overviewCapabilitiesTitle: "What it can do", overviewCapabilityOne: "View quotes and K-lines across daily, weekly, monthly, and other intervals.", overviewCapabilityTwo: "Use MA, MACD, KDJ, BOLL, RSI, ATR, VWAP, and volume indicators.", overviewCapabilityThree: "Identify and mark support, resistance, and other key price levels to help review trends and ranges.", overviewCapabilityFour: "Explore range statistics, symbol comparisons, watchlists, and drawings.", overviewCapabilityFive: "FtShare is the default source, while other sources can provide market data too.", overviewStartTitle: "Get started", overviewStart: "Ask for an analysis in DeepSeek Harness, or find a symbol in the top search bar; select it to open the chart.", feedbackDescription: "Found a problem or have an idea? Send us feedback.", feedbackOpen: "Submit feedback / 提交反馈", feedbackPrivacy: "This opens GitHub; you choose what information to submit.", helpWorkflow: "How to use", helpStepOne: "Enter a symbol or name in the top search bar and press Enter to find it.", helpStepTwo: "Click a symbol to load market data and analysis.", helpStepThree: "1D/5D require minute bars; switch to 30-day or check the FtShare plan when they are unavailable.", helpStepFour: "Watchlists and groups are stored in this browser and are not synced automatically across devices.", updateDescription: "View the current version, change history, and release notes.",
-    ftIntro: "About K-line patterns: Use the FtShare factor API to review quantitative strategies. Choose a date to see double tops, trading ranges and other patterns, then inspect their ranges and key prices on the 15-minute chart.", ftPatterns: "K-line patterns", ftPatternHeading: "FtShare patterns", ftSnapshot: "Date", ftQuery: "Search", ftCollapse: "Close", indicators: "Indicators", indicatorHeading: "Indicators", drawingWorkbench: "Draw", canvasZoom: "Chart zoom", moreTools: "More tools", apply: "Apply",
+    ftPatternHelp: "About patterns", ftIntro: "About K-line patterns: Use the FtShare factor API to review quantitative strategies. Choose a date to see double tops, trading ranges and other patterns, then inspect their ranges and key prices on the 15-minute chart.", ftPatterns: "K-line patterns", ftPatternHeading: "FtShare patterns", ftSnapshot: "Date", ftQuery: "Search", ftCollapse: "Close", indicators: "Indicators", indicatorHeading: "Indicators", drawingWorkbench: "Draw", canvasZoom: "Chart zoom", moreTools: "More tools", apply: "Apply",
     maNote: "moving avg", vwapNote: "volume weighted", volNote: "volume", macdNote: "momentum", kdjNote: "stochastic", bollNote: "bands", rsiNote: "strength", atrNote: "volatility",
     maPeriods: "MA periods (comma-separated)", volumeMa: "VOL MA period", bollPeriod: "BOLL period", bollStd: "BOLL std. dev.", rsiPeriod: "RSI period", atrPeriod: "ATR period",
     volume: "Vol", volumeUnit: "Volume unit", switchVolume: "Switch volume unit", noResults: "No matching symbols", searching: "Searching…", loading: "Loading candles…", fetchingData: "Fetching market data…", renderingChart: "Updating chart…", dataReady: "Market data ready", dataFailed: "Market data unavailable", retry: "Retry", sessionOpen: "Open", sessionClose: "Close", intradayRangeFallback: "{range} minute history is unavailable; switched to 1D",
@@ -7023,6 +7023,10 @@ function renderKeyLevelPlan() {
     const last = currentCandles.at(-1);
     const windowSize = Math.min(currentCandles.length, 60);
     note.textContent = last ? `${windowSize} ${t("keyLevelBars")} · ${fmtDate(last.time)} · ${t("keyLevelPlanNote")}` : t("keyLevelPlanNote");
+  }
+  if (keyLevelFailureSignature && keyLevelFailureSignature === keyLevelPlanCurrentSignature) {
+    cards.textContent = t("keyLevelsLocalFailed");
+    return;
   }
   if (!entries.length) { cards.innerHTML = keyLevelPlanExpanded ? `<div class="level-empty">${escapeHtml(t(keyLevelPlanLoading ? "keyLevelsLoading" : "keyLevelsEmpty"))}</div>` : ""; return; }
   cards.innerHTML = entries.map((entry) => {
@@ -14323,6 +14327,7 @@ let keyLevelPlanAnalyzedScope = "";
 let keyLevelPlanCurrentSignature = "";
 let keyLevelPlanAnalyzedSignature = "";
 let keyLevelPlanRequestedSignature = "";
+let keyLevelFailureSignature = "";
 function keyLevelDataSignature(rows) {
   if (!currentSymbol || !Array.isArray(rows) || !rows.length) return "";
   // Include every displayed OHLC bar so a correction to historical data also
@@ -14358,6 +14363,7 @@ async function analyzeKeyLevels() {
   if (!keyLevelPlanCurrentSignature) keyLevelPlanCurrentSignature = keyLevelDataSignature(rows);
   const signature = keyLevelDataSignature(rows);
   keyLevelPlanRequestedSignature = signature;
+  keyLevelFailureSignature = "";
   const isCurrent = () => !window.__DSH_KLINE_DISPOSED__ && version === keyLevelsRequestVersion
     && rows === currentCandles && symbol === currentSymbol && interval === currentInterval
     && range === currentRangeKey && adjust === currentAdjust && signature === keyLevelPlanCurrentSignature;
@@ -14387,8 +14393,9 @@ async function analyzeKeyLevels() {
   } catch (error) {
     if (!isCurrent()) return;
     console.warn("key-level analysis", error);
-    setChartStatus(t("keyLevelsLocalFailed"));
-    finishActivityNotice(t("keyLevelsLocalFailed"), true);
+    keyLevelFailureSignature = signature;
+    if (document.getElementById("chartStatus")?.textContent === t("keyLevelsLoading")) setChartStatus("");
+    if (document.getElementById("activityNoticeText")?.textContent === t("keyLevelsLoading")) dismissActivityNotice();
   } finally {
     if (!window.__DSH_KLINE_DISPOSED__ && !isCurrent()) {
       if (document.getElementById("activityNoticeText")?.textContent === t("keyLevelsLoading")) finishActivityNotice(t("keyLevelsCancelled"));
@@ -15026,7 +15033,7 @@ async function displayFtPattern(record, requestId) {
     await syncRenderedChartView(data.chart);
     if (fresh()) ftPatternStatus.textContent = data.unmatched ? workbenchCopy("未匹配关键点 ", "Unmatched points: ") + data.unmatched : "";
   } catch {
-    if (fresh()) ftPatternStatus.textContent = workbenchCopy("已有形态记录，暂时无法加载或对齐 15 分钟图。点击「查看形态」重试。", "Pattern found. Could not load or align the 15-minute chart. Select View pattern to retry.");
+    if (fresh()) ftPatternStatus.textContent = workbenchCopy("15 分钟图未加载或未对齐，请重试「查看形态」。", "15-minute chart unavailable or misaligned. Retry View pattern.");
   }
 }
 function showFtPatterns(records, requestId) {
