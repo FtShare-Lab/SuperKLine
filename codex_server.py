@@ -456,7 +456,10 @@ async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[i
 async def fetch_candles_tool(symbol: str, interval: str = "day", interval_value: Annotated[int, Field(ge=1, le=240)] = 1,
                              session_count: Annotated[int | None, Field(ge=1, le=10)] = None,
                              limit: Annotated[int, Field(ge=2, le=4000)] = 220,
-                             adjust: str = "none") -> Annotated[types.CallToolResult, ToolOutput]:
+                             adjust: str = "none", history_end_date: str | None = None,
+                             history_start_date: str | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
+    window_dates = {key: value for key, value in (("history_start_date", history_start_date),
+                                                  ("history_end_date", history_end_date)) if value is not None}
     canonical = normalize_adjustment(adjust)
     valid_interval, interval_error = validate_interval(interval)
     resolved, _name, symbol_error = resolve_symbol(symbol)
@@ -465,7 +468,7 @@ async def fetch_candles_tool(symbol: str, interval: str = "day", interval_value:
     if symbol_error: return result({"ok": False, **symbol_error}, symbol_error["message"], error=True)
     with _session_credential(None):
         data = fetch_candles(resolved or symbol, interval=valid_interval or "day", interval_value=interval_value,
-                             session_count=session_count, limit=limit, adjust=canonical)
+                             session_count=session_count, limit=limit, adjust=canonical, **window_dates)
     return result(data, "fetch_candles ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False))
 
 

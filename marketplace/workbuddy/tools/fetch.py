@@ -3849,7 +3849,7 @@ def fetch_chart_window(symbol, interval, interval_value, adjust, window):
             raise ValueError()
     except (TypeError, KeyError, ValueError):
         return {"ok": False, "error": "invalid_display_window", "message": "请填写有效的交易所本地起止日期和时间。"}
-    options = {"history_end_date": days[1].isoformat(), "session_count": 10} if interval == "minute" else {}
+    options = {"history_start_date": days[0].isoformat(), "history_end_date": days[1].isoformat(), "session_count": 10} if interval == "minute" else {}
     result = fetch_candles(symbol, interval=interval, interval_value=interval_value, adjust=adjust, limit=4000, **options)
     if not result.get("ok"):
         return result
@@ -3862,9 +3862,40 @@ def fetch_chart_window(symbol, interval, interval_value, adjust, window):
     return {**result, "rows": rows, "count": len(rows)}
 
 
+def _fetch_minute_window_history(symbol, start, end, interval_value, adjust, limit):
+    """Walk disjoint ten-session pages, retaining warm-up candles up to the caller's row limit."""
+    cutoff = end
+    rows = []
+    latest = None
+    while len(rows) < limit:
+        page = fetch_candles(symbol, interval="minute", interval_value=interval_value,
+                             session_count=10, limit=limit, adjust=adjust, history_end_date=cutoff.isoformat())
+        if not page.get("ok"):
+            return page
+        batch = page.get("rows") or []
+        if not batch or (rows and batch[-1]["time"] >= rows[0]["time"]):
+            break
+        if latest is None:
+            latest = page
+        zone = ZoneInfo(page["exchange_timezone"])
+        rows = batch + rows
+        first = datetime.fromtimestamp(rows[0]["time"], zone).date()
+        if first <= start:
+            if len(rows) > limit and datetime.fromtimestamp(rows[-limit - 1]["time"], zone).date() >= start:
+                break
+            rows = rows[-limit:]
+            available = len({datetime.fromtimestamp(row["time"], zone).date() for row in rows})
+            return {**latest, "rows": rows, "count": len(rows), "available_sessions": available,
+                    "history_start_date": start.isoformat()}
+        if first > cutoff:
+            break
+        cutoff = first - timedelta(days=1)
+    return {"ok": False, "error": "custom_window_unavailable", "message": "行情未覆盖所选日期。支持缩短区间后重试。"}
+
+
 def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1,
                   session_count: int | None = None, limit: int = 220, adjust: str = "none",
-                  history_end_date: str | None = None) -> dict[str, Any]:
+                  history_end_date: str | None = None, history_start_date: str | None = None) -> dict[str, Any]:
     if history_end_date is not None:
         try:
             valid_date = date.fromisoformat(history_end_date).isoformat() == history_end_date
@@ -3873,6 +3904,15 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
         if not valid_date or str(interval).strip().lower() != "minute":
             return {"ok": False, "error": "invalid_history_end_date",
                     "message": "history_end_date requires a minute interval and an exchange date (YYYY-MM-DD)."}
+    if history_start_date is not None:
+        try:
+            start = date.fromisoformat(history_start_date)
+            end = date.fromisoformat(history_end_date)
+            if start.isoformat() != history_start_date or start > end:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "invalid_display_window", "message": "请填写有效的起止日期。"}
+        return _fetch_minute_window_history(symbol, start, end, interval_value, adjust, max(2, min(limit, 4000)))
     from core.symbol_identity import explicit_identity_error
     canonical_adjust = normalize_adjustment(adjust)
     if canonical_adjust is None:

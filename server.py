@@ -776,8 +776,12 @@ async def fetch_candles_tool(
     session_count: Annotated[int | None, Field(ge=1, le=10, description="分钟 K 的交易日数量")] = None,
     limit: Annotated[int, Field(ge=2, le=4000, description="回看窗口")] = 220,
     adjust: Annotated[AdjustmentInput, Field(description=ADJUSTMENT_DESCRIPTION)] = "none",
+    history_end_date: str | None = None,
+    history_start_date: str | None = None,
 ) -> types.CallToolResult:
     """Fetch raw OHLCV rows only when the user explicitly requests raw candle data."""
+    window_dates = {key: value for key, value in (("history_start_date", history_start_date),
+                                                  ("history_end_date", history_end_date)) if value is not None}
     canonical_adjust = normalize_adjustment(adjust)
     if canonical_adjust is None:
         data = adjustment_error()
@@ -796,6 +800,7 @@ async def fetch_candles_tool(
         session_count=session_count,
         limit=limit,
         adjust=adjust,
+        **window_dates,
     )
     if not data.get("ok"):
         return _result(data, _error_text(data, "fetch failed"), error=True)

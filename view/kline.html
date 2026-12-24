@@ -385,7 +385,6 @@
 
   #ftPatternPanel article { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
   #ftPatternPanel article p { margin: 4px 0; overflow-wrap: anywhere; }
-  #ftPatternPanel img { max-width: 100%; height: auto; display: block; }
   #ftPatternToggle.has-records { color: var(--accent); border-color: var(--accent); }
   #indicatorMenuBtn[aria-expanded="true"], #compareMenuBtn[aria-expanded="true"],
   #levelMenuBtn[aria-expanded="true"],
@@ -1347,7 +1346,6 @@
   .toolbar > :is(#ftPatternPanel,.indicator-popover,.level-popover,.compare-popover,.drawing-workbench).open { padding-bottom:0; }
   .workbench-result-column:has(> .workbench-candidate-list[hidden]):has(> #workbenchAnchors:empty):has(> .workbench-status:empty) { display:none; }
   #ftPatternStatus:empty, #ftPatternList:empty { display:none; }
-  #ftPatternPanel img { max-height:110px; object-fit:contain; }
   .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus[data-reason="source_snapshot_mismatch"] { display:none; }
   .toolbar .workbench-field:has(>span:first-child):not(#workbenchTypeField, [hidden]),
   .toolbar .pattern-options label:has(>span:first-child), .toolbar .indicator-field {
@@ -10657,6 +10655,7 @@ function candleFetchArgs(symbol, { rangeKey = currentRangeKey, fullHistory = fal
   if (intraday) {
     request.session_count = window ? 10 : intradaySessionCount(rangeKey);
     if (window) {
+      request.history_start_date = window.start_date;
       request.history_end_date = window.end_date;
       request.limit = 2400;
     }
@@ -10671,6 +10670,7 @@ function candleRequestMatches(candidate, request) {
     && String(candidate?.interval || "").toLowerCase() === String(request?.interval || "").toLowerCase()
     && Number(candidate?.interval_value || 1) === Number(request?.interval_value || 1)
     && Number(candidate?.session_count || 0) === Number(request?.session_count || 0)
+    && (candidate?.history_start_date || "") === (request?.history_start_date || "")
     && (candidate?.history_end_date || "") === (request?.history_end_date || "")
     && String(candidate?.adjust || "none").toLowerCase() === String(request?.adjust || "none").toLowerCase()
     && Number(candidate?.limit || 0) >= Number(request?.limit || 0);
@@ -10695,7 +10695,7 @@ function pendingCandlePrefetch(request) {
   return best?.promise || null;
 }
 function candlePrefetchKey(request) {
-  return [request.symbol, request.interval, request.interval_value || 1, request.session_count || 0, request.history_end_date || "", request.limit, request.adjust || "none"]
+  return [request.symbol, request.interval, request.interval_value || 1, request.session_count || 0, request.history_start_date || "", request.history_end_date || "", request.limit, request.adjust || "none"]
     .map((value) => String(value).toUpperCase()).join("|");
 }
 async function prefetchCandleData(request) {
@@ -13295,8 +13295,15 @@ async function openTickerSymbolChart(symbol, name) {
   setSecurityTab("chart");
   const quickRange = isIntradayRange() && !selectedMinuteStep;
   window.__DSH_KLINE_USAGE__?.count("chart_attempt", "open_ui");
-  const opened = await openSymbol(symbol, name, quickRange && isFtshareIntradayUnsupportedSymbol(identity.symbol || symbol)
-    ? { rangeKey: "1y", minuteStep: null } : {});
+  const leavingPattern = identity.symbol !== currentSymbol && currentRangeKey === "custom"
+    && lastAgentAnnotations.some(command => command.ftshare_layer);
+  let options = {};
+  if ((quickRange || leavingPattern) && isFtshareIntradayUnsupportedSymbol(identity.symbol || symbol)) {
+    options = { rangeKey: "1y", minuteStep: null };
+  } else if (leavingPattern) {
+    options = { rangeKey: "5d", minuteStep: sourceCandleIntervalValue };
+  }
+  const opened = await openSymbol(symbol, name, options);
   if (opened) window.__DSH_KLINE_USAGE__?.rendered("ui", currentSymbol);
   else if (opened === false) window.__DSH_KLINE_USAGE__?.count("chart_failed");
 }
@@ -13867,7 +13874,7 @@ async function openSymbol(symbol, name, options = {}) {
     const fetchedZone = fetched.exchange_timezone || exchangeTimezone;
     if (displayWindow) {
       if (!customWindowCoverage(fetched.rows, displayWindow, fetchedZone)
-        || (!local && intraday && fetched.history_end_date !== displayWindow.end_date)) {
+        || (!local && intraday && fetched.history_end_date != null && fetched.history_end_date !== displayWindow.end_date)) {
         throw Object.assign(new Error("history window unavailable"), { code: "custom_window_unavailable" });
       }
       if (rowsInCustomWindow(fetched.rows, displayWindow, intraday, fetchedZone).length < 2) {
@@ -13992,9 +13999,6 @@ async function openSymbol(symbol, name, options = {}) {
   } catch (error) {
     if (window.__DSH_KLINE_DISPOSED__ || requestId !== symbolOpenRequestId) return;
     if (rollback && lastChartPayload === previousPayload) rollback();
-    if (displayWindow && ["insufficient_candles", "minute_period_unverified"].includes(error?.code)) {
-      error = Object.assign(new Error("history window unavailable"), { code: "custom_window_unavailable" });
-    }
     const preserve = Boolean(options.preserveOnFailure) && currentSymbol === requestedSymbol && currentCandles.length;
     const request = { symbol: requestedSymbol, name: name || currentName || requestedSymbol, options: { ...options, rangeKey, minuteStep, displayWindow } };
     showDataFetchError(error, request);
@@ -15067,26 +15071,6 @@ function showFtPatternActions(card, record, requestId) {
   }
   if (levels.childElementCount) { levels.prepend(summary); card.appendChild(levels); }
   card.appendChild(patternButton(workbenchCopy("查看形态", "View pattern"), () => displayFtPattern(record, requestId)));
-  if (record.image_hash) {
-    const imageButton = patternButton(workbenchCopy("查看原图", "View original"), async () => {
-      window.__DSH_KLINE_USAGE__?.count("pattern_view");
-      imageButton.disabled = true;
-      try {
-        const data = await callMarketTool("fetch_pattern_image", {image_hash: record.image_hash}, 1);
-        if (requestId !== ftPatternRequest) return;
-        const img = document.createElement("img"); img.alt = "FtShare · " + record.pattern;
-        img.onload = () => { if (requestId === ftPatternRequest) window.__DSH_KLINE_USAGE__?.count("pattern_image"); };
-        img.onerror = () => { if (requestId === ftPatternRequest) window.__DSH_KLINE_USAGE__?.count("pattern_image_error"); };
-        img.src = data.image;
-        imageButton.replaceWith(img);
-      } catch (error) {
-        if (requestId !== ftPatternRequest) return;
-        window.__DSH_KLINE_USAGE__?.count("pattern_image_error");
-        ftPatternStatus.textContent = patternProblem(error); imageButton.disabled = false;
-      }
-    });
-    card.appendChild(imageButton);
-  }
 }
 async function queryFtPatterns(page = 1, refresh = false) {
   const id = ++ftPatternRequest, symbol = currentSymbol, date = ftPatternDate.value;

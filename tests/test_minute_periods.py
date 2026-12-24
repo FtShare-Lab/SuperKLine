@@ -87,3 +87,28 @@ def test_historical_end_pins_the_provider_and_candle_cache(monkeypatch):
     assert events.count("history") == len(requested) == 3
     assert requested == [stamp(day, 15, 0) * 1000 for day in (18, 17, 22)]
     assert fetch.fetch_candles("300097.XSHE", history_end_date="2026-02-30", **options)["error"] == "invalid_history_end_date"
+
+
+def test_explicit_minute_window_pages_back_until_its_start(monkeypatch):
+    from tools import fetch
+
+    cutoffs = []
+
+    def provider(symbol, *, history_end_date, **options):
+        cutoffs.append(history_end_date)
+        days = (17, 18) if history_end_date.endswith("18") else (15, 16)
+        rows = [row for day in days for row in bars(stamp(day, 9, 30), 15, 8)]
+        return dict(ok=True, symbol=symbol, rows=rows, history_end_date=history_end_date,
+                    exchange_timezone="Asia/Shanghai", interval="minute", interval_value=15)
+
+    monkeypatch.setattr(fetch, "_fetch_candles_provider", provider)
+    monkeypatch.setattr(fetch, "_refresh_persisted_ftshare_key", lambda: None)
+    args = dict(interval="minute", interval_value=15, history_start_date="2026-12-15",
+                history_end_date="2026-12-18")
+    result = fetch.fetch_candles("002446.XSHE", **args)
+    assert cutoffs == ["2026-12-18", "2026-12-16"]
+    assert result["count"] == 32 and result["available_sessions"] == 4
+    assert result["rows"][0]["open_time"] == stamp(15, 9, 30)
+    assert result["history_end_date"] == "2026-12-18"
+    assert fetch.fetch_candles("002446.XSHE", limit=16, **args)["error"] == "custom_window_unavailable"
+    assert fetch.fetch_candles("002446.XSHE", limit=31, **args)["error"] == "custom_window_unavailable"

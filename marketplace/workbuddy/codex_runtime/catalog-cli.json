@@ -256,6 +256,30 @@
             "title": "Adjust",
             "type": "string"
           },
+          "history_end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History End Date"
+          },
+          "history_start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History Start Date"
+          },
           "interval": {
             "default": "day",
             "title": "Interval",
