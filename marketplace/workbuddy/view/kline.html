@@ -386,7 +386,8 @@
   #ftPatternPanel article { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
   #ftPatternPanel article p { margin: 4px 0; overflow-wrap: anywhere; }
   #ftPatternPanel img { max-width: 100%; height: auto; display: block; }
-  #ftPatternToggle.has-records,
+  #ftPatternToggle.has-records { color: var(--accent); border-color: var(--accent); }
+  #levelMenuBtn[aria-expanded="true"],
   #ftPatternToggle[aria-expanded="true"],
   #drawingWorkbenchToggle[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
   #drawingWorkbenchToggle[aria-expanded="true"]:hover { filter: brightness(.93); }
@@ -883,12 +884,16 @@
   .toolbar > .indicator-popover .indicator-heading { display: none; }
   .toolbar > .indicator-popover .indicator-config { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); margin-top: 5px; padding-top: 5px; }
   .toolbar > .level-popover .level-scope-note { display: none; }
-  .toolbar > .level-popover .key-level-plan-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; }
-  .toolbar > .level-popover .key-level-plan-note { display: none; }
-  .toolbar > .level-popover .key-level-plan-cards { display: flex; gap: 6px; overflow-x: auto; }
-  .toolbar > .level-popover .key-level-card { flex: 1 0 165px; min-width: 165px; }
-  .toolbar > .level-popover .level-actions { margin-top: 5px; padding-top: 5px; }
+  .level-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .toolbar > .level-popover .key-level-plan { min-width: 0; max-width: 100%; padding: 0; }
+  .toolbar > .level-popover .key-level-plan-head { display: none; }
+  .toolbar > .level-popover .key-level-plan-cards { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .toolbar > .level-popover .key-level-card { padding: 0; border: 0; }
+  .toolbar > .level-popover .key-level-card-detail { display: none; }
+  .toolbar > .level-popover .level-actions { flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
   .toolbar > .level-popover .level-actions .btn { flex: 0 0 auto; }
+  .toolbar > .level-popover .level-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .level-hint:empty { display: none; }
   .toolbar > .level-popover .level-list, .toolbar > .compare-popover .compare-list { max-height: 90px; }
   .toolbar > .level-popover .level-section-title { margin-top: 5px; }
   .toolbar > .level-popover:has(#customLevelList .level-empty) #customLevelTitle,
@@ -1655,8 +1660,10 @@
       <button class="btn" id="levelMenuBtn" type="button" aria-haspopup="dialog" aria-expanded="false">点位</button>
       <div class="level-popover" id="levelPopover" role="dialog" aria-label="点位标注">
         <div class="level-scope-note" data-i18n="levelScope">参考价位不会自动画线，点击“画线”才会添加到图上。</div>
-        <section class="key-level-plan" id="keyLevelPlan" hidden aria-live="polite"><div class="key-level-plan-head"><span class="key-level-plan-title" id="keyLevelPlanTitle">点位参考</span><span class="key-level-plan-note" id="keyLevelPlanNote"></span></div><div class="key-level-plan-cards" id="keyLevelPlanCards"></div></section>
-        <div class="level-actions"><button class="btn primary" id="reanalyzeLevelsBtn" type="button">重新分析点位</button><button class="btn primary" id="manualLevelToggleBtn" type="button" data-i18n="myLevelMarks" aria-expanded="false" aria-controls="manualLevelDetails">手动添加</button></div>
+        <div class="level-overview">
+        <section class="key-level-plan" aria-labelledby="keyLevelPlanTitle" id="keyLevelPlan" hidden aria-live="polite"><div class="key-level-plan-head"><span class="key-level-plan-title" id="keyLevelPlanTitle">点位参考</span><span class="key-level-plan-note" id="keyLevelPlanNote"></span></div><div class="key-level-plan-cards" id="keyLevelPlanCards"></div></section>
+        <div class="level-actions"><button class="btn" id="reanalyzeLevelsBtn" type="button">重新分析</button><button class="btn primary" id="manualLevelToggleBtn" type="button" data-i18n="myLevelMarks" aria-expanded="false" aria-controls="manualLevelDetails">手动添加</button></div>
+        </div>
         <div class="level-manual-details" id="manualLevelDetails" hidden>
         <div class="level-add-row"><input id="levelPriceInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="价格（留空取最新价）" aria-label="点位价格" /><input id="levelNameInput" type="text" maxlength="24" placeholder="名称，如 突破位/止损位" aria-label="点位名称" /></div>
         <div class="level-add-row">
@@ -2295,7 +2302,7 @@ Object.assign(UI_COPY.zh, {
   clearConfirmMessage: "清除 {symbol} 当前图上的 {drawn} 个图形或标注？",
   clearNone: "当前图没有可清空的绘图或标注。", clearNotReady: "图表尚未就绪，请加载后再清空。", clearChanged: "图表内容已变化，请重新打开清空确认。", clearAllDone: "当前图绘图与标注已清空",
   clearInProgress: "正在清空并核对绘图…",
-  keyLevelsInsufficient: "关键点位分析至少需要 5 根有效 K 线，请扩大时间范围。", keyLevelsEmpty: "分析完成：当前数据未识别出有效支撑或压力点位。",
+  keyLevelsInsufficient: "关键点位分析至少需要 5 根有效 K 线，请扩大时间范围。", keyLevelsEmpty: "未识别到支撑或压力位",
   keyLevelBars: "根K线", keyLevelCountMeaning: "邻近根数不代表确认次数",
   keyLevelsLocalFailed: "关键点位计算失败，请检查本地服务连接后重试。",
   keyLevelsCancelled: "图表已变更，本次分析已取消。",
@@ -2309,7 +2316,7 @@ Object.assign(UI_COPY.zh, {
   levelMarkerHint: "已在图上取标注点：点一根 K 线放置文本标注；点「K线标注」取消。",
   levelLineAdded: "已添加自定义价位线", levelMarkerAdded: "已添加文本标注", levelRemoved: "已删除点位", levelDelete: "删除点位",
   levelsCleared: "已清空我的点位", madeMine: "已转为自定义点位", toMine: "转我的",
-  reanalyzeLevelsBtn: "重新分析点位",
+  reanalyzeLevelsBtn: "重新分析",
   clearMarksDone: "已清空分析标注与选区", clearMarksNone: "没有可清除的分析标注",
 });
 Object.assign(UI_COPY.en, {
@@ -2343,7 +2350,7 @@ Object.assign(UI_COPY.en, {
   clearConfirmMessage: "Clear {drawn} drawings or marks from {symbol}?",
   clearNone: "No drawings or annotations to clear on this chart.", clearNotReady: "Chart is not ready. Load it before clearing.", clearChanged: "Chart content changed. Reopen the clear confirmation.", clearAllDone: "Drawings and annotations cleared from this chart",
   clearInProgress: "Clearing and checking drawings…",
-  keyLevelsInsufficient: "At least 5 valid candles are needed. Expand the date range.", keyLevelsEmpty: "Analysis complete: no valid support or resistance levels found.",
+  keyLevelsInsufficient: "At least 5 valid candles are needed. Expand the date range.", keyLevelsEmpty: "No support or resistance found",
   keyLevelBars: "bars", keyLevelCountMeaning: "Nearby bars are not confirmations",
   keyLevelsLocalFailed: "Key-level calculation failed. Check the local service connection and retry.",
   keyLevelsCancelled: "Chart changed; this analysis was cancelled.",
@@ -2358,7 +2365,7 @@ Object.assign(UI_COPY.en, {
   levelMarkerHint: "Marking on chart: click a candle to drop a text marker; click “Mark @ candle” to cancel.",
   levelLineAdded: "Custom level line added", levelMarkerAdded: "Text marker added", levelRemoved: "Level removed", levelDelete: "Delete level",
   levelsCleared: "My levels cleared", madeMine: "Moved to my levels", toMine: "Keep mine",
-  reanalyzeLevelsBtn: "Re-analyze levels",
+  reanalyzeLevelsBtn: "Reanalyze",
   clearMarksDone: "Analysis annotations and selection cleared", clearMarksNone: "No analysis annotations to clear",
 });
 // The data adapters deliberately expose only the latest broad-market record
