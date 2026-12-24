@@ -664,7 +664,7 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dic
         records = data["records"]
         if not isinstance(records, list) or any(r["stock_code"] != symbol[:6] or r["date"] != day for r in records):
             return {"ok": False, "error": "unexpected_response"}
-        fields = ("stock_code", "key_points", "pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
+        fields = ("stock_code", "key_points", "key_levels", "support_levels", "resistance_levels", "pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
         return {"ok": True, "records": [{k: r.get(k) for k in fields} for r in records],
                 "pages": int(data["pages"]), "page": page}
     except (KeyError, TypeError, ValueError):

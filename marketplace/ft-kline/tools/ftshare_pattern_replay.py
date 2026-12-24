@@ -1,7 +1,7 @@
 """Replay FtShare 15-minute shape records on explicitly supplied OHLCV."""
 
 from datetime import datetime
-from math import isclose
+from math import isclose, isfinite
 import re
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -50,6 +50,9 @@ class FtShareGuide(BaseModel):
 
 
 class FtSharePattern(FtShareReplayRecord):
+    key_levels: list[dict] | None = None
+    support_levels: list[float] | None = None
+    resistance_levels: list[float] | None = None
     include_context: bool = Field(default=False, description="Keep all supplied candles outside the highlighted pattern too")
     guides: list[FtShareGuide] = Field(default_factory=list, max_length=32, description="Explicit dashed price guides from the reference chart")
     pattern: Literal[
@@ -61,6 +64,42 @@ class FtSharePattern(FtShareReplayRecord):
     horizontal_levels: list[FtShareHorizontalLevel] = Field(
         default_factory=list, max_length=8, description="Explicit, caller-confirmed reference prices",
     )
+
+
+def _source_levels(record: FtSharePattern) -> tuple[list[dict], list[list[float]]]:
+    """Keep each explicit price once. A role may describe a level without pricing it."""
+    by_price = {}
+    bands = []
+
+    def add(value, color):
+        if type(value) in (int, float) and isfinite(value) and value > 0:
+            by_price.setdefault(value, {"price": value, "color": color})
+
+    for value in record.support_levels or []:
+        add(value, "green")
+    for value in record.resistance_levels or []:
+        add(value, "red")
+    for item in record.key_levels or []:
+        # A measured height or percentage is not an absolute chart price.
+        caption = " ".join(str(item.get(k) or "") for k in ("name", "role", "type", "level"))
+        if any(word in caption for word in ("高度", "幅度", "涨幅", "跌幅", "百分比")):
+            continue
+        for key in ("price", "level", "value"):
+            add(item.get(key), "blue")
+        for key in ("range", "price_range", "band"):
+            raw = item.get(key)
+            if not isinstance(raw, str):
+                continue
+            match = re.fullmatch(r"\s*约?\s*(\d+(?:\.\d+)?)(?:\s*[-–—~～至/]\s*(\d+(?:\.\d+)?))?\s*", raw)
+            if match:
+                if match[2] and "/" not in raw:
+                    bounds = sorted(float(v) for v in match.groups())
+                    if 0 < bounds[0] < bounds[1] and isfinite(bounds[1]) and bounds not in bands:
+                        bands.append(bounds)
+                for part in match.groups():
+                    if part:
+                        add(float(part), "blue")
+    return list(by_price.values()), bands
 
 
 def _exchange_timestamp(value: str) -> int:
@@ -159,6 +198,12 @@ def add_pattern_annotations(payload: dict, replay: dict, record: FtSharePattern 
         # Keep the visual layer tied to its annotations across redraws and deletion.
         layer = {"name": record.pattern, "highlight": replay["highlight"],
                  "guides": [guide.model_dump() for guide in getattr(record, "guides", [])]}
+        if isinstance(record, FtSharePattern):
+            existing = {guide["price"] for guide in layer["guides"]}
+            source_guides, bands = _source_levels(record)
+            layer["guides"].extend(g for g in source_guides if g["price"] not in existing)
+            if bands:
+                layer["price_bands"] = bands
         if replay["unresolved"]:
             layer["unresolved_count"] = len(replay["unresolved"])
         if not annotation_ids:

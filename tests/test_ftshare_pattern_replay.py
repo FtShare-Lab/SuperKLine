@@ -265,3 +265,15 @@ def test_single_key_point_and_empty_window():
     rejected, publish = import_sample(rows, record, legacy=False)
     assert not rejected["ok"]
     publish.assert_not_called()
+
+
+def test_source_price_guides_deduplicate_and_draw_only_explicit_bands():
+    from tools.ftshare_pattern_replay import FtSharePattern, _source_levels
+    shape = FtSharePattern(stock_code="000001", pattern="箱体整理", time_basis="bar_open",
+        start_time="2026-12-18 09:30", end_time="2026-12-18 14:45", key_points=None,
+        key_levels=[{"level": 11.7}, {"price": 11.8}, {"value": 11.75, "range": "11.74–11.76"},
+                    {"price_range": "11.91 / 11.93"}, {"name": "箱体高度", "value": 0.2, "range": "约4.0%"}],
+        support_levels=[11.7], resistance_levels=[11.8])
+    guides, bands = _source_levels(shape)
+    assert [g["price"] for g in guides] == [11.7, 11.8, 11.75, 11.74, 11.76, 11.91, 11.93]
+    assert bands == [[11.74, 11.76]]

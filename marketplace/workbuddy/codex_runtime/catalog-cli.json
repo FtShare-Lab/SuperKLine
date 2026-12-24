@@ -522,6 +522,22 @@
                 "title": "Include Context",
                 "type": "boolean"
               },
+              "key_levels": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Key Levels"
+              },
               "key_points": {
                 "anyOf": [
                   {
@@ -571,6 +587,21 @@
                 "title": "Pattern",
                 "type": "string"
               },
+              "resistance_levels": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Resistance Levels"
+              },
               "start_time": {
                 "description": "Estimated display start in Asia/Shanghai, YYYY-MM-DD HH:MM",
                 "title": "Start Time",
@@ -580,6 +611,21 @@
                 "pattern": "^[0-9]{6}$",
                 "title": "Stock Code",
                 "type": "string"
+              },
+              "support_levels": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Support Levels"
               },
               "time_basis": {
                 "const": "bar_open",
