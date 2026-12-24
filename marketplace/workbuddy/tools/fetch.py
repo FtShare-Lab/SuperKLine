@@ -672,6 +672,9 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dic
     except ModuleNotFoundError as exc:
         return {"ok": False, "error": "ftshare_not_installed" if exc.name == "ftshare" else "upstream_unavailable"}
     except Exception as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status is not None:
+            return _pattern_access_error(status)
         # requests is installed with the optional SDK. Its transport exceptions
         # also derive from OSError but distinguish timeout from connectivity.
         if isinstance(exc, OSError):

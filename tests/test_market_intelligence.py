@@ -423,6 +423,14 @@ def test_pattern_permission_is_distinct_from_expired_auth_and_upstream_errors(co
         assert f.fetch_pattern_annotations("000048.XSHE", "20261218") == expected
 
 
+def test_pattern_http_permission_response_keeps_its_status():
+    from requests import HTTPError, Response
+    response = Response()
+    response.status_code = 403
+    with patch.object(f, "_ftshare_market_api", side_effect=HTTPError(response=response)), patch.object(f, "_ftshare_credential_source", return_value="oauth"):
+        assert f.fetch_pattern_annotations("000048.XSHE", "20261218") == {"ok": False, "error": "permission_denied"}
+
+
 def test_pattern_lookup_matches_snapshot_and_stock_and_preserves_empty_result():
     data = {"pages": 0, "records": []}
     with patch.object(f, "_ftshare_market_api") as factory:

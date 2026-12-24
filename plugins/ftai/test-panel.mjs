@@ -219,11 +219,21 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   for (const [response, message] of [
     [{ ok: false, error: 'upstream_http', http_status: 503 }, /HTTP 503/],
     [{ ok: false, error: 'unsupported_chart_action' }, /插件服务不支持形态查询/],
-    [{ ok: true, records: [], pages: 0 }, /暂无形态记录/],
+    [{ ok: false, error: 'permission_denied' }, /当前账号暂无 FtShare K 线形态数据接口权限/],
+    [{ ok: false, error: 'auth_required' }, /请先登录或授权/],
+    [{ ok: true, records: [], pages: 0 }, /该标的在所选日期没有可识别的形态/],
   ]) {
     await page.evaluate(value => { globalThis.patternResponse = value }, response)
     await page.locator('#ftPatternRefresh').evaluate(el => el.click())
     await page.waitForFunction(text => new RegExp(text).test(document.body.firstElementChild.shadowRoot.querySelector('#ftPatternStatus').textContent), message.source)
+    const upgrade = page.getByRole('link', { name: '前往 FtShare 购买或升级套餐' })
+    assert.equal(await upgrade.count(), response.error === 'permission_denied' ? 1 : 0)
+    if (response.error === 'permission_denied') {
+      const url = new URL(await upgrade.getAttribute('href'))
+      assert.equal(url.origin, 'https://ftai.chat')
+      assert.equal(url.hash, '#pricing')
+      assert.equal(url.searchParams.get('utm_source'), 'dsh_kline')
+    }
   }
   assert.deepEqual(errors, [])
 })
