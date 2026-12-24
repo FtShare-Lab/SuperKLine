@@ -657,7 +657,7 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dic
         market = _ftshare_market_api(12)
         if getattr(market, "base_url", "") == FTSHARE_GATEWAY_BASE_URL and isinstance(market.session.params, dict):
             market.session.params.pop("utm_campaign_id", None)
-        payload = market.kline_pattern_annotations(symbol=symbol[:6], date=date, page=page, page_size=50, raw=True)
+        payload = market.kline_pattern_annotations(symbol=symbol[:6], date=date, page=page, page_size=50, version="v2_0", raw=True)
         if str(payload["code"]) not in {"200", "0"}:
             return _pattern_access_error(payload["code"])
         data = payload["data"]

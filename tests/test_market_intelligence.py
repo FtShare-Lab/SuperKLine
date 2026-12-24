@@ -440,7 +440,7 @@ def test_pattern_lookup_matches_snapshot_and_stock_and_preserves_empty_result():
         provider.assert_not_called()
         result = f.fetch_pattern_annotations("000048.XSHE", "20261218")
         assert result["ok"] and result["records"] == []
-        provider.assert_called_once_with(symbol="000048", date="20261218", page=1, page_size=50, raw=True)
+        provider.assert_called_once_with(symbol="000048", date="20261218", page=1, page_size=50, version="v2_0", raw=True)
         data["records"].append({"date": "2026-12-18", "stock_code": "000049", "pattern": "双重顶"})
         assert f.fetch_pattern_annotations("000048.XSHE", "20261218")["error"] == "unexpected_response"
 
