@@ -39,8 +39,8 @@ export interface NativeTabOptions {
 export interface NativeTabRegistration {
   /** Both stages are in place: the tab can actually draw. */
   available(): boolean
-  /** Open (or reveal) the chart tab of the session on screen. */
-  open(): void
+  /** Open (or reveal) the chart tab of the session on screen; false when the host refuses. */
+  open(): boolean
   /** Back both stages out. Idempotent, and every teardown is failure-isolated. */
   dispose(): void
 }
@@ -85,7 +85,7 @@ export function registerNativeTab(host: NativeTabHost, options: NativeTabOptions
     typeDispose = undefined
     settle(false)
   }
-  const failed = (): NativeTabRegistration => ({ available: () => false, open: () => {}, dispose: () => {} })
+  const failed = (): NativeTabRegistration => ({ available: () => false, open: () => false, dispose: () => {} })
 
   try {
     typeDispose = host.tabs.register(nativeTabDefinition())
@@ -134,13 +134,15 @@ export function registerNativeTab(host: NativeTabHost, options: NativeTabOptions
   return {
     available: () => available && !disposed,
     open: () => {
-      if (!available || disposed) return
+      if (!available || disposed) return false
       try {
         host.navigation.openTab(KLINE_TAB_ID)
+        return true
       } catch (error) {
         // Opening is a navigation request: a host with no Session on screen
         // refuses it, and the next analysis result or the guide entry retries.
         console.warn('[dsh-kline] could not open the native chart tab:', error)
+        return false
       }
     },
     dispose: release,

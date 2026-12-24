@@ -7,6 +7,12 @@
  */
 
 export interface KlineNavigationService {
+  /**
+   * Reveal the native chart and select a symbol.
+   * Returns true when the host accepted the tab open (the chart then opens
+   * immediately or after it becomes ready). Asynchronous chart errors are
+   * surfaced by the chart itself, not by this boolean.
+   */
   openSymbol(symbol: string, name?: string): boolean
 }
 
@@ -17,7 +23,9 @@ interface PendingSymbol {
 }
 
 const openers = new Map<string, SymbolOpener>()
-const pending = new Map<string, PendingSymbol>()
+const pending = new Map<string, { request: PendingSymbol; timer: ReturnType<typeof setTimeout> }>()
+/** Queued navigation only applies to a tab that is still being opened. */
+const PENDING_TTL_MS = 15_000
 
 function normalize(symbol: string, name?: string): PendingSymbol | undefined {
   const cleanSymbol = String(symbol ?? '').trim()
@@ -32,7 +40,11 @@ export function requestSymbolNavigation(ownerId: string, symbol: string, name?: 
   if (ownerId === '' || request === undefined) return false
   const opener = openers.get(ownerId)
   if (opener === undefined) {
-    pending.set(ownerId, request)
+    clearPendingSymbolNavigation(ownerId)
+    const timer = setTimeout(() => {
+      if (pending.get(ownerId)?.timer === timer) pending.delete(ownerId)
+    }, PENDING_TTL_MS)
+    pending.set(ownerId, { request, timer })
     return true
   }
   Promise.resolve(opener(request.symbol, request.name)).catch(() => {})
@@ -47,8 +59,8 @@ export function registerSymbolNavigator(ownerId: string, opener: SymbolOpener): 
   openers.set(ownerId, opener)
   const queued = pending.get(ownerId)
   if (queued !== undefined) {
-    pending.delete(ownerId)
-    Promise.resolve(opener(queued.symbol, queued.name)).catch(() => {})
+    clearPendingSymbolNavigation(ownerId)
+    Promise.resolve(opener(queued.request.symbol, queued.request.name)).catch(() => {})
   }
   return () => {
     if (openers.get(ownerId) === opener) openers.delete(ownerId)
@@ -57,5 +69,15 @@ export function registerSymbolNavigator(ownerId: string, opener: SymbolOpener): 
 
 /** Drop a queued request when the chart could not be opened. */
 export function clearPendingSymbolNavigation(ownerId: string): void {
+  const queued = pending.get(ownerId)
+  if (queued === undefined) return
+  clearTimeout(queued.timer)
   pending.delete(ownerId)
+}
+
+/** Drop every queued request and live opener when the plugin scope is disposed. */
+export function disposeSymbolNavigation(): void {
+  for (const queued of pending.values()) clearTimeout(queued.timer)
+  pending.clear()
+  openers.clear()
 }

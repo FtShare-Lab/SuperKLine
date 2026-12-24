@@ -6,6 +6,9 @@ import ts from 'typescript'
 import * as embed from '../src/client/embed.ts'
 import * as symbolNavigation from '../src/client/symbol-navigation.ts'
 
+const generatorSource = readFileSync(new URL('../scripts/generate-client-view.mjs', import.meta.url), 'utf8')
+const viewSource = readFileSync(new URL('../view/kline.html', import.meta.url), 'utf8')
+
 const source = readFileSync(new URL('../src/client/KlineContent.tsx', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
@@ -55,7 +58,8 @@ function hostHarness() {
       assert.equal(id, './generated-view')
       return { mountKlineView(_root, _payload, dependencies) {
         mounts++
-        dependencies.onReady(api)
+        if (dependencies.embedded) dependencies.onReady(api)
+        dependencies.onHostApiReady?.(api)
         return () => { disposals++ }
       } }
     },
@@ -102,6 +106,45 @@ test('removing a pinned host theme restores host mode without remounting', async
     await host.render({ theme: undefined })
     assert.deepEqual(host.themes, ['dark', 'host', 'light', 'host'])
     assert.equal(host.mounts, 1)
+  } finally { host.unmount() }
+})
+
+test('the scoped host API is exposed for both sidebar and embedded mounts', () => {
+  assert.match(viewSource, /window\.__DSH_KLINE_HOST_API__ = hostApi/)
+  assert.match(viewSource, /if \(embedded\) window\.__DSH_KLINE_EMBED__ = hostApi/)
+  assert.match(generatorSource, /const embed = window\.__DSH_KLINE_EMBED__/)
+  assert.match(generatorSource, /const navigationApi = window\.__DSH_KLINE_HOST_API__/)
+  assert.match(generatorSource, /dependencies\.onHostApiReady\(navigationApi\)/)
+  assert.ok(!viewSource.includes('if (embedded) {\n  window.__DSH_KLINE_EMBED__ = {'))
+})
+
+test('a regular sidebar chart registers its navigator and opens a queued symbol', async () => {
+  const host = hostHarness()
+  try {
+    assert.equal(symbolNavigation.requestSymbolNavigation('conv-sidebar', '600519.XSHG', '贵州茅台'), true)
+    await host.render({ embedded: false, conversationId: 'direct:conv-sidebar', ownerConversationId: 'conv-sidebar' })
+    await Promise.resolve()
+    assert.deepEqual(host.opens, [{ symbol: '600519.XSHG', name: '贵州茅台' }])
+    assert.equal(symbolNavigation.requestSymbolNavigation('conv-sidebar', '600519.XSHG', '贵州茅台'), true)
+    await Promise.resolve()
+    assert.equal(host.opens.length, 1, 'the already displayed symbol must not reopen')
+  } finally { host.unmount() }
+  symbolNavigation.clearPendingSymbolNavigation('conv-sidebar')
+})
+
+test('a regular sidebar chart with no caller keeps embedded-only host effects dormant', async () => {
+  const host = hostHarness()
+  try {
+    await host.render({
+      embedded: false,
+      conversationId: 'direct:conv-quiet',
+      ownerConversationId: 'conv-quiet',
+      theme: 'dark',
+      symbol: '600519.XSHG',
+      name: '贵州茅台',
+    })
+    assert.deepEqual(host.opens, [])
+    assert.deepEqual(host.themes, [], 'regular sidebar mounts must not invoke legacy embedded theme/selection effects')
   } finally { host.unmount() }
 })
 

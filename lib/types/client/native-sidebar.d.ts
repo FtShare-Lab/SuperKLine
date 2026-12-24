@@ -31,8 +31,10 @@ export declare function NativeSidebarBridgeView({ bridge, sessions }: {
 export interface NativeSidebarBridge {
     /** Both stages registered: the host can draw the chart tab. */
     available(): boolean;
-    /** Open (or reveal) the chart tab of the session on screen. */
-    open(): void;
+    /** Open (or reveal) the chart tab of the session on screen; false when the host refuses. */
+    open(): boolean;
+    /** Open (or reveal) the chart tab of the session on screen and select a symbol. */
+    openSymbol(symbol: string, name?: string): boolean;
 }
 /**
  * Register the chart tab into the host's native right Sidebar.

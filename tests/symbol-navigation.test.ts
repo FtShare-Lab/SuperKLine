@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   clearPendingSymbolNavigation,
+  disposeSymbolNavigation,
   registerSymbolNavigator,
   requestSymbolNavigation,
 } from '../src/client/symbol-navigation.ts'
@@ -49,4 +50,16 @@ test('symbol navigation keeps conversations isolated and rejects empty symbols',
   })
   await Promise.resolve()
   assert.deepEqual(seen, [])
+})
+
+test('plugin disposal drops both pending requests and live openers', async () => {
+  const seen: string[] = []
+  registerSymbolNavigator('conversation-dispose', symbol => {
+    seen.push(symbol)
+  })
+  disposeSymbolNavigation()
+  assert.equal(requestSymbolNavigation('conversation-dispose', '600106.XSHG'), true)
+  await Promise.resolve()
+  assert.deepEqual(seen, [])
+  disposeSymbolNavigation()
 })

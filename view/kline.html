@@ -14706,23 +14706,23 @@ const booted = init().catch((error) => {
   console.error("dsh_kline chart init", error);
   showError(`图表初始化失败：${String(error?.message || error)}`);
 });
-// Host panels (free canvas, paper-trading rail) drive this view from outside:
-// they wait for `ready`, turn a selection into `openSymbol`, read the
-// instrument on screen, and pass their palette via `setTheme`. The API is only
-// installed for embedded mounts, so a sidebar view keeps the surface it had.
-if (embedded) {
-  window.__DSH_KLINE_EMBED__ = {
-    ready: booted,
-    openSymbol(symbol, name) {
-      if (window.__DSH_KLINE_DISPOSED__) return Promise.resolve();
-      if (typeof symbol !== "string" || symbol.length === 0) return Promise.resolve();
-      setSecurityTab("chart");
-      return openSymbol(symbol, name || symbol);
-    },
-    currentSymbol: () => currentSymbol,
-    setTheme: setHostTheme,
-  };
-}
+// The React host receives this scoped API through dependencies.onHostApiReady
+// for optional sidebar navigation. Embedded mounts additionally keep the
+// legacy window alias and onReady path used by host-owned panels; a regular
+// sidebar never exposes that embedded bridge.
+const hostApi = {
+  ready: booted,
+  openSymbol(symbol, name) {
+    if (window.__DSH_KLINE_DISPOSED__) return Promise.resolve();
+    if (typeof symbol !== "string" || symbol.length === 0) return Promise.resolve();
+    setSecurityTab("chart");
+    return openSymbol(symbol, name || symbol);
+  },
+  currentSymbol: () => currentSymbol,
+  setTheme: setHostTheme,
+};
+window.__DSH_KLINE_HOST_API__ = hostApi;
+if (embedded) window.__DSH_KLINE_EMBED__ = hostApi;
 </script>
 </body>
 </html>

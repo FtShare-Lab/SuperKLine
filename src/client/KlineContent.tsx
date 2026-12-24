@@ -63,6 +63,19 @@ declare global {
   }
 }
 
+/**
+ * Publish a chart's own API to the optional cross-plugin navigation service.
+ * Registration happens only after the view is live and is torn down with the
+ * mount; with no caller it has no observable effect on the chart.
+ */
+function publishSymbolNavigation(ownerId: string | undefined, api: KlineEmbedApi): (() => void) | undefined {
+  if (ownerId === undefined || ownerId === '') return undefined
+  return registerSymbolNavigator(ownerId, (nextSymbol, nextName) => {
+    if (sameSymbol(api.currentSymbol(), nextSymbol)) return Promise.resolve()
+    return api.openSymbol(nextSymbol, nextName)
+  })
+}
+
 export function NativeKlineApp({ session, conversationId, ownerConversationId, visible = true, onIdentity }: { session: ChartSession; conversationId: string; ownerConversationId?: string; visible?: boolean; onIdentity: (symbol?: string, name?: string) => void }) {
   const host = useRef<HTMLDivElement>(null)
   const visibility = useRef(visible); visibility.current = visible
@@ -75,6 +88,7 @@ export function NativeKlineApp({ session, conversationId, ownerConversationId, v
     let active = true
     const controller = new AbortController()
     let dispose: (() => void) | undefined
+    let unregisterNavigation: (() => void) | undefined
     Promise.all([
       fetch(session.recovery ? `/dsh-kline/recovery?conversation=${encodeURIComponent(ownerConversationId ?? '')}`
         : `/dsh-kline/data?session=${encodeURIComponent(session.session)}`, { cache: 'no-store', signal: controller.signal }).then(response => response.json()),
@@ -85,11 +99,18 @@ export function NativeKlineApp({ session, conversationId, ownerConversationId, v
       if(session.recovery && (result.session!==session.session || result.conversation_id!==ownerConversationId)) throw new Error('图表恢复来源已变化，请重新打开当前对话。')
       const root = host.current.shadowRoot || host.current.attachShadow({ mode: 'open' })
       dispose = mountKlineView(root, result.payload, { klinecharts, conversationId, ownerConversationId, isVisible: () => visibility.current,
-        onContextPublisher: (publisher: {notify: () => void}) => { contextNotice.current = publisher.notify }, chartSession: session.session, onIdentity, interfaceMode })
+        onContextPublisher: (publisher: {notify: () => void}) => { contextNotice.current = publisher.notify }, chartSession: session.session, onIdentity, interfaceMode,
+        onHostApiReady: (api: KlineEmbedApi) => {
+          if (!active || controller.signal.aborted) return
+          unregisterNavigation?.()
+          unregisterNavigation = publishSymbolNavigation(ownerConversationId ?? conversationId, api)
+        } })
     }).catch(reason => active && setError(String(reason?.message || reason)))
     return () => {
       active = false
       controller.abort()
+      unregisterNavigation?.()
+      unregisterNavigation = undefined
       dispose?.()
     }
   }, [session.session, conversationId])
@@ -126,6 +147,7 @@ export function StandaloneKlineApp({ conversationId, ownerConversationId, visibl
   useEffect(() => {
     let active = true
     let dispose: (() => void) | undefined
+    let unregisterNavigation: (() => void) | undefined
     setReady(false)
     bridge.current = null
     loadKlinecharts().then(klinecharts => {
@@ -143,10 +165,17 @@ export function StandaloneKlineApp({ conversationId, ownerConversationId, visibl
         embedded,
         theme: themeAtMount.current,
         onReady: (api: KlineEmbedApi) => { bridge.current = api; setReady(true) },
+        onHostApiReady: embedded ? undefined : (api: KlineEmbedApi) => {
+          if (!active) return
+          unregisterNavigation?.()
+          unregisterNavigation = publishSymbolNavigation(ownerConversationId ?? conversationId, api)
+        },
       })
     }).catch(reason => active && setError(String(reason?.message || reason)))
     return () => {
       active = false
+      unregisterNavigation?.()
+      unregisterNavigation = undefined
       dispose?.()
     }
   }, [conversationId, onIdentity, embedded])
@@ -159,18 +188,6 @@ export function StandaloneKlineApp({ conversationId, ownerConversationId, visibl
     if (sameSymbol(bridge.current?.currentSymbol(), symbol)) return
     void bridge.current?.openSymbol(symbol, name).catch(() => {})
   }, [ready, symbol, name])
-
-  // Expose this regular sidebar/tab chart to the optional cross-plugin
-  // navigation service. Embedded hosts already have their own window bridge.
-  useEffect(() => {
-    if (!ready || embedded) return
-    const ownerId = ownerConversationId ?? conversationId
-    return registerSymbolNavigator(ownerId, (nextSymbol, nextName) => {
-      const current = bridge.current
-      if (current === null) return Promise.resolve()
-      return current.openSymbol(nextSymbol, nextName)
-    })
-  }, [ready, embedded, ownerConversationId, conversationId])
 
   // A host palette pins the chart theme; a change repaints without a remount.
   // No theme means "follow the host document", which is the old behaviour.
