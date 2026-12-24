@@ -1339,7 +1339,7 @@
   #ftPatternStatus { order:2; margin:0; color:var(--muted); }
   #ftPatternStatus:empty, #ftPatternList:empty { display:none; }
   #ftPatternPanel img { max-height:110px; object-fit:contain; }
-  .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus:is([data-reason="source_missing"],[data-reason="source_snapshot_mismatch"],[data-reason="not_checked"],[data-reason="source_handoff_pending"]) { display:none; }
+  .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus[data-reason="source_snapshot_mismatch"] { display:none; }
   .toolbar .workbench-field:has(>span:first-child):not(#workbenchTypeField, [hidden]),
   .toolbar .pattern-options label:has(>span:first-child), .toolbar .indicator-field {
     grid-template-columns: fit-content(46%) minmax(0, 1fr); align-items:center; column-gap:6px;
@@ -9528,7 +9528,7 @@ function renderLiveSourceStatus(status) {
   if(!box || !label || !button)return;
   const copy=SOURCE_STATUS_COPY[viewLanguage] || SOURCE_STATUS_COPY.zh;
   const reason=Object.hasOwn(copy,status?.reason)?status.reason:"not_checked";
-  box.hidden=reason==="chart_not_ready" || reason==="source_matches_view";
+  box.hidden=["chart_not_ready","source_matches_view","source_missing","not_checked","source_handoff_pending"].includes(reason);
   box.dataset.reason=reason;
   box.dataset.phase=["checking","aligned","blocked"].includes(status?.phase)?status.phase:"not_checked";
   label.textContent=copy[reason];
