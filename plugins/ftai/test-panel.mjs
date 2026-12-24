@@ -166,6 +166,18 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.equal(await page.locator('#minuteInterval').count(), 0)
   await page.locator('#customRangeBtn').evaluate(el => el.click())
   await page.locator('#customMinuteStep').fill('19')
+  assert.equal(await page.locator('#windowTimezone').textContent(), '北京时间')
+  for (const width of [320, 375, 960]) {
+    const layout = await page.locator('#customRangePopover').evaluate((menu, width) => {
+      menu.getRootNode().host.style.width = width + 'px'
+      const rows = [...menu.querySelectorAll('.window-field, footer')]
+      return rows.every(row => {
+        const boxes = [...row.children].filter(el => !el.hidden).map(el => el.getBoundingClientRect())
+        return boxes.every(box => box.width > 0 && Math.abs(box.y + box.height / 2 - boxes[0].y - boxes[0].height / 2) < 2)
+      }) && menu.scrollWidth <= menu.clientWidth + 1
+    }, width)
+    assert.ok(layout, 'inline labels and controls at ' + width)
+  }
   await page.locator('#customRangeStart').fill('2026-02-03')
   await page.locator('#customRangeEnd').fill('2026-02-03')
   await page.locator('#applyCustomRangeBtn').click()

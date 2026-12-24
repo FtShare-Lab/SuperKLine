@@ -305,7 +305,7 @@
   .ticker-placeholder { padding: 0 13px; font-size: 10px; }
   @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-30%); } }
   .timebar { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 5px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  #customMinuteStep { width: 9em; }
+  #customMinuteStep { width: 100%; }
   .timebar-group { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
   .drawing-multi-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; max-height: 88px; overflow: auto; padding: 6px 0; border-top: 1px solid var(--border); }
   .drawing-multi-options[hidden] { display: none; }
@@ -343,14 +343,14 @@
   .timebar .btn { min-width: 36px; }
   .timebar .btn.active { box-shadow: inset 0 -2px 0 rgba(255,255,255,.5); }
   .range-custom-popover {
-    position: absolute; z-index: 42; top: calc(100% + 5px); left: 12px; display: none; width: min(330px, calc(100vw - 28px));
+    position: absolute; z-index: 42; top: calc(100% + 5px); left: 12px; display: none; width: min(330px, calc(100% - 24px));
     padding: 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow);
   }
-  .range-custom-popover.open { display: grid; gap: 8px; }
-  .range-custom-popover .window-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 105px); gap: 4px 8px; }
-  .range-custom-popover .window-field > span { grid-column: 1 / -1; }
-  .range-custom-popover .window-field:has(input[type=time][hidden]) input[type=date] { grid-column: 1 / -1; }
-  .range-custom-popover button { justify-self: end; }
+  .range-custom-popover.open { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, .75fr); gap: 4px 6px; }
+  .range-custom-popover .window-field { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+  .range-custom-popover .window-field input { width: 100%; }
+  .range-custom-popover .window-field:has(input[type=time][hidden]) input[type=date] { grid-column: 2 / -1; }
+  .range-custom-popover footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
   .chart-window-summary { margin: 3px 0; font-size: 11px; color: var(--text-soft); }
   .range-custom-popover input { min-width: 0; height: 28px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-soft); color: var(--text); font: inherit; }
   .toolbar { position: relative; z-index: 35; padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
@@ -593,7 +593,7 @@
   .settings-disclosure-body { padding: 4px 0 7px; border-top: 0; }
   .settings-disclosure .capability-table { margin-top: 4px; }
   .settings-help { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-  .help-popover { position: absolute; z-index: 45; right: 0; top: calc(100% + 6px); display: none; width: min(330px, calc(100vw - 28px)); padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow); color: var(--text-soft); font-size: 11px; line-height: 1.6; }
+  .help-popover { position: absolute; z-index: 45; right: 0; top: calc(100% + 6px); display: none; width: min(330px, calc(100% - 24px)); padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); box-shadow: var(--shadow); color: var(--text-soft); font-size: 11px; line-height: 1.6; }
   .settings-help .help-popover { position: static; display: block; width: auto; padding: 0; border: 0; box-shadow: none; }
   .help-popover h3 { margin: 0 0 7px; color: var(--text); font-size: 13px; }
   .help-popover p { margin: 7px 0; }
@@ -1598,11 +1598,11 @@
   </div>
   <div class="overflow-menu" id="timebarOverflow" hidden><button class="btn" id="timebarOverflowBtn" type="button" aria-label="更多时间与周期" aria-expanded="false" aria-controls="timebarOverflowPanel"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button><div class="overflow-panel" id="timebarOverflowPanel" role="group" aria-label="更多时间与周期"></div></div>
   <div class="range-custom-popover" id="customRangePopover" role="dialog" aria-label="自定义时间范围">
-    <label class="window-field"><span id="customStepLabel">每根 K 线</span><input type="number" id="customMinuteStep" min="1" max="240" step="1" placeholder="当前周期"></label>
+    <label class="window-field"><span id="customStepLabel">每根 K 线</span><input type="number" id="customMinuteStep" min="1" max="240" step="1" placeholder="当前周期"><span id="customStepUnit">分钟</span></label>
     <div class="window-field"><span id="windowStartLabel">开始</span><input id="customRangeStart" type="date" aria-label="开始日期" /><input id="customRangeStartTime" type="time" aria-label="开始时间" /></div>
     <div class="window-field"><span id="windowEndLabel">结束</span><input id="customRangeEnd" type="date" aria-label="结束日期" /><input id="customRangeEndTime" type="time" aria-label="结束时间" /></div>
-    <div id="windowTimezone" class="muted"></div>
-    <button class="btn primary" id="applyCustomRangeBtn" type="button">Apply</button>
+    <footer><span id="windowTimezone" class="muted"></span>
+    <button class="btn primary" id="applyCustomRangeBtn" type="button">应用</button></footer>
   </div>
 </div>
 <div class="chart-window-summary" id="customWindowSummary" role="status" hidden>
@@ -10589,7 +10589,8 @@ function renderCustomWindowControls(fill = false) {
     field.dataset.suggestMinuteWindow = String(!activeCustomWindow() && sourceCandleInterval === "day");
   }
   field.placeholder = t(currentInterval === "minute" ? lastNonMinuteInterval : currentInterval);
-  document.getElementById("customStepLabel").textContent = en ? "Minutes per bar" : "每根 K 线（分钟）";
+  document.getElementById("customStepLabel").textContent = en ? "Bar size" : "每根 K 线";
+  document.getElementById("customStepUnit").textContent = en ? "min" : "分钟";
   const minute = Boolean(field.value);
   const first = currentCandles[0], last = currentCandles.at(-1);
   const window = activeCustomWindow();
@@ -10608,14 +10609,16 @@ function renderCustomWindowControls(fill = false) {
   });
   document.getElementById("windowStartLabel").textContent = en ? "Start" : "开始";
   document.getElementById("windowEndLabel").textContent = en ? "End" : "结束";
-  document.getElementById("windowTimezone").textContent = exchangeTimezone;
+  const zoneNames = { "Asia/Shanghai": ["北京时间", "China time"], "Asia/Hong_Kong": ["香港时间", "Hong Kong time"], "America/New_York": ["美国东部时间", "US Eastern time"] };
+  const zoneLabel = zoneNames[exchangeTimezone]?.[en ? 1 : 0] ?? new Intl.DateTimeFormat(en ? "en" : "zh-CN", {timeZone:exchangeTimezone, timeZoneName:"longGeneric"}).formatToParts().find(part => part.type === "timeZoneName")?.value;
+  document.getElementById("windowTimezone").textContent = zoneLabel;
   document.getElementById("customRangePopover").setAttribute("aria-label", en ? "Custom time window" : "自定义时间窗口");
   const summary = document.getElementById("customWindowSummary");
   summary.hidden = !window;
   if (window) {
     const start = minute && window.start_time ? `${window.start_date} ${window.start_time}` : window.start_date;
     const end = minute && window.end_time ? `${window.end_date} ${window.end_time}` : window.end_date;
-    document.getElementById("customWindowRequested").textContent = `${start} — ${end} · ${exchangeTimezone}`;
+    document.getElementById("customWindowRequested").textContent = `${start} — ${end} · ${zoneLabel}`;
   }
 }
 function rangeDisplayLimit(key = currentRangeKey) {
