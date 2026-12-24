@@ -70,7 +70,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
               if (args.record) { globalThis.drawnPattern = args.record.pattern; return { ok:false, error:"pattern_alignment" } }
               globalThis.patternRequests = (globalThis.patternRequests || 0) + 1
               if (globalThis.patternResponse) return globalThis.patternResponse
-              return { ok: true, records: session === 'hint' ? [{ pattern: '双重顶' }] : [], pages: 1 }
+              return { ok: true, records: session === 'hint' ? [{ pattern: '双重顶' }, { pattern: 'W底', status: 'forming' }, { pattern: '箱体整理', status: 'failed' }] : [], pages: 1 }
             }
             return { ok: false }
           },
@@ -185,6 +185,19 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.match(await page.locator('#ftPatternList').textContent(), /双重顶/)
   assert.equal(await page.evaluate(() => globalThis.patternRequests), 1)
   assert.equal(await page.evaluate(() => globalThis.drawnPattern), '双重顶')
+  const picker = page.locator('#ftPatternList select')
+  await picker.selectOption('1')
+  assert.equal(await picker.locator('option:checked').textContent(), 'W底 · 形成中')
+  await page.waitForFunction(() => globalThis.drawnPattern === 'W底')
+  for (const width of [375, 960]) {
+    const height = await page.locator('#ftPatternPanel').evaluate(async (el, w) => {
+      el.getRootNode().host.style.width = w + 'px'
+      await new Promise(requestAnimationFrame)
+      return Math.ceil(el.getBoundingClientRect().height)
+    }, width)
+    assert.ok(height > 0 && height <= 150)
+    console.log('Pattern panel height at', width, 'px:', height)
+  }
   await page.locator('#drawingWorkbenchToggle').evaluate(el => el.click())
   assert.equal(await page.locator('#ftPatternPanel').isVisible(), false)
   await pattern.evaluate(el => el.click())

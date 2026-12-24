@@ -616,7 +616,7 @@ def _pattern_access_error(status: Any) -> dict[str, Any]:
     return {"ok": False, "error": reason}
 
 
-def _pattern_chart(symbol, record):
+def _pattern_chart(symbol, record, indicator_settings=None):
     from tools.draw import draw_kline
     from tools.ftshare_pattern_replay import FtSharePattern, resolve_pattern, add_pattern_annotations
 
@@ -632,6 +632,19 @@ def _pattern_chart(symbol, record):
         rows, replay = resolve_pattern(shape, bars["rows"], symbol)
         chart = draw_kline(rows, symbol=symbol, name=bars.get("name"), interval="minute",
                            indicators=[], data_source=bars.get("data_source") or "FtShare")
+        if indicator_settings:
+            from tools.chart_indicators import calculate_chart_indicators
+            from tools.price_series import candle_sequence_hash
+
+            history = [bar for bar in bars["rows"] if bar["time"] <= rows[-1]["time"]]
+            calculated = calculate_chart_indicators(rows=history, expected_hash=candle_sequence_hash(history),
+                                                    **indicator_settings)
+            visible = {str(bar["time"]) for bar in rows}
+            for command in calculated["chartCommands"]:
+                command["data"] = {name: {t: v for t, v in series.items() if t in visible}
+                                   for name, series in command["data"].items()}
+                chart["chartCommands"].append(command)
+            chart["indicators"] = indicator_settings["indicators"]
         chart["adjust"] = "none"
         return {"ok": True, "chart": add_pattern_annotations(chart, replay, shape),
                 "unmatched": len(replay["unresolved"])}
@@ -639,7 +652,7 @@ def _pattern_chart(symbol, record):
         return {"ok": False, "error": "pattern_alignment"}
 
 
-def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dict | None = None) -> dict[str, Any]:
+def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dict | None = None, indicator_settings: dict | None = None) -> dict[str, Any]:
     """Look up one explicitly selected A-share and snapshot date."""
     symbol = _canonical_market_symbol(symbol)
     beijing_stock = re.fullmatch(r"(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE", symbol)
@@ -653,7 +666,7 @@ def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dic
         return {"ok": False, "error": "invalid_arguments"}
     try:
         if record is not None:
-            return _pattern_chart(symbol, record)
+            return _pattern_chart(symbol, record, indicator_settings)
         market = _ftshare_market_api(12)
         if getattr(market, "base_url", "") == FTSHARE_GATEWAY_BASE_URL and isinstance(market.session.params, dict):
             market.session.params.pop("utm_campaign_id", None)
