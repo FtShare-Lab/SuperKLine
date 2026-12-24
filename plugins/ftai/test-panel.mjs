@@ -29,7 +29,16 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
     await page.evaluate(
       async ({ session, initial, symbol }) => {
         const { mountKlineView } = await import('/shared/client/generated-view.js')
-        const klinecharts = globalThis.charts
+        const klinecharts = { ...globalThis.charts, init(...args) {
+          const chart = globalThis.chart = globalThis.charts.init(...args)
+          const create = chart.createOverlay.bind(chart)
+          chart.createOverlay = (overlay,...rest) => {
+            const id = create(overlay,...rest)
+            if (overlay.name === 'ftvFtShareWindow') globalThis.layerId = id
+            return id
+          }
+          return chart
+        } }
         const rows = Array.from({ length: 90 }, (_, i) => ({
           time: Date.UTC(2026, 1, i + 1) / 1000,
           open: 100 + i,
@@ -61,17 +70,35 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
           resumeSession: true,
           request: async (name, args) => {
             if (name === 'data_source_status') return { ok: true, local_metrics: true, metrics_mode: "share", metrics_can_share: true, providers: {} }
-            if (name === 'fetch_candles') globalThis.lastCandleRequest = args
+            if (name === 'calculate_chart_indicators' && session === 'pan') {
+              return {ok:true,source_hash:args.expected_hash,loaded_bars:args.rows.length,calculation_engine:{wrapper_version:'0.8.2'},chartCommands:[]}
+            }
+            if (name === 'fetch_candles') {
+              if (session === 'pan' && args.history_end_date) {
+                return {ok:true,...args,rows:rows.map((r,i)=>({...r,time:Date.UTC(2026,1,12,2)/1000 - (90-i)*900}))}
+              }
+              if (args.symbol === '000001.XSHG' && args.limit === 12) {
+                return { ok: true, rows: [{time: Date.UTC(2026, 1, 12) / 1000}, {time: Date.UTC(2026, 1, 13) / 1000}] }
+              }
+              globalThis.lastCandleRequest = args
+            }
             if (name === 'usage_events' && args.mode) {
               globalThis.savedMode = args.mode
               return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
             }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
             if (name === 'fetch_pattern_annotations') {
+              if (session === 'pan' && args.record) {
+                const bars = rows.map((r, i) => ({...r,time:Date.UTC(2026,1,12,2)/1000 + 900*i}))
+                const layer = {name:'箱体整理',highlight:{first:bars[35].time,last:bars[55].time},guides:[]}
+                return {ok:true,chart:{...data, interval:'minute',interval_value:15, adjust:'none',
+                  indicators:[],indicators_explicit:true,
+                  chartCommands:[{type:'SET_CANDLES',rows:bars},{type:'SET_FTSHARE_WINDOW', interval:'minute', ftshare_layer:layer}]}}
+              }
               if (args.record) { globalThis.drawnPattern = args.record.pattern; return { ok:false, error:"pattern_alignment" } }
               globalThis.patternRequests = (globalThis.patternRequests || 0) + 1
               if (globalThis.patternResponse) return globalThis.patternResponse
-              return { ok: true, records: session === 'hint' ? [{ pattern: '双重顶' }, { pattern: 'W底', status: 'forming' }, { pattern: '箱体整理', status: 'failed' }] : [], pages: 1 }
+              return { ok: true, records: ['hint','pan'].includes(session) ? [{ pattern: '双重顶' }, { pattern: 'W底', status: 'forming' }, { pattern: '箱体整理', status: 'failed' }] : [], pages: 1 }
             }
             return { ok: false }
           },
@@ -200,12 +227,23 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await page.waitForTimeout(650)
   assert.equal(await page.evaluate(() => globalThis.patternRequests || 0), 0)
   await mount('hint', true)
+  const checkGap = async (id) => {
+    const gap = await page.locator(id).evaluate(el => {
+      const boxes = [...el.querySelectorAll('*')].filter(child => child.childElementCount === 0 && child.getClientRects().length)
+        .map(child => child.getBoundingClientRect().bottom)
+      return Math.round(el.closest('.toolbar').getBoundingClientRect().bottom - Math.max(...boxes))
+    })
+    console.log(id, 'bottom gap:', gap)
+    assert.ok(gap <= 7, id + ': ' + gap)
+  }
   const pattern = page.locator('#ftPatternToggle')
   await page.locator('#ftPatternToggle.has-records').waitFor({ state: 'attached' })
   await page.locator('#levelMenuBtn').evaluate(el => el.click())
   await pattern.evaluate(el => el.click())
   assert.equal(await page.locator('#levelPopover').isVisible(), false)
   assert.equal(await page.locator('#ftPatternPanel').isVisible(), true)
+  assert.equal(await page.locator('#ftPatternDate').inputValue(), '2026-02-13')
+  await checkGap('#ftPatternPanel')
   assert.match(await page.locator('#ftPatternList').textContent(), /双重顶/)
   assert.equal(await page.evaluate(() => globalThis.patternRequests), 1)
   assert.equal(await page.evaluate(() => globalThis.drawnPattern), '双重顶')
@@ -224,6 +262,9 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   }
   await page.locator('#drawingWorkbenchToggle').evaluate(el => el.click())
   assert.equal(await page.locator('#ftPatternPanel').isVisible(), false)
+  await checkGap('#drawingWorkbench')
+  await page.locator('#indicatorMenuBtn').evaluate(el => el.click())
+  await checkGap('#indicatorPopover')
   await pattern.evaluate(el => el.click())
   assert.equal(await page.locator('#drawingWorkbench').isVisible(), false)
   await pattern.evaluate(el => el.click())
@@ -272,5 +313,25 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
       assert.equal(url.searchParams.get('utm_source'), 'dsh_kline')
     }
   }
+  await mount('pan', true, '000048.XSHE')
+  await page.locator('#ftPatternToggle').evaluate(el => el.click())
+  const windowPoints = () => page.evaluate(() => {
+    const overlay = globalThis.chart.getOverlayById(globalThis.layerId)
+    return globalThis.chart.convertToPixel(overlay.points, { paneId:'candle_pane' }).map(p=>p.x)
+  })
+  await page.waitForFunction(() => {
+    const overlays = globalThis.chart.getDataList()
+    return overlays.length && overlays[0].timestamp === Date.UTC(2026,1,12,2)
+  })
+  const before = await windowPoints()
+  await page.locator('#chartZoomInBtn').evaluate(el => el.click())
+  const zoomed = await windowPoints()
+  assert.ok(zoomed[1]-zoomed[0] > before[1]-before[0])
+  await page.evaluate(()=>globalThis.chart.scrollByDistance(40))
+  assert.notEqual((await windowPoints())[0],zoomed[0])
+  await page.evaluate(()=>globalThis.chart.scrollToDataIndex(0))
+  await page.locator('.chart-wrap').dispatchEvent('wheel',{deltaX:-100})
+  await page.waitForFunction(()=>globalThis.chart.getDataList().length > 90)
+  assert.equal((await windowPoints()).length,2)
   assert.deepEqual(errors, [])
 })

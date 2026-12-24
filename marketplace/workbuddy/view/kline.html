@@ -1329,7 +1329,7 @@
   .panel-title-row strong, .toolbar > .indicator-popover .indicator-heading { display:block; color:var(--text); font-size:13px; font-weight:650; }
   #ftPatternPanel.open { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding-block:4px; max-height:min(24dvh,150px); }
   #ftPatternPanel header, #ftPatternPanel header label, #ftPatternList, .ft-pattern-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-width:0; }
-  #ftPatternPanel select { max-width:100%; min-width:0; }
+  #ftPatternPanel select { max-width:100%; min-width:0; padding:2px 6px; border:1px solid var(--border); border-radius:4px; color:var(--text); background-color:var(--bg); }
   #ftPatternPanel .btn, #ftPatternPanel select, #ftPatternPanel input { min-height:26px; height:26px; font:inherit; }
   #ftPatternPanel details { color:var(--muted); }
   #ftPatternPanel summary { cursor:pointer; }
@@ -1342,6 +1342,10 @@
   .industry-line span,.industry-line small { color:var(--text-soft); font-size:11px; }
   .news-item-title a { color:inherit; text-decoration:none; }
   .news-item-title a:hover { text-decoration:underline; }
+  .toolbar:has(> .open) { padding-bottom:2px; }
+  .drawing-workbench.open { row-gap:3px; }
+  .toolbar > :is(#ftPatternPanel,.indicator-popover,.level-popover,.compare-popover,.drawing-workbench).open { padding-bottom:0; }
+  .workbench-result-column:has(> .workbench-candidate-list[hidden]):has(> #workbenchAnchors:empty):has(> .workbench-status:empty) { display:none; }
   #ftPatternStatus:empty, #ftPatternList:empty { display:none; }
   #ftPatternPanel img { max-height:110px; object-fit:contain; }
   .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus[data-reason="source_snapshot_mismatch"] { display:none; }
@@ -14858,17 +14862,35 @@ function setPatternHint(found) {
     ftPatternToggle.removeAttribute("aria-label");
   }
 }
+function lastSessionBefore(rows, today) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const day = fmtDate(rows[i].time);
+    if (day !== "--" && day < today) return day;
+  }
+  return "";
+}
+async function defaultPatternDate() {
+  const now = Date.now() / 1000;
+  const today = fmtDate(now);
+  const local = lastSessionBefore(sourceCandles, today);
+  if (local && local === fmtDate(now - 86400)) return local;
+  // Index sessions cover exchange holidays and individual stock suspensions.
+  const index = await prefetchCandleData({symbol:"000001.XSHG", interval:"day", interval_value:1, adjust:"none", limit:12});
+  return lastSessionBefore(index?.rows || [], today) || local;
+}
+let hintContext = "";
 function schedulePatternHint() {
-  const symbol = currentSymbol, time = currentCandles.at(-1)?.time;
-  const date = time ? fmtDate(time).replaceAll("-", "") : "";
-  const key = symbol + "/" + date;
-  if (key === hintKey && Date.now() - hintFetched < 300000) return;
-  hintKey = key; hintFetched = Date.now(); firstPatternPage = undefined;
+  const symbol = currentSymbol;
+  const context = symbol + "/" + fmtDate(Date.now() / 1000);
+  if (context === hintContext && Date.now() - hintFetched < 300000) return;
+  hintContext = context; hintFetched = Date.now(); hintKey = ""; firstPatternPage = undefined;
   setPatternHint(false);
   clearTimeout(hintTimer);
-  if (date && /^(?:(?:60[0135]|68[89])\d{3}\.XSHG|(?:00[0-3]|30[0-2])\d{3}\.XSHE|(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE)$/.test(normalizeSymbolInput(symbol))) {
-    hintTimer = setTimeout(() => {
-      if (window.__DSH_KLINE_DISPOSED__ || key !== hintKey || symbol !== currentSymbol) return;
+  if (/^(?:(?:60[0135]|68[89])\d{3}\.XSHG|(?:00[0-3]|30[0-2])\d{3}\.XSHE|(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE)$/.test(normalizeSymbolInput(symbol))) {
+    hintTimer = setTimeout(async () => {
+      const date = (await defaultPatternDate()).replaceAll("-", "");
+      if (!date || window.__DSH_KLINE_DISPOSED__ || context !== hintContext || symbol !== currentSymbol) return;
+      hintKey = symbol + "/" + date;
       loadPatternPage(symbol,date,1).catch(() => {});
     }, 450);
   }
@@ -14902,7 +14924,7 @@ async function extendChartHistory() {
   const key = [symbol, currentInterval, step, currentAdjust, first].join("/");
   if (key === lastHistoryAttempt && Date.now() - historyAttemptAt < 15000) return;
   const right = currentCandles[Math.min(currentCandles.length-1, Math.max(0, Math.ceil(range.to)-1))]?.time;
-  const spacing = kchart.getBarSpace?.().bar;
+  const spacing = kchart.getBarSpace?.();
   historyLoading = true; lastHistoryAttempt = key; historyAttemptAt = Date.now();
   try {
     let older = sourceCandles.filter(row => row.time < (currentCandles[0].open_time || first));
@@ -14992,6 +15014,7 @@ async function displayFtPattern(record, requestId) {
     const data = result.structuredContent || result;
     if (!fresh()) return;
     if (!data.chart?.chartCommands) throw Error();
+    rememberAnalysisCommands(data.chart);
     await handleToolResult({structuredContent:data.chart});
     if (!fresh()) return;
     data.chart.local_render = true;
@@ -15107,13 +15130,17 @@ async function queryFtPatterns(page = 1, refresh = false) {
     }));
   }
 }
-ftPatternToggle.addEventListener("click", () => {
+ftPatternToggle.addEventListener("click", async () => {
   if (!ftPatternPanel.hidden) { closeFtPatterns(); return; }
   window.__DSH_KLINE_USAGE__?.count("pattern_open");
-  ftPatternDate.value = fmtDate(currentCandles.at(-1)?.time || Date.now() / 1000);
+  const opening = ++ftPatternRequest, symbol = currentSymbol;
+  ftPatternDate.value = "";
   closeOtherToolbarPanels("ftPatternPanel");
   ftPatternPanel.classList.add("open");
   ftPatternPanel.hidden = false; ftPatternToggle.setAttribute("aria-expanded", "true");
+  const date = await defaultPatternDate();
+  if (opening !== ftPatternRequest || currentSymbol !== symbol || ftPatternPanel.hidden) return;
+  ftPatternDate.value = date;
   void queryFtPatterns();
 });
 document.getElementById("ftPatternRefresh").addEventListener("click", () => {
