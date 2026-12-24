@@ -258,7 +258,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
     [{ ok: false, error: 'unsupported_chart_action' }, /插件服务不支持形态查询/],
     [{ ok: false, error: 'permission_denied' }, /当前账号暂无 FtShare K 线形态数据接口权限/],
     [{ ok: false, error: 'auth_required' }, /请先登录或授权/],
-    [{ ok: true, records: [], pages: 0 }, /该标的在所选日期没有可识别的形态/],
+    [{ ok: true, records: [], pages: 0 }, /未查询到可识别的形态数据/],
   ]) {
     await page.evaluate(value => { globalThis.patternResponse = value }, response)
     await page.locator('#ftPatternRefresh').evaluate(el => el.click())

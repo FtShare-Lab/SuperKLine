@@ -22,7 +22,7 @@ test('normal chart source and its distinct update time live in settings, not a p
   api.renderMarketDataStatus()
   assert.equal(status.hidden, true)
   assert.equal(status.textContent, '')
-  assert.match(settings.innerHTML, /FtShare<\/a> · 已连接 · 更新 北京时间 17:49/)
+  assert.match(settings.innerHTML, /FtShare<\/a> · 已连接 · 更新 17:49/)
   assert.equal(title.textContent, '当前图数据')
   context.chartDataSource = 'ftshare-mcp'
   api.renderMarketDataStatus()
@@ -50,7 +50,7 @@ test('footer keeps the index quote time while the single stable refresh button l
     tickerStatusLabel: () => '收盘', reportSize() {}, window: { requestAnimationFrame(callback: () => void) { callback() } },
   }
   const source = html.slice(html.indexOf('function syncMarketRefreshButton('), html.indexOf('async function loadMarketTicker('))
-  const icon = html.slice(html.indexOf('function reloadIconMarkup('), html.indexOf('function workspaceReloadButton('))
+  const icon = html.slice(html.indexOf('function reloadIconMarkup('), html.indexOf('function workspaceSectionNotice('))
   const render: any = runInNewContext(icon + source + '; renderMarketTicker', context)
   render()
   assert.match(meta.innerHTML, /主要指数 · 18:36/)
@@ -70,12 +70,15 @@ test('market footer deduplicates a shared provider and links FtShare with placem
     t: () => 'Source',
     ftshareWebsiteUrl: () => `https://ftai.chat/?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh`,
   }
-  const render = runInNewContext(source + '; marketIndexSourceFooter', context)
+  const time = html.slice(html.indexOf('function displaySourceTime('), html.indexOf('function workspaceSourceFooter('))
+  const render = runInNewContext(time + source + '; marketIndexSourceFooter', context)
   const shared = render({ source: { name: 'FtShare', updated_at: '2026-11-19 08:23 UTC' } })
   assert.equal((shared.match(/<footer /g) || []).length, 1)
   assert.equal((shared.match(/>FtShare<\/a>/g) || []).length, 1)
   assert.match(shared, /https:\/\/ftai\.chat\/\?utm_source=dsh_kline&amp;utm_medium=AI&amp;utm_campaign=dsh/)
-  assert.match(shared, /2026-11-19 08:23 UTC/)
+  const local = new Date('2026-11-19T08:23:00Z')
+  assert.ok(shared.includes(String(local.getHours()).padStart(2, '0') + ':' + String(local.getMinutes()).padStart(2, '0')))
+  assert.doesNotMatch(shared, /UTC/)
   context.marketTickerSource = 'tencent-free+cache'
   const mixed = render({ source: { name: 'FtShare' } })
   assert.match(mixed, /tencent-free \+ Cached \+ <a/)

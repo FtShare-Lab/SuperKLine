@@ -387,6 +387,7 @@
   #ftPatternPanel article p { margin: 4px 0; overflow-wrap: anywhere; }
   #ftPatternPanel img { max-width: 100%; height: auto; display: block; }
   #ftPatternToggle.has-records { color: var(--accent); border-color: var(--accent); }
+  #indicatorMenuBtn[aria-expanded="true"], #compareMenuBtn[aria-expanded="true"],
   #levelMenuBtn[aria-expanded="true"],
   #ftPatternToggle[aria-expanded="true"],
   #drawingWorkbenchToggle[aria-expanded="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
@@ -933,11 +934,10 @@
   .insight-source { color: var(--text-soft); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .insight-source.mock { color: var(--warn); }
   .insight-source-footer { display: flex; align-items: center; justify-content: flex-end; min-height: 32px; margin-top: 18px; padding-top: 9px; border-top: 1px solid var(--border); }
-  .news-list select { font: inherit; color: var(--text); background: transparent; border: 1px solid var(--border); padding: 4px 8px; border-radius: 6px; }
   .news-list details { margin: -4px 0 12px 8px; border-left: 2px solid var(--border); padding-left: 10px; }
   .news-list summary { cursor: pointer; font-size: 12px; color: var(--text-soft); }
   .news-list details .news-item-title { white-space: normal; }
-  .news-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; padding: 13px 0; border-top: 1px solid var(--border); }
+  .news-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 7px 0; border-top: 1px solid var(--border); }
   .news-item:first-child { border-top: 0; }
   .news-item-title { overflow: hidden; color: var(--text); font-size: 14px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
   .news-item-summary { grid-column: 1 / 2; overflow: hidden; color: var(--text-soft); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
@@ -984,17 +984,15 @@
   .insight-empty strong { color: var(--text); font-size: 13px; font-weight: 700; }
   .insight-empty span { max-width: 320px; }
   .insight-empty .btn { justify-self: center; margin-top: 8px; }
-  .workspace-refresh-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; color: var(--text-soft); font-size: 12px; }
-  .workspace-reload { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
   .reload-icon { display: inline-block; width: 14px; height: 14px; flex: 0 0 auto; }
-  .workspace-reload.loading .reload-icon, .market-data-refresh.loading .reload-icon { animation: workspace-reload-spin 1s linear infinite; }
+  .market-data-refresh.loading .reload-icon { animation: workspace-reload-spin 1s linear infinite; }
   @keyframes workspace-reload-spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .workspace-reload.loading .reload-icon, .market-data-refresh.loading .reload-icon { animation: none; } }
-  .intelligence-content { display: grid; gap: 18px; padding-top: 16px; }
+  @media (prefers-reduced-motion: reduce) { .market-data-refresh.loading .reload-icon { animation: none; } }
+  .intelligence-content { display: grid; gap: 8px; padding-top: 8px; }
   .intelligence-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .intelligence-heading h3 { margin: 0; color: var(--text); font-size: 15px; font-weight: 750; }
   .intelligence-heading span { color: var(--text-soft); font-size: 10px; }
-  .intelligence-section { padding-top: 18px; border-top: 1px solid var(--border); }
+  .intelligence-section { padding-top: 8px; border-top: 1px solid var(--border); }
   .intelligence-section:first-child { padding-top: 0; border-top: 0; }
   .intelligence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--border); }
   .intelligence-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; min-width: 0; padding: 10px 12px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
@@ -1071,7 +1069,7 @@
   .intelligence-link:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--bg-soft)); }
   .intelligence-link strong, .intelligence-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .intelligence-link strong { font-size: 12px; } .intelligence-link span { color: var(--text-soft); font-size: 10px; }
-  .company-module { padding-top: 20px; }
+  .company-module { padding-top: 8px; }
   .company-module:first-child { padding-top: 0; }
   .company-module-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 2px; }
   .company-module-heading h3 { margin: 0; color: var(--text); font-size: 15px; font-weight: 750; }
@@ -1338,6 +1336,12 @@
   #ftPatternPanel details p { margin:3px 0; }
   #ftPatternStatus { order:2; margin:0; color:var(--muted); }
   #ftPatternPanel > [data-i18n="ftIntro"] { order:3; flex:1 0 100%; margin:0; color:var(--text-soft); font-size:11px; line-height:1.5; }
+  #ftPatternStatus.no-results { color:var(--danger); }
+  .toolbar > :is(.indicator-popover,.level-popover,.compare-popover,.drawing-workbench).open { margin-top:4px; padding-block:4px; }
+  .industry-line { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
+  .industry-line span,.industry-line small { color:var(--text-soft); font-size:11px; }
+  .news-item-title a { color:inherit; text-decoration:none; }
+  .news-item-title a:hover { text-decoration:underline; }
   #ftPatternStatus:empty, #ftPatternList:empty { display:none; }
   #ftPatternPanel img { max-height:110px; object-fit:contain; }
   .toolbar:not(:has(#drawingWorkbench.open)) ~ #sourceHandoffStatus[data-reason="source_snapshot_mismatch"] { display:none; }
@@ -2278,7 +2282,7 @@ Object.assign(UI_COPY.zh, {
   ftshareProbeBoth: "日 K 和分钟 K 均可用。", ftshareProbeDailyKey: "日 K 可用；分钟 K 需要有效 API Key 和相应权限。", ftshareProbeDailyPlan: "日 K 可用，分钟 K 权限或额度受限。", ftshareProbeDailyOnly: "日 K 可用；分钟 K 尚未验证成功。", ftshareProbeNone: "尚未验证到可用行情，请检查连接。", ftshareProbeInvalidKey: "API Key 校验失败，请检查后重试。", ftshareProbeAuthRequired: "请配置有效 API Key 后重试。", ftshareProbePlanLimited: "当前套餐未开通此项数据能力。", ftshareProbeRateLimited: "请求过于频繁，请稍后重试。", ftshareProbeUnavailable: "FtShare 暂时无法连接，请稍后重试。", ftshareProbeMissingSdk: "FtShare SDK 未安装。", ftshareProbeSaveFailed: "无法保存本机配置。", ftshareProbeExternalKey: "此凭据由宿主管理，请在宿主设置中修改。",
   market: "市场",
   sector: "板块", marketPulse: "市场脉搏", marketPulseHint: "涨跌停、资金流与热门板块，按当前数据权限展示。", sectorLinkage: "板块与同类股", sectorLinkageHint: "行业归属、行业资金与可用的同类公司。", capitalEvents: "资金与事件", capitalEventsHint: "个股资金流与涨跌停等交易事件。", intelligenceLoading: "正在加载市场与标的情报…", intelligenceUnavailable: "当前数据源暂未返回板块、资金或事件信息。", intelligenceNotApplicable: "该类标的不适用个股板块与资金事件分析。",
-  marketLoading: "正在加载全市场信息…", marketUnavailable: "当前数据源暂未返回全市场信息。", marketIndices: "主要指数", marketIndicesHint: "中国内地、香港与美国的核心市场指数；点击即可打开对应 K 线。", marketIndicesUnavailable: "主要指数暂未返回；请稍后使用顶部刷新重试。", marketCN: "中国内地", marketCNHint: "A股", marketHK: "香港", marketHKHint: "港股", marketUS: "美国", marketUSHint: "美股", marketIndustryHint: "按主力资金和涨跌表现排序的热门行业。", sectorLoading: "正在加载当前标的的板块信息…", peerStocksUnavailable: "当前数据源已返回行业，但暂未提供可用的同类公司名单。", industryFlowUnavailable: "当前数据源暂未返回该行业的资金记录。",
+  marketLoading: "正在加载全市场信息…", marketUnavailable: "当前数据源暂未返回全市场信息。", marketIndices: "主要指数", marketIndicesHint: "中国内地、香港与美国的核心市场指数；点击即可打开对应 K 线。", marketIndicesUnavailable: "主要指数暂未返回；请稍后使用顶部刷新重试。", marketCN: "中国内地", marketCNHint: "A股", marketHK: "香港", marketHKHint: "港股", marketUS: "美国", marketUSHint: "美股", marketIndustryHint: "按主力资金和涨跌表现排序的热门行业。", sectorLoading: "正在加载当前标的的板块信息…", peerStocksUnavailable: "当前数据源已返回行业，但暂未提供可用的同类公司名单。", industryFlowUnavailable: "暂无资金数据",
   workspaceLoadFailed: "资料加载失败", workspacePartial: "部分资料暂未加载，已保留可用内容。", workspaceRefreshHint: "可点击右上角的刷新按钮重试。", workspaceRateLimitSummary: "部分资料正在重新加载，已保留可用内容。",
   workspaceUnsupported: "当前插件尚未接入此类资料，并非确认数据源没有数据。", workspaceNotApplicable: "指数不适用上市公司财报或股东资料。",
   workspaceRateLimited: "数据源请求限流，请稍后重新加载。", workspaceAuthRequired: "此项资料需要有效 API Key 及对应权限；不影响其他免费资料。",
@@ -2288,10 +2292,8 @@ Object.assign(UI_COPY.zh, {
   workspaceSdkMismatch: "当前插件与数据接口不兼容，请升级插件后重试。",
   workspaceRequestRejected: "数据接口拒绝了此项请求，请反馈标的代码以便排查。",
   workspaceStale: "已保留上次加载的内容，数据可能不是最新。",
-  workspaceRetry: "重新加载资讯",
   workspaceReloading: "正在重新加载…",
   workspaceReloadingHint: "正在向数据源请求最新资料，请稍候。",
-  workspaceRefreshCompany: "刷新资料",
   workspaceKeyInvalid: "API Key 校验失败，请在数据源中更新 Key。",
   workspaceAccessDenied: "当前请求无权访问此项资料，请确认该接口的权限或配额。",
   workspaceTimeout: "资料请求超时，请重试；若持续超时，请检查数据服务运行状态。",
@@ -2326,7 +2328,7 @@ Object.assign(UI_COPY.en, {
   ftshareProbeBoth: "Daily and minute bars are available.", ftshareProbeDailyKey: "Daily bars are available; minute bars require a valid API key and access.", ftshareProbeDailyPlan: "Daily bars are available. Minute access or quota is limited.", ftshareProbeDailyOnly: "Daily bars are available; minute bars could not be verified.", ftshareProbeNone: "No market data could be verified. Check the connection.", ftshareProbeInvalidKey: "API key validation failed. Check the key and try again.", ftshareProbeAuthRequired: "Configure a valid API key and try again.", ftshareProbePlanLimited: "This data is not included in the current plan.", ftshareProbeRateLimited: "Too many requests. Try again later.", ftshareProbeUnavailable: "FtShare is temporarily unavailable. Try again later.", ftshareProbeMissingSdk: "FtShare SDK is not installed.", ftshareProbeSaveFailed: "Could not save the local configuration.", ftshareProbeExternalKey: "This credential is managed by the host. Change it in the host settings.",
   market: "Market",
   sector: "Sector", marketPulse: "Market pulse", marketPulseHint: "Breadth, capital flow and hot sectors, subject to the active data plan.", sectorLinkage: "Sector & peers", sectorLinkageHint: "Industry, industry flow and available peer companies.", capitalEvents: "Capital & events", capitalEventsHint: "Stock capital flow and trading-event context.", intelligenceLoading: "Loading market and security intelligence…", intelligenceUnavailable: "The current source has not returned sector, capital-flow or event data.", intelligenceNotApplicable: "This instrument does not use equity sector or event analysis.",
-  marketLoading: "Loading market overview…", marketUnavailable: "The current source has not returned market-wide information.", marketIndices: "Major indices", marketIndicesHint: "Core mainland China, Hong Kong and US indices. Select one to open its chart.", marketIndicesUnavailable: "Major indices are temporarily unavailable. Use the refresh button above to retry.", marketCN: "Mainland China", marketCNHint: "A-shares", marketHK: "Hong Kong", marketHKHint: "HK equities", marketUS: "United States", marketUSHint: "US equities", marketIndustryHint: "Hot industries ranked by capital flow and price performance.", sectorLoading: "Loading this symbol's sector context…", peerStocksUnavailable: "The source returned the industry, but no usable peer-company list is available.", industryFlowUnavailable: "The source has not returned capital-flow records for this industry.",
+  marketLoading: "Loading market overview…", marketUnavailable: "The current source has not returned market-wide information.", marketIndices: "Major indices", marketIndicesHint: "Core mainland China, Hong Kong and US indices. Select one to open its chart.", marketIndicesUnavailable: "Major indices are temporarily unavailable. Use the refresh button above to retry.", marketCN: "Mainland China", marketCNHint: "A-shares", marketHK: "Hong Kong", marketHKHint: "HK equities", marketUS: "United States", marketUSHint: "US equities", marketIndustryHint: "Hot industries ranked by capital flow and price performance.", sectorLoading: "Loading this symbol's sector context…", peerStocksUnavailable: "The source returned the industry, but no usable peer-company list is available.", industryFlowUnavailable: "No flow data",
   workspaceLoadFailed: "Information could not be loaded", workspacePartial: "Some information could not be loaded. Available content is retained.", workspaceRefreshHint: "Use the refresh button in the top-right corner to retry.", workspaceRateLimitSummary: "Some information is retrying; available content is retained.",
   workspaceUnsupported: "This information is not integrated in the plugin yet; it may still be available from the provider.", workspaceNotApplicable: "Company financials and shareholders do not apply to an index.",
   workspaceRateLimited: "Provider rate limit reached. Please retry later.", workspaceAuthRequired: "This section requires a valid API key and appropriate access. Other free information is unaffected.",
@@ -2336,10 +2338,8 @@ Object.assign(UI_COPY.en, {
   workspaceSdkMismatch: "The plugin is incompatible with this data endpoint. Please upgrade the plugin.",
   workspaceRequestRejected: "The data endpoint rejected this request. Report the symbol for investigation.",
   workspaceStale: "Previously loaded content is retained and may be out of date.",
-  workspaceRetry: "Reload news",
   workspaceReloading: "Reloading…",
   workspaceReloadingHint: "Requesting the latest information from the data provider. Please wait.",
-  workspaceRefreshCompany: "Refresh information",
   workspaceKeyInvalid: "API key validation failed. Update the key in Data source.",
   workspaceAccessDenied: "Access to this data is restricted. Check the endpoint permissions or quota.",
   workspaceTimeout: "The information request timed out. Retry, or check the data service if this continues.",
@@ -4151,7 +4151,16 @@ function workspaceSourceText(data, section = "") {
   const stamp = typeof source === "object" ? (source.updated_at || source.updatedAt || "") : "";
   const status = data.sections?.[section];
   const label = status?.retained ? t("workspaceLastSuccess") : status?.state === "error" ? t("workspaceLastAttempt") : "";
-  return `${name}${stamp ? ` · ${label ? `${label}: ` : ""}${stamp}` : ""}`;
+  return `${name}${stamp ? ` · ${label ? `${label}: ` : ""}${displaySourceTime(stamp)}` : ""}`;
+}
+function displaySourceTime(value) {
+  const text = String(value || "").trim();
+  if (!/(?:UTC|Z|[+-]\d{2}:?\d{2})$/i.test(text)) return text.replace(/^(\d{4}-\d{2}-\d{2})T/, "$1 ");
+  const iso = text.replace(/ UTC$/i, "Z").replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T");
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return text;
+  const pad = n => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 function workspaceSourceFooter(data, section = "") {
   if (!data?.source) return "";
@@ -4256,15 +4265,6 @@ function insightEmptyMarkup(title, hint = "", action = "") {
 function reloadIconMarkup() {
   return '<svg class="reload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 1-2.3-5.7"/></svg>';
 }
-function workspaceReloadButton(section = "news") {
-  const loading = typeof securityWorkspaceLoading !== "undefined" && securityWorkspaceLoading;
-  const label = t(loading ? "workspaceReloading" : section === "news" ? "workspaceRetry" : "workspaceRefreshCompany");
-  return `<button class="btn workspace-reload${loading ? " loading" : ""}" type="button" data-workspace-retry="${section}" aria-busy="${loading}" ${loading ? "disabled" : ""}>${reloadIconMarkup()}<span>${escapeHtml(label)}</span></button>`;
-}
-function workspaceRefreshBar(section) {
-  const loading = typeof securityWorkspaceLoading !== "undefined" && securityWorkspaceLoading;
-  return `<div class="workspace-refresh-bar"><span role="status" aria-live="polite">${loading ? escapeHtml(t("workspaceReloadingHint")) : ""}</span>${workspaceReloadButton(section)}</div>`;
-}
 function workspaceSectionNotice(data, section) {
   const status = data?.sections?.[section] || {};
   if (status.state === "not_applicable") return insightEmptyMarkup(t("workspaceNotApplicable"));
@@ -4286,10 +4286,9 @@ function workspaceSectionNotice(data, section) {
     const httpStatuses = [...new Set((status.errors || []).map(error => Number(error.http_status)).filter(value => Number.isInteger(value) && value >= 400 && value <= 599))];
     const detail = httpStatuses.length ? `HTTP ${httpStatuses.join(" / ")}` : "";
     const hint = [reason, detail, status.retained ? t("workspaceStale") : "", t("workspaceRefreshHint")].filter(Boolean).join(" ");
-    const retry = section === "news" ? workspaceReloadButton(section) : "";
-    return insightEmptyMarkup(t(status.state === "partial" ? "workspacePartial" : "workspaceLoadFailed"), hint, retry);
+    return insightEmptyMarkup(t(status.state === "partial" ? "workspacePartial" : "workspaceLoadFailed"), hint);
   }
-  if (status.state === "empty") return insightEmptyMarkup(t(section === "news" ? "newsEmpty" : "companyEmpty"), t("workspaceRefreshHint"), section === "news" ? workspaceReloadButton(section) : "");
+  if (status.state === "empty") return insightEmptyMarkup(t(section === "news" ? "newsEmpty" : "companyEmpty"), t("workspaceRefreshHint"));
   return "";
 }
 function intelligenceItemsMarkup(items) {
@@ -4393,7 +4392,7 @@ function marketIndexSourceFooter(workspaceData = null) {
     ? `<a class="data-source-link" href="${escapeHtml(ftshareWebsiteUrl())}" data-referral="market" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>`
     : escapeHtml(label)).join(" + ");
   const updatedAt = typeof source === "object" ? (source?.updated_at || source?.updatedAt || "") : "";
-  return `<footer class="insight-source-footer"><span class="insight-source">${escapeHtml(t("source"))} ${markup}${updatedAt ? ` · ${escapeHtml(updatedAt)}` : ""}</span></footer>`;
+  return `<footer class="insight-source-footer"><span class="insight-source">${escapeHtml(t("source"))} ${markup}${updatedAt ? ` · ${escapeHtml(displaySourceTime(updatedAt))}` : ""}</span></footer>`;
 }
 function marketSegmentMarkup(kind, selected, availableValues = []) {
   const options = kind === "direction"
@@ -4554,7 +4553,7 @@ function renderSecurityIntelligence() {
   const events = intelligenceItemsMarkup(intelligence.events || []);
   const noData = `<p class="intelligence-note">${escapeHtml(t("intelligenceUnavailable"))}</p>`;
   panel.innerHTML = `<div class="intelligence-content">` +
-    `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("currentIndustry"))}</h3></div><p class="intelligence-note">${escapeHtml(industry || t("intelligenceNotApplicable"))}</p>${currentIndustry || `<p class="intelligence-note">${escapeHtml(t("industryFlowUnavailable"))}</p>`}</section>` +
+    `<section class="intelligence-section"><div class="industry-line"><span>${escapeHtml(t("currentIndustry"))}</span><strong>${escapeHtml(industry || t("intelligenceNotApplicable"))}</strong>${currentIndustry ? "" : `<small>${escapeHtml(t("industryFlowUnavailable"))}</small>`}</div>${currentIndustry}</section>` +
     (peerList ? `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("peerStocks"))}</h3></div>${peerList}</section>` : "") +
     `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("relatedEtfs"))}</h3></div>${relatedEtfsMarkup(industry)}</section>` +
     `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("stockCapital"))}</h3></div>${stockFlow || noData}</section>` +
@@ -4578,11 +4577,11 @@ function renderSecurityWorkspace() {
   const sourceFooter = workspaceSourceFooter(data);
   if (!data) {
     newsPanel.innerHTML = securityWorkspaceLoading
-      ? insightEmptyMarkup(t("workspaceReloading"), t("workspaceReloadingHint"), workspaceReloadButton("news"))
+      ? insightEmptyMarkup(t("workspaceReloading"), t("workspaceReloadingHint"))
       : workspaceSectionNotice({ sections: { news: { state: "error" } } }, "news");
     companyPanel.innerHTML = securityWorkspaceLoading
-      ? workspaceRefreshBar("company")
-      : workspaceRefreshBar("company") + workspaceSectionNotice({ sections: { overview: { state: "error" } } }, "overview");
+      ? insightEmptyMarkup(t("workspaceReloading"))
+      : workspaceSectionNotice({ sections: { overview: { state: "error" } } }, "overview");
     return;
   }
   const news = Array.isArray(data.news) ? data.news : [];
@@ -4590,11 +4589,10 @@ function renderSecurityWorkspace() {
     const url = /^https:\/\//i.test(String(item.source_url || "")) ? String(item.source_url) : "";
     const title = escapeHtml(item.title || "--");
     const titleMarkup = url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${title}</a>` : title;
-    return `<article class="news-item"><div class="news-item-title"><span class="news-kind">${escapeHtml(item.kind || "资讯")}</span>${titleMarkup}</div><time class="news-meta">${escapeHtml(item.time || "--")}</time><div class="news-item-summary">${escapeHtml(item.summary || "")}</div></article>`;
+    return `<article class="news-item"><div class="news-item-title"><span class="news-kind">${escapeHtml(item.kind || "资讯")}</span>${titleMarkup}</div><time class="news-meta">${escapeHtml(displaySourceTime(item.time || "--"))}</time><div class="news-item-summary">${escapeHtml(item.summary || "")}</div></article>`;
   };
-  const originalOrder = newsPanel.newsOriginalOrder === true;
   const english = typeof viewLanguage !== "undefined" && viewLanguage === "en";
-  const groups = newsGroups(news, originalOrder, (typeof currentName === "string" && currentName && currentName !== currentSymbol && currentSymbol === data.symbol) ? currentName : data.overview?.company_name);
+  const groups = newsGroups(news, false, (typeof currentName === "string" && currentName && currentName !== currentSymbol && currentSymbol === data.symbol) ? currentName : data.overview?.company_name);
   const newsMarkup = groups.map(items => {
     const [first, ...more] = items;
     if (!more.length) return articleMarkup(first);
@@ -4607,18 +4605,11 @@ function renderSecurityWorkspace() {
     return articleMarkup(first) + `<details><summary>${label}</summary>${more.map(articleMarkup).join("")}</details>`;
   }).join("");
   const notice = securityWorkspaceLoading
-    ? (news.length ? workspaceRefreshBar("news") : insightEmptyMarkup(t("workspaceReloading"), t("workspaceReloadingHint"), workspaceReloadButton("news")))
+    ? (news.length ? "" : insightEmptyMarkup(t("workspaceReloading"), t("workspaceReloadingHint")))
     : workspaceSectionNotice(data, "news");
-  const newsContent = (notice || workspaceRefreshBar("news")) + (newsMarkup || (data.sections?.news ? "" : insightEmptyMarkup(t("newsEmpty"))));
-  const order = news.length ? `<select aria-label="${english ? "News order" : "资讯排序"}" data-news-order>
-    <option value="latest">${english ? "Latest first" : "最新发布"}</option>
-    <option value="original" ${originalOrder ? "selected" : ""}>${english ? "Source order" : "数据源原序"}</option></select>` : "";
-  newsPanel.innerHTML = `<div class="news-list">${order}${newsContent}</div>${workspaceSourceFooter(data, "news")}`;
-  newsPanel.querySelector?.("[data-news-order]")?.addEventListener("change", event => {
-    newsPanel.newsOriginalOrder = event.target.value === "original";
-    renderSecurityWorkspace();
-  });
-  companyPanel.innerHTML = `${workspaceRefreshBar("company")}${companyWorkspaceMarkup(data)}${sourceFooter}`;
+  const newsContent = notice + (newsMarkup || (data.sections?.news ? "" : insightEmptyMarkup(t("newsEmpty"))));
+  newsPanel.innerHTML = `<div class="news-list">${newsContent}</div>${workspaceSourceFooter(data, "news")}`;
+  companyPanel.innerHTML = `${companyWorkspaceMarkup(data)}${sourceFooter}`;
 }
 function newsGroups(news, originalOrder, companyName = "") {
   if (originalOrder) return news.map(item => [item]);
@@ -7162,7 +7153,7 @@ function toggleLevelPopover() {
   const button = document.getElementById("levelMenuBtn");
   if (!popover || !button) return;
   const open = !popover.classList.contains("open");
-  if (open) closeDrawingWorkbench();
+  if (open) closeOtherToolbarPanels("levelPopover");
   popover.classList.toggle("open", open);
   button.setAttribute("aria-expanded", String(open));
   keyLevelPlanExpanded = open;
@@ -12024,7 +12015,7 @@ function formatTickerUpdatedAt(timestamp) {
   const value = Number(timestamp);
   if (!Number.isFinite(value) || value <= 0) return "--";
   const date = new Date((value < 10_000_000_000 ? value : value / 1000) * 1000);
-  return date.toLocaleTimeString(viewLanguage === "en" ? "en-US" : "zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hour12: false });
+  return date.toLocaleTimeString(viewLanguage === "en" ? "en-US" : "zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }
 function tickerStatusLabel(status, stale) {
   if (stale) return t("stale");
@@ -12644,7 +12635,7 @@ function renderSettingsSource() {
   const status = chartDataStatus === "unavailable" ? t("sourceUnavailable")
     : imported ? (viewLanguage === "zh" ? "已导入 · 无需另填 Key" : "Imported · No additional key needed") : t("sourceConnected");
   const updated = chartDataUpdatedAt > 0
-    ? ` · ${escapeHtml(t("marketUpdated"))} ${escapeHtml(t("beijingTime"))} ${escapeHtml(formatTickerUpdatedAt(chartDataUpdatedAt))}` : "";
+    ? ` · ${escapeHtml(t("marketUpdated"))} ${escapeHtml(formatTickerUpdatedAt(chartDataUpdatedAt))}` : "";
   el.innerHTML = `${marketDataSourceMarkup(chartDataSource, chartDataSourceUrl)} · ${escapeHtml(status)}${updated}`;
 }
 let lastFtshareSourceData = null;
@@ -14771,7 +14762,7 @@ document.getElementById("compareMenuBtn").addEventListener("click", (event) => {
   event.stopPropagation();
   const popover = document.getElementById("comparePopover");
   const open = !popover.classList.contains("open");
-  if (open) closeDrawingWorkbench();
+  if (open) closeOtherToolbarPanels("comparePopover");
   popover.classList.toggle("open", open);
   event.currentTarget.setAttribute("aria-expanded", String(open));
   if (!open) closeCompareSearchResults();
@@ -14817,13 +14808,6 @@ document.getElementById("comparisonLegend").addEventListener("click", (event) =>
 const marketRefreshButton = document.getElementById("refreshMarketDataBtn");
 marketRefreshButton.innerHTML = reloadIconMarkup();
 marketRefreshButton.addEventListener("click", () => refreshMarketData().catch(console.warn));
-for (const panelId of ["newsWorkspacePanel", "companyWorkspacePanel"]) {
-  document.getElementById(panelId).addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("[data-workspace-retry]")) {
-      retrySecurityWorkspace().catch(console.warn);
-    }
-  });
-}
 document.getElementById("errorBox").addEventListener("click", (event) => {
   if (event.target instanceof Element && event.target.closest("#configureDataSourceBtn")) {
     setSettingsOpen(true);
@@ -14837,6 +14821,16 @@ document.getElementById("drawingList").addEventListener("click", (event) => {
   const button = event.target instanceof Element ? event.target.closest("[data-remove-drawing-id]") : null;
   if (button) removeUserDrawing(button.getAttribute("data-remove-drawing-id"));
 });
+function closeOtherToolbarPanels(keep) {
+  for (const [panel, toggle] of [["indicatorPopover","indicatorMenuBtn"],["comparePopover","compareMenuBtn"]]) {
+    if (panel === keep) continue;
+    document.getElementById(panel).classList.remove("open");
+    document.getElementById(toggle).setAttribute("aria-expanded","false");
+  }
+  if (keep !== "levelPopover" && document.getElementById("levelPopover").classList.contains("open")) toggleLevelPopover();
+  if (keep !== "ftPatternPanel" && !ftPatternPanel.hidden) closeFtPatterns();
+  if (keep !== "drawingWorkbench" && drawingPanel.classList.contains("open")) closeDrawingWorkbench();
+}
 function closeDrawingWorkbench() {
   document.getElementById("drawingWorkbench").classList.remove("open");
   document.getElementById("drawingWorkbenchToggle").setAttribute("aria-expanded", "false");
@@ -15073,6 +15067,7 @@ function showFtPatternActions(card, record, requestId) {
 }
 async function queryFtPatterns(page = 1, refresh = false) {
   const id = ++ftPatternRequest, symbol = currentSymbol, date = ftPatternDate.value;
+  ftPatternStatus.classList.remove("no-results");
   ftPatternList.replaceChildren();
   if (!symbol || !date) {
     ftPatternStatus.textContent = workbenchCopy("请选择股票和日期。", "Select a stock and date.");
@@ -15084,8 +15079,9 @@ async function queryFtPatterns(page = 1, refresh = false) {
     const data = await loadPatternPage(symbol, date.replaceAll("-", ""), page, refresh);
     if (id !== ftPatternRequest || symbol !== currentSymbol) return;
     window.__DSH_KLINE_USAGE__?.count(data.records.length ? "pattern_found" : "pattern_empty");
+    ftPatternStatus.classList.toggle("no-results", !data.records.length);
     ftPatternStatus.textContent = data.records.length ? [currentName, symbol].filter(Boolean).join(" · ")
-      : workbenchCopy("该标的在所选日期没有可识别的形态。", "No patterns for this stock on the selected snapshot date.");
+      : workbenchCopy("未查询到可识别的形态数据", "No patterns for this stock on the selected snapshot date.");
     if (data.records.length) showFtPatterns(data.records, id);
     if (page > 1) ftPatternList.appendChild(patternButton(workbenchCopy("上一页", "Previous"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page - 1); }));
     if (page < data.pages) ftPatternList.appendChild(patternButton(workbenchCopy("下一页", "Next"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page + 1); }));
@@ -15115,12 +15111,7 @@ ftPatternToggle.addEventListener("click", () => {
   if (!ftPatternPanel.hidden) { closeFtPatterns(); return; }
   window.__DSH_KLINE_USAGE__?.count("pattern_open");
   ftPatternDate.value = fmtDate(currentCandles.at(-1)?.time || Date.now() / 1000);
-  for (const [panel, toggle] of [["indicatorPopover","indicatorMenuBtn"],["comparePopover","compareMenuBtn"]]) {
-    document.getElementById(panel).classList.remove("open");
-    document.getElementById(toggle).setAttribute("aria-expanded","false");
-  }
-  if (document.getElementById("levelPopover").classList.contains("open")) toggleLevelPopover();
-  if (drawingPanel.classList.contains("open")) closeDrawingWorkbench();
+  closeOtherToolbarPanels("ftPatternPanel");
   ftPatternPanel.classList.add("open");
   ftPatternPanel.hidden = false; ftPatternToggle.setAttribute("aria-expanded", "true");
   void queryFtPatterns();
@@ -15153,7 +15144,10 @@ document.getElementById("drawingWorkbenchToggle").addEventListener("click", () =
     } else openStandardDrawing();
   }
   const open = fromIndicator || !panel.classList.contains("open");
-  if (open) window.__DSH_KLINE_USAGE__?.count("drawing_open");
+  if (open) {
+    closeOtherToolbarPanels("drawingWorkbench");
+    window.__DSH_KLINE_USAGE__?.count("drawing_open");
+  }
   panel.classList.toggle("open", open);
   document.getElementById("drawingWorkbenchToggle").setAttribute("aria-expanded", String(open));
   if (open) { drawingMode = ""; drawingDraft = null; setDrawingCaptureActive(workbenchState.picking); renderDrawingWorkbench(); syncWorkbenchPickUi(); }
@@ -15507,7 +15501,7 @@ document.getElementById("indicatorMenuBtn").addEventListener("click", (event) =>
   event.stopPropagation();
   const popover = document.getElementById("indicatorPopover");
   const open = !popover.classList.contains("open");
-  if (open) closeDrawingWorkbench();
+  if (open) closeOtherToolbarPanels("indicatorPopover");
   popover.classList.toggle("open", open);
   document.getElementById("indicatorMenuBtn").setAttribute("aria-expanded", String(open));
 });
