@@ -32,8 +32,8 @@ export interface NativeTabOptions {
 export interface NativeTabRegistration {
     /** Both stages are in place: the tab can actually draw. */
     available(): boolean;
-    /** Open (or reveal) the chart tab of the session on screen. */
-    open(): void;
+    /** Open (or reveal) the chart tab of the session on screen; false when the host refuses. */
+    open(): boolean;
     /** Back both stages out. Idempotent, and every teardown is failure-isolated. */
     dispose(): void;
 }
