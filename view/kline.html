@@ -2396,7 +2396,6 @@ Object.assign(UI_COPY.zh, {
   relatedEtfsHint: "行业 ETF 与市场参考 ETF；点击即可打开行情。",
   stockCapital: "个股资金",
   tradingEvents: "交易事件",
-  companyProfile: "公司画像",
   financialSnapshot: "财务表现",
   ownershipSnapshot: "股东与筹码",
 });
@@ -2422,7 +2421,6 @@ Object.assign(UI_COPY.en, {
   relatedEtfsHint: "Industry and market-reference ETFs. Select one to open its chart.",
   stockCapital: "Stock capital flow",
   tradingEvents: "Trading events",
-  companyProfile: "Company profile",
   financialSnapshot: "Financial snapshot",
   ownershipSnapshot: "Ownership",
 });
@@ -4237,6 +4235,7 @@ function companySectionHasContent(data, section) {
   return false;
 }
 function companyModuleMarkup(data, section, title, render) {
+  const heading = title ? `<div class="company-module-heading"><h3>${escapeHtml(title)}</h3></div>` : "";
   const state = workspaceSectionState(data, section);
   const blocked = ["unsupported", "empty", "error", "not_applicable"].includes(state);
   // A single provider cooldown may affect several company endpoints. Keep any
@@ -4244,10 +4243,10 @@ function companyModuleMarkup(data, section, title, render) {
   // instead of repeating three large error cards.
   if (workspaceSectionIsRateLimited(data, section)) {
     const content = companySectionHasContent(data, section) ? render(data) : "";
-    return content ? `<section class="company-module"><div class="company-module-heading"><h3>${escapeHtml(title)}</h3></div>${content}</section>` : "";
+    return content ? `<section class="company-module">${heading}${content}</section>` : "";
   }
   const content = workspaceSectionNotice(data, section) + (blocked ? "" : render(data));
-  return `<section class="company-module"><div class="company-module-heading"><h3>${escapeHtml(title)}</h3></div>${content}</section>`;
+  return `<section class="company-module">${heading}${content}</section>`;
 }
 function companyWorkspaceMarkup(data) {
   const rateLimited = ["overview", "financials", "holders"].filter((section) => workspaceSectionIsRateLimited(data, section));
@@ -4255,7 +4254,7 @@ function companyWorkspaceMarkup(data) {
     ? `<div class="workspace-partial-notice" role="status"><strong>${escapeHtml(t("workspaceRateLimitSummary"))}</strong></div>`
     : "";
   const modules = [
-    companyModuleMarkup(data, "overview", t("companyProfile"), companyOverviewMarkup),
+    companyModuleMarkup(data, "overview", "", companyOverviewMarkup),
     companyModuleMarkup(data, "financials", t("financialSnapshot"), companyFinancialsMarkup),
     companyModuleMarkup(data, "holders", t("ownershipSnapshot"), companyHoldersMarkup),
   ].filter(Boolean).join("");
@@ -4516,7 +4515,7 @@ function renderMarketWorkspace() {
     `<section class="intelligence-section market-indices-section">${indices}</section>` +
     `<section class="intelligence-section market-directions-section"><div class="intelligence-heading"><h3>${escapeHtml(t("marketDirections"))}</h3>${marketSegmentMarkup("direction", marketDirectionMode, directionModes)}</div>${directions || (boardsPending ? `<div class="market-leaderboard loading" aria-label="${escapeHtml(t("marketLoading"))}">${Array.from({ length: 6 }, () => `<div class="market-leader loading"><span class="market-leader-rank"></span><span class="market-leader-name"></span><span class="market-leader-price"></span></div>`).join("")}</div>` : noData)}</section>` +
     (marketBoardDetailLoading ? `<section class="intelligence-section"><p class="intelligence-note">正在加载板块详情</p></section>` : marketBoardDetailMarkup(marketBoardDetail)) +
-    (abnormal ? `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("marketAbnormalTrading"))}</h3><button type="button" class="market-open-all" data-market-open-dragon>查看全部</button></div>${abnormal}</section>` : eventsPending ? `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("marketAbnormalTrading"))}</h3></div><div class="market-leaderboard loading" aria-label="${escapeHtml(t("dragonLoading"))}">${Array.from({ length: 4 }, () => `<div class="market-leader loading"><span class="market-leader-rank"></span><span class="market-leader-name"></span><span class="market-leader-price"></span></div>`).join("")}</div></section>` : "") +
+    (abnormal ? `<section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("marketAbnormalTrading"))}</h3><button type="button" class="market-open-all" data-market-open-dragon>查看全部</button></div>${abnormal}</section>` : eventsPending ? `<section class="intelligence-section"><div class="market-leaderboard loading" aria-label="${escapeHtml(t("dragonLoading"))}">${Array.from({ length: 4 }, () => `<div class="market-leader loading"><span class="market-leader-rank"></span><span class="market-leader-name"></span><span class="market-leader-price"></span></div>`).join("")}</div></section>` : "") +
     `</div>${marketIndexSourceFooter(directions || abnormal ? pulseResult : null)}`;
 }
 function renderDragonWorkspace() {
@@ -4529,8 +4528,8 @@ function renderDragonWorkspace() {
   const netSell = dragonNetMarkup(rows, "sell");
   const netRankings = netBuy.markup || netSell.markup;
   panel.innerHTML = rows.length
-    ? `<div class="intelligence-content"><section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("marketAbnormalTrading"))}</h3></div>${netRankings ? `<div class="dragon-grid"><div><h4>五席净买入前${netBuy.count || 0}</h4>${netBuy.markup || `<p class="intelligence-note">暂无净买入数据</p>`}</div><div><h4>五席净卖出前${netSell.count || 0}</h4>${netSell.markup || `<p class="intelligence-note">暂无净卖出数据</p>`}</div></div>` : `<div><h4>龙虎榜标的</h4>${marketLeaderboardMarkup(rows)}</div>`}</section></div>${workspaceSourceFooter(marketPulseData)}`
-    : `<div class="intelligence-content"><section class="intelligence-section"><div class="intelligence-heading"><h3>${escapeHtml(t("marketAbnormalTrading"))}</h3></div><p class="intelligence-note">${escapeHtml(emptyMessage)}</p></section></div>`;
+    ? `<div class="intelligence-content"><section class="intelligence-section">${netRankings ? `<div class="dragon-grid"><div><h4>五席净买入前${netBuy.count || 0}</h4>${netBuy.markup || `<p class="intelligence-note">暂无净买入数据</p>`}</div><div><h4>五席净卖出前${netSell.count || 0}</h4>${netSell.markup || `<p class="intelligence-note">暂无净卖出数据</p>`}</div></div>` : `<div><h4>龙虎榜标的</h4>${marketLeaderboardMarkup(rows)}</div>`}</section></div>${workspaceSourceFooter(marketPulseData)}`
+    : `<div class="intelligence-content"><section class="intelligence-section"><p class="intelligence-note">${escapeHtml(emptyMessage)}</p></section></div>`;
 }
 function renderSecurityIntelligence() {
   const panel = document.getElementById("sectorWorkspacePanel");
