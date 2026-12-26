@@ -420,3 +420,46 @@ def test_published_charts_are_independent_and_persistent():
         finally:
             service.httpd.shutdown()
             service.httpd.server_close()
+
+
+def test_ftshare_diagnostic_requires_actual_minute_rows():
+    with patch.object(f, 'ftshare_available', return_value=True), \
+         patch.object(f, '_ftshare_market_api'), \
+         patch.object(f, '_ftshare_stock_candlesticks', return_value=bars(2)), \
+         patch.object(f, '_ftshare_stock_minutes', return_value=[]), \
+         patch.object(f, '_ftshare_credential_source', return_value='oauth'):
+        result = f.test_ftshare_connection()
+    assert result['credential_source'] == 'oauth'
+    assert result['status'] == 'partial'
+    assert result['capabilities'] == {'daily': 'available', 'minute': 'empty'}
+
+
+def test_manual_data_diagnostics_keep_features_independent():
+    with patch.object(f, 'ftshare_available', return_value=True), \
+         patch.object(f, '_ftshare_market_api') as factory, \
+         patch.object(f, '_ftshare_stock_candlesticks', return_value=[]), \
+         patch.object(f, '_ftshare_stock_minutes', return_value=bars(1)), \
+         patch.object(f, '_ftshare_credential_source', return_value='oauth'):
+        market = factory.return_value
+        market.semantic_search_news.return_value = [{'title': 'private example'}]
+        market.company_list.return_value = []
+        market.income.side_effect = RuntimeError('HTTP 403: permission denied')
+        market.eastmoney_sector_flow.return_value = [{'name': 'example'}]
+        market.abnormal_trading_details = None
+        result = chart_service._tool_dispatch('test_ftshare_connection', {'extended': True})
+        assert result['capabilities'] == {
+            'daily': 'empty', 'minute': 'available', 'news': 'available', 'company': 'empty',
+            'financials': 'capability_limited', 'sectors': 'available', 'dragon_tiger': 'unsupported'}
+        assert result['status'] == 'partial'
+        assert 'private example' not in str(result)
+        market.semantic_search_news.assert_called_once()
+
+
+def test_extended_diagnostics_stop_on_rate_limit():
+    with patch.object(f, '_ftshare_market_api') as factory:
+        market = factory.return_value
+        market.semantic_search_news.side_effect = RuntimeError('HTTP 429')
+        states = f._probe_ftshare_sections(market, rate_limited=False)
+        assert states['news'] == 'rate_limited'
+        assert states['company'] == 'not_tested'
+        market.company_list.assert_not_called()

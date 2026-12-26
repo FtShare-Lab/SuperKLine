@@ -12,8 +12,10 @@ This module never searches for or imports another MCP repository.
 """
 
 from __future__ import annotations
+from core.usage_metrics import host as usage_host, record as record_usage
 
 import os
+import base64
 import csv
 import json
 import io
@@ -25,7 +27,7 @@ import threading
 import time
 import zipfile
 from copy import deepcopy
-from datetime import datetime, time as clock_time, timedelta, timezone
+from datetime import date, datetime, time as clock_time, timedelta, timezone
 from importlib.metadata import PackageNotFoundError, version as distribution_version
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -33,6 +35,7 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 from core.adjustment import normalize_adjustment, adjustment_error
+from core import ftai_oauth, usage_metrics
 from core.referral import ftshare_referral_url
 from tools import credential_sharing
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
@@ -103,7 +106,8 @@ _security_intelligence_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 # substitute for live provider data.
 _CANDLE_CACHE_FRESH_SECONDS = 45.0
 _CANDLE_CACHE_TTL_SECONDS = 15 * 60.0
-_candle_cache: dict[tuple[str, str, int, int, int, str, str], tuple[float, dict[str, Any]]] = {}
+CandleCacheKey = tuple[str, str, int, int, int, str, str, str]
+_candle_cache: dict[CandleCacheKey, tuple[float, dict[str, Any]]] = {}
 _LAST_FTSHARE_CAPABILITIES: dict[str, str] = {}
 _FTSHARE_TRANSPORT_STATE: dict[str, dict[str, Any]] = {}
 FTSHARE_GATEWAY_BASE_URL = "https://ftai.chat/ftshare-gateway/"
@@ -462,7 +466,7 @@ def _refresh_persisted_ftshare_key() -> None:
 def _ftshare_credential_source() -> str:
     """Return safe credential provenance, never a key or filesystem path."""
     if not _valid_ftshare_key(os.environ.get("FTSHARE_API_KEY")):
-        return "none"
+        return "oauth" if ftai_oauth.signed_in() else "none"
     return _FTSHARE_RUNTIME_CREDENTIAL_SOURCE or "environment"
 
 
@@ -534,6 +538,35 @@ def ftshare_available() -> bool:
     return False
 
 
+def _with_gateway_attribution(market: Any, base_url: str) -> Any:
+    """Observe and tag the official SDK client independently, never issuing extra requests."""
+    if base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/"):
+        return market
+    get = getattr(market, "get", None)
+    if usage_metrics.enabled() and callable(get) and not getattr(get, "_superkline_observed", False):
+        try:
+            market.get = usage_metrics.observe_sdk(get, _classify_ftshare_error)
+        except (AttributeError, TypeError):
+            pass  # Clients with read-only methods still work without local diagnostics.
+    if os.getenv("SUPERKLINE_GATEWAY_UTM", "1") != "1":
+        return market
+    campaign = usage_host()
+    if campaign not in usage_metrics.HOSTS:
+        return market
+    params = getattr(getattr(market, "session", None), "params", None)
+    if not isinstance(params, dict) or any(str(k).lower().startswith("utm_") for k in params):
+        return market
+    # These SDK sessions are private to the official gateway. Session defaults
+    # reach both generated SDK methods and the streamed pattern image without
+    # changing SDK arguments, global settings or credential headers.
+    params.update(utm_source="dsh_kline", utm_medium="AI", utm_campaign=campaign)
+    if campaign == "dsh":
+        # Exact spelling from the registered gateway campaign. Never reuse
+        # its identifier for hosts whose campaign ID has not been confirmed.
+        params["utm_campaign_id"] = "dsh_kline-chennel"
+    return market
+
+
 def _ftshare_market_api(timeout: float) -> Any:
     """Create an SDK client with the process key attached to every request."""
     import ftshare as ft
@@ -553,13 +586,153 @@ def _ftshare_market_api(timeout: float) -> Any:
     base_url = base_url or FTSHARE_GATEWAY_BASE_URL
     if base_url.rstrip("/") == "https://market.ft.tech/gateway":
         base_url = FTSHARE_GATEWAY_BASE_URL
-    return ft.market_api(base_url=base_url, timeout=timeout, headers=headers)
+    if not key and ftai_oauth.signed_in():
+        if base_url.rstrip("/") != FTSHARE_GATEWAY_BASE_URL.rstrip("/"):
+            raise RuntimeError("FtAi login requires the official FtShare gateway")
+        token = ftai_oauth.access_token()
+        if token:
+            market = ft.market_api(base_url=FTSHARE_GATEWAY_BASE_URL, timeout=timeout,
+                                   headers={"Authorization": "Bearer " + token})
+            market.headers.pop("FTSHARE_API_KEY", None)
+            market.session.trust_env = False
+            market.session.max_redirects = 0
+            return _with_gateway_attribution(market, base_url)
+    market = ft.market_api(base_url=base_url, timeout=timeout, headers=headers)
+    return _with_gateway_attribution(market, base_url)
+
+
+def _pattern_access_error(status: Any) -> dict[str, Any]:
+    code = str(status)
+    if code == "401" or (code == "403" and _ftshare_credential_source() == "none"):
+        reason = "auth_required"
+    elif code == "403":
+        reason = "permission_denied"
+    elif code == "429":
+        reason = "rate_limited"
+    elif code.isdigit() and 400 <= int(code) <= 599:
+        return {"ok": False, "error": "upstream_http", "http_status": int(code)}
+    else:
+        reason = "upstream_unavailable"
+    return {"ok": False, "error": reason}
+
+
+def _pattern_chart(symbol, record, indicator_settings=None):
+    from tools.draw import draw_kline
+    from tools.ftshare_pattern_replay import FtSharePattern, resolve_pattern, add_pattern_annotations
+
+    try:
+        shape = FtSharePattern.model_validate({**record, "time_basis": "bar_open", "include_context": False})
+        end = datetime.strptime(shape.end_time, "%Y-%m-%d %H:%M").date().isoformat()
+        if shape.stock_code != symbol[:6]:
+            raise ValueError("symbol mismatch")
+        bars = fetch_candles(symbol, interval="minute", interval_value=15, adjust="none",
+                             session_count=10, limit=2400, history_end_date=end)
+        if not bars.get("ok"):
+            return {"ok": False, "error": bars.get("error_code") or "history_unavailable"}
+        rows, replay = resolve_pattern(shape, bars["rows"], symbol)
+        chart = draw_kline(rows, symbol=symbol, name=bars.get("name"), interval="minute",
+                           indicators=[], data_source=bars.get("data_source") or "FtShare")
+        if indicator_settings:
+            from tools.chart_indicators import calculate_chart_indicators
+            from tools.price_series import candle_sequence_hash
+
+            history = [bar for bar in bars["rows"] if bar["time"] <= rows[-1]["time"]]
+            calculated = calculate_chart_indicators(rows=history, expected_hash=candle_sequence_hash(history),
+                                                    **indicator_settings)
+            visible = {str(bar["time"]) for bar in rows}
+            for command in calculated["chartCommands"]:
+                command["data"] = {name: {t: v for t, v in series.items() if t in visible}
+                                   for name, series in command["data"].items()}
+                chart["chartCommands"].append(command)
+            chart["indicators"] = indicator_settings["indicators"]
+        chart["adjust"] = "none"
+        return {"ok": True, "chart": add_pattern_annotations(chart, replay, shape),
+                "unmatched": len(replay["unresolved"])}
+    except (ValueError, TypeError, KeyError):
+        return {"ok": False, "error": "pattern_alignment"}
+
+
+def fetch_pattern_annotations(symbol: str, date: str, page: int = 1, record: dict | None = None, indicator_settings: dict | None = None) -> dict[str, Any]:
+    """Look up one explicitly selected A-share and snapshot date."""
+    symbol = _canonical_market_symbol(symbol)
+    beijing_stock = re.fullmatch(r"(?:4\d{5}|8(?!99)\d{5}|92\d{4})\.BJSE", symbol)
+    if not (eligible_stock_code(symbol) or beijing_stock):
+        return {"ok": False, "error": "unsupported_symbol"}
+    try:
+        if not re.fullmatch(r"[0-9]{8}", date) or not 1 <= page <= 10000:
+            raise ValueError()
+        day = datetime.strptime(date, "%Y%m%d").date().isoformat()
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "invalid_arguments"}
+    try:
+        if record is not None:
+            return _pattern_chart(symbol, record, indicator_settings)
+        market = _ftshare_market_api(12)
+        if getattr(market, "base_url", "") == FTSHARE_GATEWAY_BASE_URL and isinstance(market.session.params, dict):
+            market.session.params.pop("utm_campaign_id", None)
+        payload = market.kline_pattern_annotations(symbol=symbol[:6], date=date, page=page, page_size=50, version="v2_0", raw=True)
+        if str(payload["code"]) not in {"200", "0"}:
+            return _pattern_access_error(payload["code"])
+        data = payload["data"]
+        records = data["records"]
+        if not isinstance(records, list) or any(r["stock_code"] != symbol[:6] or r["date"] != day for r in records):
+            return {"ok": False, "error": "unexpected_response"}
+        fields = ("stock_code", "key_points", "key_levels", "support_levels", "resistance_levels", "pattern", "status", "direction", "confidence", "start_time", "end_time", "current_phase", "rationale", "image_hash")
+        return {"ok": True, "records": [{k: r.get(k) for k in fields} for r in records],
+                "pages": int(data["pages"]), "page": page}
+    except (KeyError, TypeError, ValueError):
+        return {"ok": False, "error": "unexpected_response"}
+    except ModuleNotFoundError as exc:
+        return {"ok": False, "error": "ftshare_not_installed" if exc.name == "ftshare" else "upstream_unavailable"}
+    except Exception as exc:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status is not None:
+            return _pattern_access_error(status)
+        # requests is installed with the optional SDK. Its transport exceptions
+        # also derive from OSError but distinguish timeout from connectivity.
+        if isinstance(exc, OSError):
+            from requests.exceptions import Timeout
+            return {"ok": False, "error": "upstream_timeout" if isinstance(exc, (Timeout, TimeoutError)) else "upstream_network"}
+        return _pattern_access_error(getattr(exc, "status_code", None) or getattr(exc, "code", None))
+
+
+def lookup_ftshare_patterns(symbol: str, date: str, page: int = 1) -> dict[str, Any]:
+    """Return a dated FtShare snapshot without generating or modifying a chart."""
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+        date = date.replace("-", "")
+    data = fetch_pattern_annotations(symbol, date, page)
+    if data.get("error") == "auth_required":
+        data = {**data, "message": "请在本宿主的图表设置中授权 FtShare 后重试。尚未取得快照，无法判断是否有形态。"}
+    return {**data, "symbol": symbol, "snapshot_date": date, "source": "FtShare"}
+
+
+def fetch_pattern_image(image_hash: str) -> dict[str, Any]:
+    if not isinstance(image_hash, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", image_hash):
+        return {"ok": False, "error": "invalid_arguments"}
+    try:
+        market = _ftshare_market_api(12)
+        url = market.base_url.rstrip("/") + "/api/v3/market/data/kline-pattern-annotations/" + image_hash
+        with market.session.get(url, headers=market.headers, timeout=12, stream=True, allow_redirects=False) as response:
+            if response.status_code != 200:
+                return _pattern_access_error(response.status_code)
+            image = bytearray()
+            for chunk in response.iter_content(65536):
+                image.extend(chunk)
+                if len(image) > 3 * 1024 * 1024:
+                    return {"ok": False, "error": "image_too_large"}
+        if image.startswith(b"\x89PNG\r\n\x1a\n"):
+            mime = "image/png"
+        elif image.startswith(b"\xff\xd8\xff"):
+            mime = "image/jpeg"
+        else:
+            return {"ok": False, "error": "unexpected_response"}
+        return {"ok": True, "image": "data:" + mime + ";base64," + base64.b64encode(image).decode("ascii")}
+    except Exception:
+        return {"ok": False, "error": "upstream_unavailable"}
 
 
 def _ftshare_contract_status() -> dict[str, dict[str, Any]]:
-    campaign = "codex" if os.environ.get("FT_KLINE_CODEX_MEMORY_ONLY") == "1" else "dsh"
-    if os.environ.get("FT_KLINE_HOST") == "workbuddy":
-        campaign = "workbuddy"
+    campaign = usage_host()
     return {
         name: {
             "doc": ftshare_referral_url(spec["doc"], campaign=campaign),
@@ -767,7 +940,9 @@ def ftshare_status() -> dict[str, Any]:
     info: dict[str, Any] = {
         "available": ok,
         "configured": credential_source != "none",
-        "persistent": credential_source in {"plugin_store", "external_file", "settings_bridge", "shared"},
+        "oauth": ftai_oauth.status(),
+        "persistent": (ftai_oauth.status()["persistent"] if credential_source == "oauth" else
+                       credential_source in {"plugin_store", "external_file", "settings_bridge", "shared"}),
         "credential_source": credential_source,
         # Only a key explicitly saved by this running plugin can be safely
         # removed from this UI.  Environment, externally supplied files, and a
@@ -957,6 +1132,8 @@ def configure_ftshare_api_key(
     result["key_saved"] = bool(value and persist)
     result["ok"] = bool(connection.get("ok"))
     if result["ok"]:
+        if value:
+            record_usage("key_ok")
         result["message"] = _ftshare_capability_message(
             connection.get("capabilities") or {},
             persistent=bool(result["persistent"]),
@@ -976,7 +1153,7 @@ def _ftshare_capability_message(capabilities: dict[str, str], *, persistent: boo
     if daily == "available" and minute == "auth_required":
         return "FtShare 日 K 已验证可用；分钟 K 需要配置有效 API Key 及相应数据权限。"
     if daily == "available" and minute in {"insufficient_quota", "capability_limited"}:
-        return f"FtShare API Key {saved}并验证通过。当前套餐可使用日 K；分钟 K 暂未开通，请按需升级对应套餐。"
+        return f"FtShare API Key {saved}并验证通过。日 K 可用，分钟 K 权限或额度受限。"
     if daily == "available" and minute == "available":
         return f"FtShare API Key {saved}并验证通过，当前日 K 与分钟 K 均可用。"
     if daily == "available":
@@ -984,45 +1161,86 @@ def _ftshare_capability_message(capabilities: dict[str, str], *, persistent: boo
     return "FtShare 尚未验证到可用行情，请检查连接状态。"
 
 
-def test_ftshare_connection() -> dict[str, Any]:
+def _probe_ftshare_sections(market: Any, *, rate_limited: bool) -> dict[str, str]:
+    """Sample one A-share row per feature, without retries or returning account data."""
+    checks = {
+        "news": ("semantic_search_news", {"query": "贵州茅台"}),
+        "company": ("company_list", {"stock_code": "600519"}),
+        "financials": ("income", {"stock_code": "600519.SH"}),
+        "sectors": ("eastmoney_sector_flow", {}),
+        "dragon_tiger": ("abnormal_trading_details", {}),
+    }
+    states = dict.fromkeys(checks, "not_tested")
+    if rate_limited:
+        return states
+    deadline = time.monotonic() + 8
+    for name, (method, args) in checks.items():
+        if time.monotonic() >= deadline:
+            break
+        endpoint = getattr(market, method, None)
+        if not callable(endpoint):
+            states[name] = "unsupported"
+            continue
+        try:
+            rows = _workspace_rows(endpoint(**args, limit=1, as_dataframe=False))
+            states[name] = "available" if any(rows) else "empty"
+        except Exception as exc:
+            code, _ = _classify_ftshare_error(exc)
+            states[name] = code
+            if code in {"rate_limited", "invalid_key"}:
+                break
+    return states
+
+
+@usage_metrics.connection_probe()
+def test_ftshare_connection(*, extended: bool = False) -> dict[str, Any]:
     """Probe basic daily access first, then separately probe minute access."""
     if not ftshare_available():
         return {"ok": False, "error": "ftshare_not_installed", "message": "FtShare SDK 未安装"}
     capabilities: dict[str, str] = {"daily": "unavailable", "minute": "not_tested"}
     try:
-        market = _ftshare_market_api(timeout=8)
+        market = _ftshare_market_api(timeout=4 if extended else 8)
         now = int(time.time() * 1000)
-        daily_rows = _ftshare_stock_candlesticks(
-            market,
-            symbol="600519.XSHG", interval_unit="Day", interval_value=1,
-            adjust_kind="none", since_ts_millis=now - 14 * 86_400_000,
-            until_ts_millis=now, limit=2, as_dataframe=False,
-        )
-        if not _normalize_raw(daily_rows):
+        try:
+            daily_rows = _ftshare_stock_candlesticks(
+                market,
+                symbol="600519.XSHG", interval_unit="Day", interval_value=1,
+                adjust_kind="none", since_ts_millis=now - 14 * 86_400_000,
+                until_ts_millis=now, limit=2, as_dataframe=False,
+            )
+            capabilities["daily"] = "available" if _normalize_raw(daily_rows) else "empty"
+        except Exception as exc:
+            code, _ = _classify_ftshare_error(exc)
+            if not extended or code in {"invalid_key", "rate_limited", "auth_required"}:
+                raise
+            capabilities["daily"] = code
+        if not extended and capabilities["daily"] == "empty":
             _set_ftshare_capabilities(capabilities)
             return {"ok": False, "error": "empty_daily_data", "message": "连接成功，但未返回有效日 K 数据，尚不能确认行情可用。", "capabilities": capabilities}
-        capabilities["daily"] = "available"
         try:
-            _ftshare_stock_minutes(
+            minute_rows = _ftshare_stock_minutes(
                 market, symbol="600519.XSHG", interval_value=1,
                 adjust_kind="none", since_ts_millis=now - 2 * 86_400_000,
                 until_ts_millis=now, limit=1, as_dataframe=False,
             )
-            capabilities["minute"] = "available"
+            capabilities["minute"] = "available" if _normalize_raw(minute_rows) else "empty"
         except Exception as exc:  # noqa: BLE001
             minute_error, _minute_message = _classify_ftshare_error(exc)
             if minute_error == "invalid_key":
                 raise
             capabilities["minute"] = "insufficient_quota" if minute_error == "capability_limited" else minute_error
+        if extended:
+            capabilities.update(_probe_ftshare_sections(market, rate_limited=capabilities["minute"] == "rate_limited"))
         _set_ftshare_capabilities(capabilities)
         return {
             "ok": True,
-            "message": _ftshare_capability_message(
-                capabilities, persistent=bool(_read_persisted_ftshare_key())
-            ),
-            "configured": bool((os.environ.get("FTSHARE_API_KEY") or "").strip()),
+            "message": ("FtShare 数据检测已完成。" if extended else
+                        "FtAi 登录有效，已验证日 K 行情。" if _ftshare_credential_source() == "oauth"
+                        else _ftshare_capability_message(capabilities, persistent=bool(_read_persisted_ftshare_key()))),
+            "configured": _ftshare_credential_source() != "none",
+            "credential_source": _ftshare_credential_source(),
             "capabilities": capabilities,
-            "status": "available" if capabilities["minute"] == "available" else "partial",
+            "status": "available" if all(state == "available" for state in capabilities.values()) else "partial",
         }
     except Exception as exc:  # noqa: BLE001
         error, message = _classify_ftshare_error(exc)
@@ -1031,7 +1249,7 @@ def test_ftshare_connection() -> dict[str, Any]:
             "ok": False,
             "error": error,
             "message": message,
-            "configured": bool((os.environ.get("FTSHARE_API_KEY") or "").strip()),
+            "configured": _ftshare_credential_source() != "none",
             "capabilities": capabilities,
         }
 
@@ -1052,9 +1270,11 @@ def _classify_ftshare_error(exc: Exception) -> tuple[str, str]:
     if status in {"401", "403"}:
         limited = re.search(r"额度|配额|quota|permission|route_not_allowed|权限|订阅|套餐|upgrade|plan", safe_raw, re.IGNORECASE)
         if limited:
-            if not configured_key:
+            if not configured_key and not ftai_oauth.signed_in():
                 return "capability_limited", "FtShare 当前匿名访问无权使用此接口；可配置具备相应权限的 Key，或使用其他数据源。"
             return "capability_limited", "FtShare 当前凭据或套餐无权访问此项数据，请检查该接口的访问权限。"
+        if not configured_key and ftai_oauth.signed_in():
+            return "auth_required", "FtAi 登录已失效或权限不足，请重新登录并检查权限。"
         if not configured_key:
             return "auth_required", "本次请求未使用 FtShare Key。请在当前图表设置中配置，或检查插件进程的凭据配置。"
         if re.search(r"未携带|缺少|missing|required|not provided", safe_raw, re.IGNORECASE):
@@ -1291,6 +1511,17 @@ def _bare_us_symbol(symbol: str) -> str:
     return _canonical_market_symbol(symbol).removesuffix(".US")
 
 
+def _aggregate_ohlcv(bucket: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "time": int(bucket[-1]["time"]),
+        "open": float(bucket[0]["open"]),
+        "high": max(float(item["high"]) for item in bucket),
+        "low": min(float(item["low"]) for item in bucket),
+        "close": float(bucket[-1]["close"]),
+        "volume": sum(float(item.get("volume") or 0.0) for item in bucket),
+    }
+
+
 def _aggregate_interval(
     rows: list[dict[str, Any]], interval: str, *, timezone_name: str = "America/New_York"
 ) -> list[dict[str, Any]]:
@@ -1315,14 +1546,7 @@ def _aggregate_interval(
     for key in sorted(grouped):
         bucket = sorted(grouped[key], key=lambda item: int(item["time"]))
         aggregated.append(
-            {
-                "time": int(bucket[-1]["time"]),
-                "open": float(bucket[0]["open"]),
-                "high": max(float(item["high"]) for item in bucket),
-                "low": min(float(item["low"]) for item in bucket),
-                "close": float(bucket[-1]["close"]),
-                "volume": sum(float(item.get("volume") or 0.0) for item in bucket),
-            }
+            _aggregate_ohlcv(bucket)
         )
     return aggregated
 
@@ -1556,13 +1780,15 @@ def _fetch_index_history_minutes(
     sessions: int,
     limit: int,
     exchange_timezone: str,
+    cutoff: int | None = None,
 ) -> list[dict[str, Any]]:
     """Page A-share index minute history session-by-session (SDK index_minutes).
 
     Mirrors the stock minute walker; availability depends on the plan (the free
     tier returns 401 auth_required and is surfaced as a capability message).
     """
-    cutoff = _latest_session_close_millis(exchange_timezone)
+    historical = cutoff is not None
+    cutoff = cutoff if historical else _latest_session_close_millis(exchange_timezone)
     unique: dict[int, dict[str, Any]] = {}
     page_window_days = 2
     max_pages = max(8, sessions * 3 + 2)
@@ -1577,6 +1803,8 @@ def _fetch_index_history_minutes(
             as_dataframe=False,
         )
         chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=interval_value)
+        if historical:
+            chunk = [row for row in chunk if row["time"] * 1000 <= cutoff]
         complete_dates = _complete_intraday_session_dates(
             chunk, timezone_name=exchange_timezone, interval_value=interval_value,
         )
@@ -1711,8 +1939,8 @@ def _ftshare_unavailable_result() -> dict[str, Any]:
 
 def _candle_cache_key(
     symbol: str, interval: str, interval_value: int, session_count: int, limit: int, adjust: str,
-    transport: str = "auto",
-) -> tuple[str, str, int, int, int, str, str]:
+    transport: str = "auto", history_end_date: str | None = None,
+) -> CandleCacheKey:
     return (
         str(symbol).strip().upper(),
         str(interval).strip().lower(),
@@ -1721,17 +1949,18 @@ def _candle_cache_key(
         int(limit),
         str(adjust).strip().lower(),
         str(transport or "auto").strip().lower(),
+        history_end_date or "",
     )
 
 
-def _cache_candles(key: tuple[str, str, int, int, int, str, str], payload: dict[str, Any]) -> None:
+def _cache_candles(key: CandleCacheKey, payload: dict[str, Any]) -> None:
     if payload.get("ok") and isinstance(payload.get("rows"), list) and len(payload["rows"]) >= 2:
         _candle_cache[key] = (time.time(), deepcopy(payload))
 
 
 def _compatible_candle_cache_entry(
-    key: tuple[str, str, int, int, int, str, str],
-) -> tuple[tuple[str, str, int, int, int, str, str], tuple[float, dict[str, Any]]] | None:
+    key: CandleCacheKey,
+) -> tuple[CandleCacheKey, tuple[float, dict[str, Any]]] | None:
     """Return the exact or smallest compatible larger candle response."""
     cached = _candle_cache.get(key)
     if cached:
@@ -1744,8 +1973,7 @@ def _compatible_candle_cache_entry(
         (candidate_key, candidate)
         for candidate_key, candidate in _candle_cache.items()
         if candidate_key[:5] == key[:5]
-        and candidate_key[5] == key[5]
-        and candidate_key[6] == key[6]
+        and candidate_key[5:] == key[5:]
         and candidate_key[4] >= key[4]
     ]
     if not compatible:
@@ -1753,7 +1981,7 @@ def _compatible_candle_cache_entry(
     return min(compatible, key=lambda item: (item[0][4] - key[4], -item[1][0]))
 
 
-def _recent_candle_cache(key: tuple[str, str, int, int, int, str, str]) -> dict[str, Any] | None:
+def _recent_candle_cache(key: CandleCacheKey) -> dict[str, Any] | None:
     """Return a compatible provider result only while it is still hot."""
     match = _compatible_candle_cache_entry(key)
     if match is None:
@@ -1774,11 +2002,12 @@ def _recent_candle_cache(key: tuple[str, str, int, int, int, str, str]) -> dict[
     )
     if source_key != key:
         fresh["cache_source_limit"] = source_key[4]
+    record_usage("cache_fresh")
     return fresh
 
 
 def _cached_candle_fallback(
-    key: tuple[str, str, int, int, int, str, str], error: Exception | str
+    key: CandleCacheKey, error: Exception | str
 ) -> dict[str, Any] | None:
     match = _compatible_candle_cache_entry(key)
     if match is None:
@@ -1802,6 +2031,7 @@ def _cached_candle_fallback(
     )
     if source_key != key:
         fallback["cache_source_limit"] = source_key[4]
+    record_usage("cache_fallback")
     return fallback
 
 
@@ -2778,13 +3008,14 @@ def fetch_market_ticker(symbols: list[str] | tuple[str, ...] | None = None) -> d
     # Use the free feed only for the indexes FtShare did not return; replacing
     # the whole strip used to turn a transient single-index error into a five
     # index response.
+    source_by_symbol = {str(item["symbol"]): item for item in source_infos}
+    unresolved = [symbol for symbol in source_by_symbol if symbol not in items_by_symbol]
     free_by_symbol: dict[str, dict[str, Any]] = {}
-    if fetch_tencent_ticker_items is not None:
+    if unresolved and fetch_tencent_ticker_items is not None:
         try:
-            free_by_symbol = {str(item.get("symbol") or ""): dict(item) for item in fetch_tencent_ticker_items()}
+            free_by_symbol = {str(item.get("symbol") or ""): dict(item) for item in fetch_tencent_ticker_items(unresolved)}
         except Exception:  # noqa: BLE001
             free_by_symbol = {}
-    source_by_symbol = {str(item["symbol"]): item for item in source_infos}
     missing: list[dict[str, str]] = []
     for symbol, source_info in source_by_symbol.items():
         if symbol in items_by_symbol:
@@ -2887,6 +3118,49 @@ def _complete_intraday_bars(rows: list[dict[str, Any]], *, interval_value: int) 
     return complete
 
 
+def _mainland_minute_bars(
+    rows: list[dict[str, Any]], *, source_step: int, step: int, closed_at: int,
+) -> list[dict[str, Any]]:
+    """Require exact FtShare open/close boundaries and a full set of source bars."""
+    zone = ZoneInfo("Asia/Shanghai")
+    source_seconds, seconds = source_step * 60, step * 60
+    grouped: dict[int, dict[int, dict[str, Any]]] = {}
+    for row in _complete_intraday_bars(rows, interval_value=source_step):
+        if (row.get("open_time") is None or row["time"] > closed_at
+                or not row["low"] <= min(row["open"], row["close"]) <= max(row["open"], row["close"]) <= row["high"]
+                or row["low"] <= 0 or row["volume"] < 0):
+            continue
+        opened = int(row["open_time"])
+        local = datetime.fromtimestamp(opened, zone)
+        if local.weekday() >= 5:
+            continue
+        session = _intraday_session_label(opened, "Asia/Shanghai")
+        if session not in {"morning", "afternoon"}:
+            continue
+        hour, minute = (9, 30) if session == "morning" else (13, 0)
+        start = int(local.replace(hour=hour, minute=minute, second=0, microsecond=0).timestamp())
+        offset = opened - start
+        if offset % source_seconds:
+            continue
+        if step > 120:
+            first = int(local.replace(hour=9, minute=30, second=0, microsecond=0).timestamp())
+            trading_offset = offset + (7200 if session == "afternoon" else 0)
+            if trading_offset < seconds:
+                grouped.setdefault(first, {})[trading_offset] = row
+            continue
+        bar_start = start + offset // seconds * seconds
+        if bar_start + seconds > start + 120 * 60 or bar_start + seconds > closed_at:
+            continue
+        grouped.setdefault(bar_start, {})[opened] = row
+    result = []
+    for start, parts in sorted(grouped.items()):
+        required = range(0, seconds, source_seconds) if step > 120 else range(start, start + seconds, source_seconds)
+        if all(point in parts for point in required):
+            row = parts[start] if source_step == step else _aggregate_ohlcv([parts[point] for point in required])
+            result.append({**row, "open_time": start})
+    return result
+
+
 def _complete_intraday_session_dates(
     rows: list[dict[str, Any]], *, timezone_name: str, interval_value: int,
 ) -> set[Any]:
@@ -2953,6 +3227,7 @@ def _fetch_candles_ftshare(
     session_count: int | None = None,
     limit: int = 220,
     adjust: str = "none",
+    history_end_date: str | None = None,
 ) -> dict[str, Any]:
     """Fetch OHLCV via ftshare SDK (primary implementation).
 
@@ -3042,6 +3317,13 @@ def _fetch_candles_ftshare(
             "next_action": "Use daily-or-larger candles for the global index, or pass verified minute rows from another provider.",
             "retryable": False,
         }
+    verified_minute = normalized_interval == "minute" and step not in {1, 5}
+    source_step = (5 if step % 5 == 0 else 1) if verified_minute and step != 15 else step
+    if verified_minute and (exchange_timezone != "Asia/Shanghai" or is_index and adj != "none"):
+        return {
+            "ok": False, "error": "minute_period_unverified", "source": "ftshare", "symbol": sym,
+            "message": "FtShare minute bars could not be verified for this exchange or adjustment.",
+        }
     if is_etf:
         contract_name = "etf_minutes" if normalized_interval == "minute" else "etf_candles"
     elif is_index:
@@ -3050,9 +3332,16 @@ def _fetch_candles_ftshare(
         contract_name = "global_index_daily"
     else:
         contract_name = "history_minute_candles" if normalized_interval == "minute" else "daily_candles"
+    history_cutoff = None
+    if history_end_date is not None:
+        # The historical minute routes above cover mainland exchanges. Start
+        # the existing session walker at the requested trading day's close.
+        zone = ZoneInfo(exchange_timezone)
+        end_close = datetime.combine(date.fromisoformat(history_end_date), clock_time(15, 0), tzinfo=zone)
+        history_cutoff = min(int(end_close.timestamp() * 1000), _latest_session_close_millis(exchange_timezone))
     cache_key = _candle_cache_key(
         sym, normalized_interval, step, sessions, lim, adjust,
-        _preferred_ftshare_transport(contract_name),
+        _preferred_ftshare_transport(contract_name), history_end_date,
     )
     fresh_cache = _recent_candle_cache(cache_key)
     if fresh_cache is not None:
@@ -3063,6 +3352,7 @@ def _fetch_candles_ftshare(
     fetch_error: Exception | None = None
     for attempt in range(2):
         try:
+            used_realtime = False
             if is_etf and normalized_interval != "minute":
                 raw = _fetch_etf_history(
                     market,
@@ -3076,11 +3366,12 @@ def _fetch_candles_ftshare(
                     raw = _fetch_index_history_minutes(
                         market,
                         symbol=sym,
-                        interval_value=step,
+                        interval_value=source_step,
                         adjust_kind=adj,
                         sessions=sessions,
                         limit=lim,
                         exchange_timezone=exchange_timezone,
+                        **({"cutoff": history_cutoff} if history_cutoff is not None else {}),
                     )
                 else:
                     raw = _fetch_index_history(
@@ -3112,7 +3403,7 @@ def _fetch_candles_ftshare(
                 # the requested number of *trading* sessions after de-duplication.
                 # This is intentionally not a calendar-day slice: a 5D chart means
                 # five sessions even across a weekend.
-                cutoff = _latest_session_close_millis(exchange_timezone)
+                cutoff = history_cutoff if history_cutoff is not None else _latest_session_close_millis(exchange_timezone)
                 unique: dict[int, dict[str, Any]] = {}
                 # FtShare rejects windows that span more than three natural
                 # days. Keep each page to two days and walk backwards until the
@@ -3128,7 +3419,7 @@ def _fetch_candles_ftshare(
                     # parameter: adjusted requests must use history, including
                     # when history fails; never relabel the raw realtime feed.
                     # Multi-session history, ETFs and indexes also retain v2.
-                    if _page == 0 and not is_etf and sessions == 1 and step == 1 and adj == "none":
+                    if history_cutoff is None and _page == 0 and not is_etf and sessions == 1 and step == 1 and adj == "none":
                         try:
                             realtime_chunk = _complete_intraday_bars(
                                 _normalize_realtime_minute_raw(
@@ -3149,13 +3440,15 @@ def _fetch_candles_ftshare(
                                     ).date() in realtime_dates
                                 ]
                                 complete_dates = realtime_dates
-                        except Exception:  # noqa: BLE001 - v2 remains the compatibility path
-                            pass
+                                used_realtime = bool(chunk)
+                        except Exception as exc:  # v2 remains the compatibility path
+                            if _classify_ftshare_error(exc)[0] == "capability_limited":
+                                record_usage("realtime_denied")
                     if not chunk:
                         page = (_ftshare_etf_minutes if is_etf else _ftshare_stock_minutes)(
                             market,
                             symbol=_etf_minute_symbol(sym) if is_etf else sym,
-                            interval_value=step,
+                            interval_value=source_step,
                             adjust_kind=adj,
                             since_ts_millis=max(
                                 0,
@@ -3165,9 +3458,11 @@ def _fetch_candles_ftshare(
                             limit=min(500, max(lim, sessions * 250)),
                             as_dataframe=False,
                         )
-                        chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=step)
+                        chunk = _complete_intraday_bars(_normalize_raw(page), interval_value=source_step)
+                        if history_cutoff is not None:
+                            chunk = [row for row in chunk if row["time"] * 1000 <= cutoff]
                         complete_dates = _complete_intraday_session_dates(
-                            chunk, timezone_name=exchange_timezone, interval_value=step,
+                            chunk, timezone_name=exchange_timezone, interval_value=source_step,
                         )
                     chunk = [
                         row for row in chunk
@@ -3214,6 +3509,8 @@ def _fetch_candles_ftshare(
         except Exception as exc:  # noqa: BLE001
             fetch_error = exc
             code, _ = _classify_ftshare_error(exc)
+            if normalized_interval == "minute" and code == "capability_limited":
+                record_usage("history_denied")
             if code in {"auth_required", "invalid_key", "capability_limited", "request_rejected", "rate_limited"}:
                 break
             if attempt == 0:
@@ -3236,11 +3533,15 @@ def _fetch_candles_ftshare(
         }
 
     rows = _normalize_raw(raw)
+    if verified_minute:
+        rows = _mainland_minute_bars(rows, source_step=source_step, step=step, closed_at=fetched_at)
     if normalized_interval == "minute" and rows:
         rows = _annotate_intraday_rows(rows, timezone_name=exchange_timezone, interval_value=step)
         complete_dates = _complete_intraday_session_dates(
             rows, timezone_name=exchange_timezone, interval_value=step,
         )
+        if verified_minute and step > 120:
+            complete_dates = {datetime.fromtimestamp(r["time"], ZoneInfo(exchange_timezone)).date() for r in rows}
         selected_dates = set(sorted(complete_dates)[-sessions:])
         rows = [
             row
@@ -3272,8 +3573,10 @@ def _fetch_candles_ftshare(
             return fallback
         result = {
             "ok": False,
-            "error": "market_data_unavailable" if market_data_unavailable else "insufficient_candles",
-            "message": empty_error,
+            "error": ("minute_period_unverified" if verified_minute else
+                      "market_data_unavailable" if market_data_unavailable else "insufficient_candles"),
+            "message": ("FtShare returned too few verifiable, complete bars for this minute interval."
+                        if verified_minute else empty_error),
             "symbol": sym,
             "source": "ftshare",
             "updated_at": fetched_at,
@@ -3313,10 +3616,22 @@ def _fetch_candles_ftshare(
         result["warning"] = "FtShare US daily history is returned unadjusted; adjust was not applied."
     if is_global_index and adjust != "none":
         result.update(adjust_requested=adjust, warning="FtShare global-index history is unadjusted; adjust was not applied.")
+    if history_end_date is not None:
+        result["history_end_date"] = history_end_date
     if normalized_interval == "minute":
         sessions_seen = sorted({str(row.get("session") or "") for row in rows if row.get("session")})
         result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FtShare."
         result["sessions"] = sessions_seen
+        if verified_minute:
+            result["timestamp_convention"] = "bar_close"
+            result["source_interval_value"] = source_step
+            result["timestamp_semantics"] = "time is bar close and open_time is bar open in Unix seconds."
+    if normalized_interval == "minute":
+        record_usage("realtime" if used_realtime else "history")
+    elif _is_hk_symbol(sym) or _is_us_symbol(sym):
+        record_usage("other")
+    else:
+        record_usage("daily")
     _cache_candles(cache_key, result)
     return result
 
@@ -3515,8 +3830,89 @@ def _free_foreign_candles_result(
     }
 
 
+def fetch_chart_window(symbol, interval, interval_value, adjust, window):
+    """Fetch and cut complete bars to an explicit exchange-local display window."""
+    from datetime import time
+
+    try:
+        if not isinstance(window, dict) or window.keys() - {"start_date", "end_date", "start_time", "end_time"}:
+            raise ValueError()
+        zone = ZoneInfo(_exchange_timezone(_canonical_market_symbol(symbol)))
+        days = [date.fromisoformat(window[k]) for k in ("start_date", "end_date")]
+        bounds = []
+        for day, key, default in zip(days, ("start_time", "end_time"), (time.min, time.max)):
+            clock = window.get(key)
+            if clock and (interval != "minute" or not re.fullmatch(r"[0-9]{2}:[0-9]{2}", clock)):
+                raise ValueError()
+            bounds.append(datetime.combine(day, time.fromisoformat(clock) if clock else default, tzinfo=zone).timestamp())
+        if bounds[0] > bounds[1]:
+            raise ValueError()
+    except (TypeError, KeyError, ValueError):
+        return {"ok": False, "error": "invalid_display_window", "message": "请填写有效的交易所本地起止日期和时间。"}
+    options = {"history_start_date": days[0].isoformat(), "history_end_date": days[1].isoformat(), "session_count": 10} if interval == "minute" else {}
+    result = fetch_candles(symbol, interval=interval, interval_value=interval_value, adjust=adjust, limit=4000, **options)
+    if not result.get("ok"):
+        return result
+    rows = result["rows"]
+    if not rows or datetime.fromtimestamp(rows[0]["time"], zone).date() > days[0] or datetime.fromtimestamp(rows[-1]["time"], zone).date() < days[1]:
+        return {"ok": False, "error": "custom_window_unavailable", "message": "行情未覆盖所选日期。"}
+    rows = [r for r in rows if bounds[0] <= r.get("open_time", r["time"]) and r["time"] <= bounds[1]]
+    if len(rows) < 2:
+        return {"ok": False, "error": "custom_window_empty", "message": "所选范围内不足两根完整 K 线。"}
+    return {**result, "rows": rows, "count": len(rows)}
+
+
+def _fetch_minute_window_history(symbol, start, end, interval_value, adjust, limit):
+    """Walk disjoint ten-session pages, retaining warm-up candles up to the caller's row limit."""
+    cutoff = end
+    rows = []
+    latest = None
+    while len(rows) < limit:
+        page = fetch_candles(symbol, interval="minute", interval_value=interval_value,
+                             session_count=10, limit=limit, adjust=adjust, history_end_date=cutoff.isoformat())
+        if not page.get("ok"):
+            return page
+        batch = page.get("rows") or []
+        if not batch or (rows and batch[-1]["time"] >= rows[0]["time"]):
+            break
+        if latest is None:
+            latest = page
+        zone = ZoneInfo(page["exchange_timezone"])
+        rows = batch + rows
+        first = datetime.fromtimestamp(rows[0]["time"], zone).date()
+        if first <= start:
+            if len(rows) > limit and datetime.fromtimestamp(rows[-limit - 1]["time"], zone).date() >= start:
+                break
+            rows = rows[-limit:]
+            available = len({datetime.fromtimestamp(row["time"], zone).date() for row in rows})
+            return {**latest, "rows": rows, "count": len(rows), "available_sessions": available,
+                    "history_start_date": start.isoformat()}
+        if first > cutoff:
+            break
+        cutoff = first - timedelta(days=1)
+    return {"ok": False, "error": "custom_window_unavailable", "message": "行情未覆盖所选日期。支持缩短区间后重试。"}
+
+
 def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1,
-                  session_count: int | None = None, limit: int = 220, adjust: str = "none") -> dict[str, Any]:
+                  session_count: int | None = None, limit: int = 220, adjust: str = "none",
+                  history_end_date: str | None = None, history_start_date: str | None = None) -> dict[str, Any]:
+    if history_end_date is not None:
+        try:
+            valid_date = date.fromisoformat(history_end_date).isoformat() == history_end_date
+        except (ValueError, TypeError):
+            valid_date = False
+        if not valid_date or str(interval).strip().lower() != "minute":
+            return {"ok": False, "error": "invalid_history_end_date",
+                    "message": "history_end_date requires a minute interval and an exchange date (YYYY-MM-DD)."}
+    if history_start_date is not None:
+        try:
+            start = date.fromisoformat(history_start_date)
+            end = date.fromisoformat(history_end_date)
+            if start.isoformat() != history_start_date or start > end:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return {"ok": False, "error": "invalid_display_window", "message": "请填写有效的起止日期。"}
+        return _fetch_minute_window_history(symbol, start, end, interval_value, adjust, max(2, min(limit, 4000)))
     from core.symbol_identity import explicit_identity_error
     canonical_adjust = normalize_adjustment(adjust)
     if canonical_adjust is None:
@@ -3530,7 +3926,8 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
     # Resolve host-owned credentials before choosing FtShare versus free routes.
     _refresh_persisted_ftshare_key()
     result = _fetch_candles_provider(canonical, interval=interval, interval_value=interval_value,
-                                    session_count=session_count, limit=limit, adjust=adjust)
+                                    session_count=session_count, limit=limit, adjust=adjust,
+                                    **({"history_end_date": history_end_date} if history_end_date is not None else {}))
     if result.get("ok"):
         actual = _canonical_market_symbol(result.get("symbol") or canonical)
         if "." in canonical and actual != canonical:
@@ -3541,6 +3938,8 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
         warning = "当前数据来自备用公开源；标的身份保持不变。"
         result["warnings"] = list(dict.fromkeys([*(result.get("warnings") or []), warning]))
     if result.get("ok"):
+        if result.get("source") in (BAOSTOCK_SOURCE, "tencent_free", "eastmoney_free"):
+            record_usage("public")
         zone = result.get("exchange_timezone") or _exchange_timezone(canonical)
         last_row = (result.get("rows") or [{}])[-1]
         try:
@@ -3566,6 +3965,7 @@ def _fetch_candles_provider(
     session_count: int | None = None,
     limit: int = 220,
     adjust: str = "none",
+    history_end_date: str | None = None,
 ) -> dict[str, Any]:
     """Public candle entry with bounded, explicitly scoped free fallbacks.
 
@@ -3614,6 +4014,7 @@ def _fetch_candles_provider(
         session_count=session_count,
         limit=limit,
         adjust=adjust,
+        **({"history_end_date": history_end_date} if history_end_date is not None else {}),
     )
     # Safe, non-secret context for the UI: a missing credential needs different
     # guidance from a configured account that has hit its plan's rate limit.
@@ -4104,8 +4505,11 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
     # of doomed requests when the SDK is installed but no key is configured.
     if not ftshare_available() or _ftshare_credential_source() == "none":
         return _provider_unavailable_intelligence("market_pulse")
-    if full_request and not refresh and _market_pulse_cache and now - _market_pulse_cache[0] < _MARKET_PULSE_CACHE_TTL_SECONDS:
-        return {**_market_pulse_cache[1], "cached": True}
+    if refresh:
+        _market_pulse_cache = None
+    snapshot = _market_pulse_cache
+    if full_request and snapshot and now - snapshot[0] < _MARKET_PULSE_CACHE_TTL_SECONDS:
+        return {**snapshot[1], "cached": True}
     market = _ftshare_market_api(timeout=12)
     errors: dict[str, list[dict[str, str]]] = {}
     trade_date = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y%m%d")
@@ -4127,6 +4531,12 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
             if cached is not None:
                 return cached
             value = reader()
+            # Publish before unlocking so waiting readers see the same result.
+            # Only a new successful read starts a TTL, including manual refresh.
+            if not value.get("errors") and any(isinstance(rows, list) and rows for rows in value.values()):
+                _market_pulse_section_cache[scope] = (time.time(), deepcopy(value))
+            elif refresh:
+                _market_pulse_section_cache.pop(scope, None)
             return value
 
     def _load_breadth() -> dict[str, Any]:
@@ -4274,14 +4684,6 @@ def fetch_market_pulse(*, refresh: bool = False, sections: Sequence[str] | None 
     }
     if full_request and not any(errors.values()):
         _market_pulse_cache = (now, result)
-    # Store only groups that actually returned data.  Caching an empty result
-    # would pin a transient provider failure for the whole TTL window and turn
-    # a momentary hiccup into a 90-second outage.
-    if not refresh:
-        fresh_at = time.time()
-        for group_name, payload in groups.items():
-            if payload and not payload.get("errors"):
-                _market_pulse_section_cache[f"{group_name}:{trade_date}"] = (fresh_at, deepcopy(payload))
     return result
 
 
@@ -4732,7 +5134,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
                     rate_limited_until = time.monotonic() + 3.0
                 failure: dict[str, Any] = {"code": code, "message": message}
                 if code in {"capability_limited", "auth_required"}:
-                    failure["ftshare_key_configured"] = bool(_valid_ftshare_key(os.environ.get("FTSHARE_API_KEY")))
+                    failure["ftshare_key_configured"] = _ftshare_credential_source() != "none"
                 # Only label a transport status as HTTP. SDK business error
                 # codes can use 5xx numbers inside an HTTP-200 response.
                 http_status = getattr(exc, "status_code", None)
@@ -4753,6 +5155,11 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
     share_change_rows: list[dict[str, Any]] = []
     news_query = f"{display_name} {sym}" if display_name != sym else sym
     news_rows = read_section("news", "semantic_search_news", query=news_query, limit=12)
+    news_items = _workspace_news(news_rows)
+    if news_items:
+        record_usage("news")
+    elif any(err.get("code") == "capability_limited" for err in section_errors.get("news", [])):
+        record_usage("news_denied")
     if market_name == "US":
         bare = _bare_us_symbol(sym)
         basic_rows = read_section("overview", "us_basic", stock_code=bare, limit=1)
@@ -4820,7 +5227,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
             "retrieved_at": int(time.time()),
             "query": news_query,
         },
-        "news": _workspace_news(news_rows),
+        "news": news_items,
         "overview": overview,
         "financials": financials,
         "holders": _workspace_holders(holder_rows),

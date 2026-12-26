@@ -20,6 +20,7 @@ from typing import Annotated, Any, Literal
 os.environ.setdefault("FT_KLINE_CODEX_MEMORY_ONLY", "1")
 
 from mcp import types
+from core.usage_metrics import record as record_usage, track_tool
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 from pydantic import BaseModel, ConfigDict
@@ -38,9 +39,11 @@ from core.adjustment import ADJUSTMENT_DESCRIPTION, normalize_adjustment
 from core.calc import DEFAULT_ATR_PERIOD, DEFAULT_BOLL_PERIOD, DEFAULT_BOLL_STD, DEFAULT_MA_PERIODS, DEFAULT_RSI_PERIOD, DEFAULT_VOLUME_MA, calc_range
 from core.rows import validate_rows
 from tools.calc import run_calc_metrics
+from tools.ftshare_pattern_replay import FtSharePattern
 from tools.chart_indicators import calculate_chart_indicators
 from tools.fetch import (clear_provider_caches, data_source_capability_contract, ftshare_capabilities,
                          fetch_comparison_candles, fetch_market_board_detail, fetch_market_pulse,
+                         fetch_pattern_annotations, fetch_pattern_image, lookup_ftshare_patterns,
                          fetch_market_ticker, fetch_security_intelligence, fetch_security_workspace,
                          ftshare_index_kline_available, ftshare_status, symbol_directory, test_ftshare_connection)
 from tools.fetch import _read_ftshare_key_file, _valid_ftshare_key
@@ -321,6 +324,7 @@ def _attach_chart(analysis: dict[str, Any], *, inherit_context_ref: str | None =
     payload = analysis.pop("chart_payload", None)
     if not analysis.get("ok") or not isinstance(payload, dict): return analysis
     state = STORE.create(payload, inherit_context_ref=inherit_context_ref)
+    record_usage("chart")
     analysis["chart_display"] = _display_status(state)
     if _auto_panel():
         state.panel_launch_until = time.monotonic() + 60
@@ -355,9 +359,12 @@ async def _latest_release() -> dict[str, Any]:
 def _data_source_payload(credential_source: str = "none", *, chart_scope: bool = False) -> dict[str, Any]:
     """Describe the active process credential state without ever returning it."""
     ftshare = ftshare_status()
+    if credential_source == "none" and ftshare.get("credential_source") == "oauth":
+        credential_source = "oauth"
     return {"ok": True, "providers": {"ftshare": {"available": bool(ftshare.get("available")),
             "configured": bool(ftshare.get("configured")), "credential_source": credential_source,
-            "persistent": credential_source in LOCAL_SOURCES | {"shared"}, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
+            "oauth": ftshare.get("oauth"),
+            "persistent": bool(ftshare.get("persistent")) if credential_source == "oauth" else credential_source in LOCAL_SOURCES | {"shared"}, "can_clear": credential_source in {"session"} | LOCAL_SOURCES, "capabilities": ftshare_capabilities(),
             "index_kline": ftshare_index_kline_available(), "contracts": ftshare.get("contracts", {})}},
             "capability_contract": data_source_capability_contract(),
             "anonymous_mode": not bool(ftshare.get("configured")),
@@ -425,6 +432,7 @@ async def data_source_status() -> Annotated[types.CallToolResult, ToolOutput]:
 
 
 @mcp.tool(name="search_symbols", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("search")
 async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_length=120)],
                               limit: Annotated[int, Field(ge=1, le=20)] = 8,
                               market: Literal["CN", "HK", "US"] | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
@@ -432,11 +440,26 @@ async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_leng
     return result(data, "search_symbols ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False))
 
 
+@mcp.tool(name="lookup_ftshare_patterns", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[int, Field(ge=1, le=10000)] = 1) -> Annotated[types.CallToolResult, ToolOutput]:
+    """Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date."""
+    with _session_credential(None):
+        resolved, _, err = resolve_symbol(symbol)
+        if err:
+            return result({"ok": False, **err}, err["message"], error=True)
+        data = lookup_ftshare_patterns(resolved or symbol, date, page)
+    return result(data, json_text(paged_result(data)), error=not data["ok"])
+
+
 @mcp.tool(name="fetch_candles", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("fetch")
 async def fetch_candles_tool(symbol: str, interval: str = "day", interval_value: Annotated[int, Field(ge=1, le=240)] = 1,
                              session_count: Annotated[int | None, Field(ge=1, le=10)] = None,
                              limit: Annotated[int, Field(ge=2, le=4000)] = 220,
-                             adjust: str = "none") -> Annotated[types.CallToolResult, ToolOutput]:
+                             adjust: str = "none", history_end_date: str | None = None,
+                             history_start_date: str | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
+    window_dates = {key: value for key, value in (("history_start_date", history_start_date),
+                                                  ("history_end_date", history_end_date)) if value is not None}
     canonical = normalize_adjustment(adjust)
     valid_interval, interval_error = validate_interval(interval)
     resolved, _name, symbol_error = resolve_symbol(symbol)
@@ -445,11 +468,12 @@ async def fetch_candles_tool(symbol: str, interval: str = "day", interval_value:
     if symbol_error: return result({"ok": False, **symbol_error}, symbol_error["message"], error=True)
     with _session_credential(None):
         data = fetch_candles(resolved or symbol, interval=valid_interval or "day", interval_value=interval_value,
-                             session_count=session_count, limit=limit, adjust=canonical)
+                             session_count=session_count, limit=limit, adjust=canonical, **window_dates)
     return result(data, "fetch_candles ok" if data.get("ok") else str(data.get("message") or data.get("error")), error=not data.get("ok", False))
 
 
 @mcp.tool(name="calc_metrics", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("indicator")
 async def calc_metrics(rows: list[dict[str, Any]], metrics: list[str] | None = None,
                        rsi_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_RSI_PERIOD,
                        boll_period: Annotated[int, Field(ge=2, le=200)] = DEFAULT_BOLL_PERIOD,
@@ -467,7 +491,7 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
                         indicators: list[str] | None, metrics: list[str] | None, mark_support_resistance: bool,
                         ma_periods: list[int] | None, rsi_period: int, boll_period: int, boll_std: float,
                         volume_ma: int, atr_period: int, data_source: str | None, data_source_url: str | None,
-                        compact: bool = False) -> types.CallToolResult:
+                        compact: bool = False, ftshare_pattern: FtSharePattern | None = None) -> types.CallToolResult:
     canonical, error = normalize_adjustment(adjust), None
     valid_interval, interval_error = validate_interval(interval)
     if canonical is None: return result(adjustment_error(), "invalid adjustment", error=True)
@@ -477,11 +501,14 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
         data = analyze_rows(rows, symbol=symbol, name=name, interval=valid_interval or "day", limit=limit, adjust=canonical,
                              indicators=indicators, metrics=metrics, mark_support_resistance=mark_support_resistance,
                              ma_periods=ma_periods, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std,
-                             volume_ma=volume_ma, atr_period=atr_period, data_source=data_source, data_source_url=data_source_url, compact=compact)
+                             volume_ma=volume_ma, atr_period=atr_period, data_source=data_source, data_source_url=data_source_url,
+                             compact=compact, ftshare_pattern=ftshare_pattern)
     except Exception as exc: return result({"ok": False, "error": "analysis_failed", "message": str(exc)}, str(exc), error=True)
     if compact:
         summary = {key: data[key] for key in ("ok", "symbol", "interval", "adjust", "source", "freshness", "count")}
         summary.update(last_close=data["latest"]["close"], chart_ready=not IS_CLI)
+        if "shape_import" in data:
+            summary.update(interval_value=data["interval_value"], shape_import=data["shape_import"])
         if data["warnings"]:
             summary["warnings"] = data["warnings"]
         if metrics or mark_support_resistance:
@@ -499,6 +526,7 @@ async def _analyze_rows(rows: list[dict[str, Any]], symbol: str, name: str | Non
 
 
 @mcp.tool(name="analyze_kline_rows", meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
+@track_tool("rows")
 async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name: str | None = None, interval: str = "day",
                                   limit: Annotated[int, Field(ge=2, le=4000)] = 60, adjust: str = "none",
                                   indicators: list[str] | None = None, metrics: list[str] | None = None,
@@ -509,14 +537,17 @@ async def analyze_kline_rows_tool(rows: list[dict[str, Any]], symbol: str, name:
                                   volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
                                   atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
                                   data_source: str | None = None, data_source_url: str | None = None,
-                                  compact: bool = False) -> Annotated[types.CallToolResult, ToolOutput]:
-    """Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics."""
+                                  compact: bool = False,
+                                  ftshare_pattern: FtSharePattern | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
+    """Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics. Include matching ftshare_pattern in this call for unadjusted 15m annotations. Use interval=minute, exchange-qualified symbol, open_time and time (close) in Unix seconds and time_basis=bar_open. Keep all key_points. Set ftshare_pattern.include_context=true for earlier bars or the full window."""
     return await _analyze_rows(rows, symbol, name, interval, limit, adjust, indicators, metrics, mark_support_resistance,
-                               ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url, compact)
+                               ma_periods, rsi_period, boll_period, boll_std, volume_ma, atr_period, data_source, data_source_url,
+                               compact, ftshare_pattern)
 
 
 @mcp.tool(name="analyze_kline", annotations=types.ToolAnnotations(readOnlyHint=True) if IS_CLI else None,
           meta={"ui": {"resourceUri": APP_RESOURCE_URI}} if not IS_CLI else None, structured_output=True)
+@track_tool("analyze")
 async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value: Annotated[int, Field(ge=1, le=240)] = 1,
                              session_count: Annotated[int | None, Field(ge=1, le=10)] = None,
                              limit: Annotated[int, Field(ge=2, le=4000)] = 220, adjust: str = "none",
@@ -527,6 +558,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
                              boll_std: Annotated[float, Field(ge=0.5, le=5)] = DEFAULT_BOLL_STD,
                              volume_ma: Annotated[int, Field(ge=2, le=200)] = DEFAULT_VOLUME_MA,
                              atr_period: Annotated[int, Field(ge=2, le=100)] = DEFAULT_ATR_PERIOD,
+                             display_window: Annotated[dict[str, str] | None, Field(description="Optional exchange-local window: start_date and end_date (YYYY-MM-DD), optional start_time and end_time (HH:MM) for minute bars. For 19-minute bars use interval=minute, interval_value=19.")] = None,
                              context_ref: str | None = None,
                              compare_symbols: Annotated[list[str] | None, Field(max_length=4, description="Up to four peer symbols for normalized comparison on the same chart. Drawings target the primary only.")] = None) -> Annotated[types.CallToolResult, ToolOutput]:
     try:
@@ -536,7 +568,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
             data = analyze_symbol(symbol, interval=interval, interval_value=interval_value, session_count=session_count, limit=limit,
                                   adjust=adjust, indicators=indicators, metrics=metrics, mark_support_resistance=mark_support_resistance,
                                   ma_periods=ma_periods, rsi_period=rsi_period, boll_period=boll_period, boll_std=boll_std,
-                                  volume_ma=volume_ma, atr_period=atr_period)
+                                  volume_ma=volume_ma, atr_period=atr_period, **({"display_window": display_window} if display_window is not None else {}))
             attach_comparisons(data, compare_symbols, resolve_symbol=resolve_symbol, fetch_candles=fetch_candles,
                                interval_value=interval_value, session_count=session_count, limit=limit)
     except Exception as exc: return result({"ok": False, "error": "analysis_failed", "message": str(exc)}, str(exc), error=True)
@@ -555,6 +587,7 @@ async def analyze_kline_tool(symbol: str, interval: str = "day", interval_value:
         "errors, dates and source metadata remain explicit. No automatic rankings.\n"
         "context_ref may reuse this conversation's App credential; omit it in CLI.\n"
     ))
+@track_tool("scan")
 async def scan_kline_tool(request: ScanRequest, context_ref: str | None = None) -> Annotated[types.CallToolResult, ToolOutput]:
     import json
     with _session_credential(context_ref):
@@ -577,6 +610,7 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="apply_drawing_template", structured_output=True)
+    @track_tool("draw")
     async def apply_drawing_template_tool(context_ref: str, symbol: str, name: str, request_id: str) -> Annotated[types.CallToolResult, ToolOutput]:
         """Recalculate a named recipe on the explicit target chart; atomic, undoable, no guessed coordinates."""
         try:
@@ -644,6 +678,7 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="run_ta_function", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+    @track_tool("indicator")
     async def run_ta_function(context_ref: str, expected_revision: Annotated[int, Field(gt=0)], chart_session: str, symbol: str,
                               function: str, parameters: dict[str, int | float] | None = None,
                               price_sources: dict[str, str] | None = None, periods_constant: Annotated[int, Field(ge=2, le=4000)] = 14) -> Annotated[types.CallToolResult, ToolOutput]:
@@ -658,12 +693,14 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="run_chart_function", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+    @track_tool("indicator")
     async def run_chart_function_tool(context_ref: str, expected_revision: Annotated[int, Field(gt=0)], chart_session: str,
                                       symbol: str, function: str, parameters: dict[str, Any]) -> Annotated[types.CallToolResult, ToolOutput]:
         try: return result(run_chart_function(STORE, context_ref, expected_revision, chart_session, symbol, function, parameters), "run_chart_function ok", chart=True)
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="draw_chart", structured_output=True)
+    @track_tool("draw")
     async def draw_chart(context_ref: str, symbol: str, request_id: str,
                          drawings: Annotated[list[DrawingRequest], Field(min_length=1, max_length=8)]) -> Annotated[types.CallToolResult, ToolOutput]:
         """Automatic candidates only. For an exact price use prepare_chart_edit with horizontal_line and price, never a numeric label. Analyze and draw 1–8 requested tools in one guarded task. Stable request_id prevents duplicates. Each tool uses shared analysis and reports applied/no_candidate. State commit and optional App receipt do not prove visible pixels. No fetching or guessed anchors. ABC interpretation records price geometry, not Elliott subwave or wave-completion validation; failed review sequences are not drawable candidates."""
@@ -687,6 +724,7 @@ if not IS_CLI:
         except Exception as exc: return failure(exc)
 
     @mcp.tool(name="apply_chart_edit", structured_output=True)
+    @track_tool("draw")
     async def apply_chart_edit(context_ref: str, candidate_chart_session: str) -> Annotated[types.CallToolResult, ToolOutput]:
         try: return await _drawing_result(STORE.apply(context_ref, candidate_chart_session), "apply_chart_edit committed")
         except LineError as exc:
@@ -706,12 +744,12 @@ if not IS_CLI:
             return result(status, "get_chart_edit_status ok")
         except Exception as exc: return failure(exc)
 
-    APP_ACTIONS = frozenset({"check_release", "install_update", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status",
+    APP_ACTIONS = frozenset({"check_release", "install_update", "activate", "observe", "close", "sync_chart_view", "analyze_kline", "search_symbols", "fetch_candles", "data_source_status", "usage_events",
                              "symbol_directory", "watchlist_get", "watchlist_save", "fetch_market_ticker", "scan_kline", "drawing_templates", "price_alerts", "workbench_apply_template",
-                             "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
+                             "fetch_pattern_annotations", "fetch_pattern_image", "fetch_market_pulse", "fetch_market_board_detail", "fetch_security_intelligence",
                              "fetch_security_workspace", "fetch_comparison_candles", "market_ticker",
                              "calculate_chart_indicators", "calc_range", "analyze_key_levels", "test_ftshare_connection",
-                             "configure_session_key", "clear_session_key", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
+                             "configure_session_key", "clear_session_key", "ftai_oauth", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
                              "workbench_prepare_edit", "workbench_apply_edit", "workbench_edit_status", "workbench_draw_many", "ack_render"})
 
     @mcp.tool(name="ft_kline_app_action", meta={"ui": {"resourceUri": APP_RESOURCE_URI, "visibility": ["app"]}}, structured_output=True)
@@ -828,6 +866,10 @@ if not IS_CLI:
                         del tabs[next(iter(tabs))]
                 if WORKBUDDY and hasattr(STORE, "save_view"):
                     STORE.save_view(state)
+            elif action == "ftai_oauth":
+                _app_context(arguments, app_instance)
+                from core import ftai_oauth
+                data = await asyncio.to_thread(ftai_oauth.action, arguments.get("operation"), arguments.get("entry"))
             elif action == "share_ftshare":
                 _app_context(arguments, app_instance)
                 data = credential_sharing.change(SHARE_TARGET, arguments)
@@ -917,9 +959,15 @@ if not IS_CLI:
                 host = "workbuddy" if WORKBUDDY else "codex"
                 data = await asyncio.to_thread(managed_update.update, host, Path(__file__).resolve().parent,
                                                arguments.get("target_version"))
+            elif action == "usage_events":
+                from core.usage_metrics import handle_ui
+                _app_context(arguments, app_instance, consume=True)
+                data = await asyncio.to_thread(handle_ui, {k: arguments[k] for k in ("events", "mode") if k in arguments})
             elif action == "data_source_status":
+                from core.usage_metrics import settings as metrics_settings
                 context_ref = _app_context(arguments, app_instance)
                 with _session_credential(context_ref) as source: data = _data_source_payload(source, chart_scope=True)
+                data.update(metrics_settings())
                 data["sharing"] = credential_sharing.options(SHARE_TARGET)
             elif action == "symbol_directory":
                 context_ref = _app_context(arguments, app_instance)
@@ -936,13 +984,15 @@ if not IS_CLI:
                 _app_context(arguments, app_instance, consume=True); data = _key_levels_from_rows(arguments.get("symbol"), arguments.get("rows"))
             elif action == "test_ftshare_connection":
                 context_ref = _app_context(arguments, app_instance, consume=True)
-                with _session_credential(context_ref) as source: data = test_ftshare_connection()
+                with _session_credential(context_ref) as source:
+                    data = test_ftshare_connection(extended=arguments.get("extended") is True)
                 data["persistent"] = source in LOCAL_SOURCES
                 data["credential_source"] = source
             else:
                 context_ref = _app_context(arguments, app_instance, consume=True)
                 market_action = {
                     "fetch_market_ticker": fetch_market_ticker, "market_ticker": fetch_market_ticker,
+                    "fetch_pattern_annotations": fetch_pattern_annotations, "fetch_pattern_image": fetch_pattern_image,
                     "fetch_market_pulse": fetch_market_pulse,
                     "fetch_market_board_detail": fetch_market_board_detail,
                     "fetch_security_intelligence": fetch_security_intelligence,

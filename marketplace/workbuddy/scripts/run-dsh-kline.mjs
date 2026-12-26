@@ -334,7 +334,7 @@ async function findBootstrapPython(venvDirectory, logPath, preferred = '') {
   const candidates = await bootstrapCandidates(venvDirectory, preferred)
   const seen = new Set()
   const outcomes = new Set()
-  let oldVersion
+  let oldVersion, oldPath
   for (const candidate of candidates) {
     const key = `${candidate.command}\u0000${candidate.args.join('\u0000')}`
     if (seen.has(key)) continue
@@ -351,7 +351,10 @@ async function findBootstrapPython(venvDirectory, logPath, preferred = '') {
     const diagnostic = `[dsh_kline] Python candidate: ${JSON.stringify({ command: candidate.command, args: candidate.args, ...outcome })}\n`
     await appendFile(logPath, diagnostic, 'utf8')
     process.stderr.write(diagnostic)
-    if (outcome.code === 'PYTHON_VERSION_TOO_OLD') oldVersion ||= outcome.version
+    if (outcome.code === 'PYTHON_VERSION_TOO_OLD' && !oldVersion) {
+      oldVersion = outcome.version
+      oldPath = await resolvedPythonCommand(candidate)
+    }
     if (outcome.code === 'PYTHON_READY') { reportRuntime('python_available', { version: outcome.version }); return candidate }
     outcomes.add(outcome.code)
   }
@@ -362,7 +365,7 @@ async function findBootstrapPython(venvDirectory, logPath, preferred = '') {
     .find(code => outcomes.has(code)) || 'PYTHON_NOT_FOUND'
   const message = {
     PYTHON_VENV_UNAVAILABLE: 'Python was found but cannot create a virtual environment (venv/ensurepip missing).',
-    PYTHON_VERSION_TOO_OLD: 'Python was found but its version is below Python 3.11.',
+    PYTHON_VERSION_TOO_OLD: `Python was found but its version is below Python 3.11. Detected ${oldVersion} at ${oldPath}. For uv, use uv python find 3.12 and set DSH_KLINE_PYTHON to that path.`,
     PYTHON_STORE_ALIAS: 'Detected a Windows Store Python placeholder, not a usable interpreter. Install python.org Python or set DSH_KLINE_PYTHON to the full python.exe file path.',
     PYTHON_EXECUTION_FAILED: 'A Python candidate could not execute or report its version.',
     PYTHON_NOT_FOUND: 'No usable Python interpreter was found; dsh_kline requires Python 3.11 or newer.',
@@ -609,7 +612,7 @@ export async function main(argv = process.argv.slice(2)) {
     const externalVersion = commandOutput(configuredPython, [], RUNTIME_VERSION_CHECK)
     if (!commandPasses(configuredPython, [], VERSION_CHECK)) {
       reportRuntime('failed', { code: externalVersion ? 'PYTHON_VERSION_TOO_OLD' : 'PYTHON_EXECUTION_FAILED', version: externalVersion })
-      throw new Error('External DSH_KLINE_PYTHON must be a working Python 3.11 or newer; automatic installation is disabled')
+      throw new Error(`External DSH_KLINE_PYTHON must be a working Python 3.11 or newer; automatic installation is disabled. Selected ${configuredPython} (${externalVersion || 'unknown'}). Try uv python find 3.12 and set DSH_KLINE_PYTHON to that path.`)
     }
     reportRuntime('python_available', { version: externalVersion })
     if (!commandPasses(configuredPython, [], IMPORT_CHECK, IMPORT_PROBE_TIMEOUT_MS)) {

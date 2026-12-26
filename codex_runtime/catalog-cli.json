@@ -196,6 +196,58 @@
       "annotations": {
         "readOnlyHint": true
       },
+      "description": "Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date.",
+      "inputSchema": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "maximum": 10000,
+            "minimum": 1,
+            "title": "Page",
+            "type": "integer"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "date"
+        ],
+        "title": "lookup_ftshare_patterns_toolArguments",
+        "type": "object"
+      },
+      "name": "lookup_ftshare_patterns",
+      "outputSchema": {
+        "additionalProperties": true,
+        "description": "Declared schema for every Codex/App result, with extensible domain fields.",
+        "properties": {
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Ok"
+          }
+        },
+        "title": "ToolOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "readOnlyHint": true
+      },
       "description": "",
       "inputSchema": {
         "properties": {
@@ -203,6 +255,30 @@
             "default": "none",
             "title": "Adjust",
             "type": "string"
+          },
+          "history_end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History End Date"
+          },
+          "history_start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "History Start Date"
           },
           "interval": {
             "default": "day",
@@ -365,8 +441,234 @@
       }
     },
     {
-      "description": "Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics.",
+      "description": "Chart caller-supplied OHLCV only. Use time in Unix seconds or YYYY-MM-DD (+08:00 midnight, non-minute bars). Set compact=true for count and last_close without default indicators or metrics. Include matching ftshare_pattern in this call for unadjusted 15m annotations. Use interval=minute, exchange-qualified symbol, open_time and time (close) in Unix seconds and time_basis=bar_open. Keep all key_points. Set ftshare_pattern.include_context=true for earlier bars or the full window.",
       "inputSchema": {
+        "$defs": {
+          "FtShareGuide": {
+            "properties": {
+              "color": {
+                "enum": [
+                  "red",
+                  "green"
+                ],
+                "title": "Color",
+                "type": "string"
+              },
+              "price": {
+                "exclusiveMinimum": 0,
+                "title": "Price",
+                "type": "number"
+              }
+            },
+            "required": [
+              "price",
+              "color"
+            ],
+            "title": "FtShareGuide",
+            "type": "object"
+          },
+          "FtShareHorizontalLevel": {
+            "properties": {
+              "label": {
+                "maxLength": 48,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "price": {
+                "exclusiveMinimum": 0,
+                "title": "Price",
+                "type": "number"
+              }
+            },
+            "required": [
+              "label",
+              "price"
+            ],
+            "title": "FtShareHorizontalLevel",
+            "type": "object"
+          },
+          "FtShareKeyPoint": {
+            "properties": {
+              "label": {
+                "maxLength": 120,
+                "minLength": 1,
+                "title": "Label",
+                "type": "string"
+              },
+              "price": {
+                "exclusiveMinimum": 0,
+                "title": "Price",
+                "type": "number"
+              },
+              "time": {
+                "description": "Asia/Shanghai bar open, YYYY-MM-DD HH:MM",
+                "title": "Time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "time",
+              "price"
+            ],
+            "title": "FtShareKeyPoint",
+            "type": "object"
+          },
+          "FtSharePattern": {
+            "properties": {
+              "end_time": {
+                "description": "Estimated inclusive display end in Asia/Shanghai, YYYY-MM-DD HH:MM",
+                "title": "End Time",
+                "type": "string"
+              },
+              "guides": {
+                "description": "Explicit dashed price guides from the reference chart",
+                "items": {
+                  "$ref": "#/$defs/FtShareGuide"
+                },
+                "maxItems": 32,
+                "title": "Guides",
+                "type": "array"
+              },
+              "horizontal_levels": {
+                "description": "Explicit, caller-confirmed reference prices",
+                "items": {
+                  "$ref": "#/$defs/FtShareHorizontalLevel"
+                },
+                "maxItems": 8,
+                "title": "Horizontal Levels",
+                "type": "array"
+              },
+              "include_context": {
+                "default": false,
+                "description": "Keep all supplied candles outside the highlighted pattern too",
+                "title": "Include Context",
+                "type": "boolean"
+              },
+              "key_levels": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Key Levels"
+              },
+              "key_points": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "$ref": "#/$defs/FtShareKeyPoint"
+                    },
+                    "maxItems": 32,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Key Points"
+              },
+              "pattern": {
+                "enum": [
+                  "V形底",
+                  "W底",
+                  "三重底",
+                  "三重顶",
+                  "上升三角形",
+                  "上升旗形",
+                  "上升楔形",
+                  "下降三角形",
+                  "下降旗形",
+                  "下降楔形",
+                  "双重顶",
+                  "圆弧底",
+                  "圆弧顶",
+                  "头肩底",
+                  "头肩顶",
+                  "对称三角形",
+                  "底部双雄",
+                  "扩散三角形",
+                  "持续缺口",
+                  "看涨三角旗",
+                  "看跌三角旗",
+                  "突破缺口",
+                  "箱体整理",
+                  "老鸭头",
+                  "衰竭缺口",
+                  "顶部岛形反转",
+                  "黄金坑"
+                ],
+                "title": "Pattern",
+                "type": "string"
+              },
+              "resistance_levels": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Resistance Levels"
+              },
+              "start_time": {
+                "description": "Estimated display start in Asia/Shanghai, YYYY-MM-DD HH:MM",
+                "title": "Start Time",
+                "type": "string"
+              },
+              "stock_code": {
+                "pattern": "^[0-9]{6}$",
+                "title": "Stock Code",
+                "type": "string"
+              },
+              "support_levels": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Support Levels"
+              },
+              "time_basis": {
+                "const": "bar_open",
+                "description": "Time basis of the supplied key points",
+                "title": "Time Basis",
+                "type": "string"
+              }
+            },
+            "required": [
+              "stock_code",
+              "time_basis",
+              "start_time",
+              "end_time",
+              "pattern"
+            ],
+            "title": "FtSharePattern",
+            "type": "object"
+          }
+        },
         "properties": {
           "adjust": {
             "default": "none",
@@ -422,6 +724,17 @@
             ],
             "default": null,
             "title": "Data Source Url"
+          },
+          "ftshare_pattern": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FtSharePattern"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "indicators": {
             "anyOf": [
@@ -614,6 +927,22 @@
             ],
             "default": null,
             "title": "Context Ref"
+          },
+          "display_window": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional exchange-local window: start_date and end_date (YYYY-MM-DD), optional start_time and end_time (HH:MM) for minute bars. For 19-minute bars use interval=minute, interval_value=19.",
+            "title": "Display Window"
           },
           "indicators": {
             "anyOf": [
@@ -956,5 +1285,5 @@
       }
     }
   ],
-  "version": "0.9.0"
+  "version": "0.10.0"
 }

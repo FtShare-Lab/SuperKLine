@@ -12,6 +12,12 @@ export { sanitizeChartContext } from './chart-observation.ts'
 // Allow a human confirmation (or a slow host) without relaxing source/revision checks.
 export const CONTEXT_TTL_MS = 90_000
 const TOKEN = /^[A-Za-z0-9_-]{32}$/
+// Importing a new chart does not depend on an existing view or edit authority.
+const IMPORT_HINT = 'For a new chart from supplied candles use analyze_kline_rows once. '
+  + 'For a user-provided FtShare chart JSON file use import_ftshare_chart instead. Stage an unchanged authorized copy under ~/SuperKLine/imports/ with a fresh name if needed, then pass its basename. Never retype rows. '
+  + 'With matching FtShare 15m annotations pass ftshare_pattern in that call, without a live view or separate edits. '
+  + 'Keep the input interval. For the whole period or earlier bars set ftshare_pattern.include_context=true. '
+  + 'Use native chart tools, never request Chrome access. '
 interface ViewRecord {
   ref: string; conversation: string; view: string; sequence: number; revision: number
   active: boolean; parked?:boolean; ambiguous: boolean; applyCapable:boolean; observed: number; state: any; feedback:any; sourceStatus?:any
@@ -113,14 +119,15 @@ export class ChartContextBroker {
     const conversation = context.agent.session?.id
     if (typeof conversation !== 'string') return ''
     const views = [...this.records.values()].filter(r => r.conversation === conversation && r.active && this.now() - r.observed <= CONTEXT_TTL_MS)
-    if (views.length !== 1) return views.length
-      ? 'dsh_kline current-view context: ambiguous_views. Keep one active chart view for this conversation, then wait for a fresh injected context_ref. Do not guess a view from runtime files.'
-      : 'dsh_kline current-view context: unavailable. If this conversation\'s chart is visible, wait for it to register again. Otherwise open it. Obtain a fresh context_ref and revision before preparing any edit. Do not reuse an older reference, refetch candles to repair the view, or inspect runtime files to guess one.'
+    if (views.length !== 1) return IMPORT_HINT + (views.length
+      ? 'dsh_kline current-view context: ambiguous_views. For edits keep one active chart view for this conversation, then wait for a fresh injected context_ref. Do not guess a view from runtime files.'
+      : 'dsh_kline current-view context: unavailable. For edits wait for this conversation’s chart to register or ask the user to reopen it. Obtain a fresh context_ref and revision before preparing any edit. Do not reuse an older reference, refetch candles to repair the view, or inspect runtime files to guess one.')
     const r = views[0]
     // Some hosts expose only MCP tool definitions, not server-level instructions.
     // Keep this small interaction contract on the existing public context hook;
     // never interpolate candle text or drawing names into instructions.
     return 'dsh_kline interaction contract: The host reasons; the plugin only observes, measures and executes. '
+      + IMPORT_HINT
       + 'For drawings on this chart use get_chart_context -> prepare_chart_edit -> apply_chart_edit. If the receipt is pending, read get_chart_edit_status. A confirmed UI receipt is sufficient; do not invoke computer-use to check it. Never use legacy snapshot mutation tools for the current chart. '
       + 'Use the default summary for revision checks, detail=ohlcv with page_size for loaded bars, detail=full for object IDs and capabilities, and request.compact=true for a large scan. A drawing_batch accepts a bound result_ref on each child edit. For targeted batch deletion use outer action=delete and give each child kind, action=delete and object_id. '
       + 'For Fibonacci and reusable geometry, use list_chart_functions / run_chart_function on fresh current context and pass edit.result_ref into prepare_chart_edit, without copying computed coordinates or mixing direct geometry. Functions calculate but never apply. Explicit anchors or a user-authorized host proposal are required. pivot_candidates and regression_channel are analysis-only: pivots report confirmed strict local extrema; regression_channel reports OLS close-price channel statistics over explicit start/end bars. Neither chooses drawing anchors or creates drawings. No arbitrary code. '

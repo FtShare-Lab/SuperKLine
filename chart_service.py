@@ -46,6 +46,7 @@ from tools.fetch import (
     data_source_capability_contract,
     fetch_candles,
     fetch_comparison_candles,
+    fetch_pattern_annotations, fetch_pattern_image,
     fetch_market_board_detail,
     fetch_market_ticker,
     fetch_market_pulse,
@@ -110,6 +111,7 @@ CHART_API_ACTIONS = frozenset(
         "fetch_comparison_candles",
         "fetch_security_workspace",
         "fetch_market_pulse",
+        "fetch_pattern_annotations", "fetch_pattern_image",
         "fetch_market_board_detail",
         "fetch_security_intelligence",
         "watchlist_get",
@@ -122,7 +124,9 @@ CHART_API_ACTIONS = frozenset(
         "search_symbols",
         "symbol_directory",
         "data_source_status",
+        "usage_events",
         "configure_ftshare",
+        "ftai_oauth",
         "share_ftshare",
         "test_ftshare_connection",
     }
@@ -219,6 +223,10 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
         return parsed
 
     try:
+        peers = args.get("compare_symbols")
+        if peers is not None and (not isinstance(peers, list) or len(peers) > 4
+                                  or not all(isinstance(item, str) for item in peers)):
+            return {"ok": False, "error": "invalid_arguments", "message": "compare_symbols expects up to four symbols"}
         symbol = str(args.get("symbol") or "").strip()
         if not symbol:
             return {"ok": False, "error": "invalid_arguments", "message": "symbol is required"}
@@ -292,6 +300,13 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
             rsi_period=rsi_period,
             atr_period=atr_period,
         )
+        payload["interval_value"] = fetched.get("interval_value", interval_value)
+        if interval == "minute":
+            payload["minute_session_count"] = fetched.get("available_sessions")
+            payload.setdefault("data_meta", {}).update({
+                key: fetched[key] for key in ("source_interval_value", "timestamp_convention", "exchange_timezone",
+                                            "volume_unit", "volume_adjustment", "price_adjustment") if key in fetched
+            })
         previous = float(rows[-2]["close"])
         latest = dict(rows[-1])
         latest["change"] = round(float(latest["close"]) - previous, 6)
@@ -311,6 +326,16 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
                 **{key: fetched[key] for key in ("source_url", "notice", "volume_unit", "volume_adjustment", "price_adjustment", "timestamp_convention", "history_complete", "history_start", "history_end", "coverage_reason", "source_symbol", "requested_count") if key in fetched},
             }
         )
+        if peers:
+            from tools.comparisons import attach_comparisons
+            comparison = dict(ok=True, symbol=fetched.get("symbol") or resolved_symbol or symbol,
+                              name=payload.get("name"), interval=interval, adjust=effective_adjust,
+                              exchange_timezone=fetched.get("exchange_timezone"),
+                              chart={"rows": rows}, chart_payload=payload)
+            attach_comparisons(comparison, peers, resolve_symbol=_resolve_symbol_input,
+                               fetch_candles=fetch_candles, limit=requested,
+                               interval_value=interval_value, session_count=session_count)
+            payload.update({k: comparison[k] for k in ("comparisons", "comparison_period") if k in comparison})
         return payload
     except TypeError as exc:
         return {"ok": False, "error": "invalid_arguments", "message": str(exc)}
@@ -389,12 +414,20 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "symbol_directory":
         return symbol_directory(force_refresh=bool(args.get("refresh") or args.get("force_refresh")))
     from tools import credential_sharing
+    if name == "ftai_oauth":
+        from core import ftai_oauth
+        return ftai_oauth.action(args.get("operation"), args.get("entry"))
     if name == "share_ftshare":
         return credential_sharing.change("dsh", args)
+    if name == "usage_events":
+        from core.usage_metrics import handle_ui
+        return handle_ui(args)
     if name == "data_source_status":
+        from core.usage_metrics import settings as metrics_settings
         ftshare = ftshare_status()
         providers: dict[str, Any] = {
             "ftshare": {
+                "oauth": ftshare.get("oauth"),
                 "available": bool(ftshare.get("available")),
                 "configured": bool(ftshare.get("configured")),
                 "persistent": bool(ftshare.get("persistent")),
@@ -413,7 +446,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             providers["builtin_free"] = _builtin_free_status()
         except Exception:  # noqa: BLE001
             providers["builtin_free"] = {"available": False, "source": "builtin_free"}
-        return {"ok": True, "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
+        return {"ok": True, **metrics_settings(), "external_rows": True, "sharing": credential_sharing.options("dsh"), "providers": providers, "capability_contract": data_source_capability_contract()}
     if name == "configure_ftshare":
         return configure_ftshare_api_key(
             args.get("api_key"),
@@ -421,7 +454,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
             persist=bool(args.get("persist", True)),
         )
     if name == "test_ftshare_connection":
-        return test_ftshare_connection()
+        return test_ftshare_connection(extended=args.get("extended") is True)
     if name == "watchlist_get":
         return {"ok": True, "watchlist": get_watchlist_state()}
     if name == "watchlist_read_v1":
@@ -433,6 +466,7 @@ def _tool_dispatch(name: str, args: dict[str, Any]) -> dict[str, Any]:
         "fetch_comparison_candles": fetch_comparison_candles,
         "fetch_security_workspace": fetch_security_workspace,
         "fetch_market_pulse": fetch_market_pulse,
+        "fetch_pattern_annotations": fetch_pattern_annotations, "fetch_pattern_image": fetch_pattern_image,
         "fetch_market_board_detail": fetch_market_board_detail,
         "fetch_security_intelligence": fetch_security_intelligence,
         "market_ticker": fetch_market_ticker,

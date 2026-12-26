@@ -116,7 +116,7 @@ class ChartFunctionTests(unittest.TestCase):
         self.assertEqual(catalog['functions'][0]['version'], '1')
         self.assertEqual(catalog['functions'][0]['defaults']['ratios'], DEFAULT_RATIOS)
         tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
-        self.assertEqual(len(tools), 47)
+        self.assertEqual(len(tools), 49)
         self.assertTrue({"scan_kline", "read_data_result"} <= tools.keys())
         self.assertIn('A direct request to draw authorizes', tools['run_chart_function'].description)
         self.assertIn('For direct drawing requests', tools['prepare_chart_edit'].description)

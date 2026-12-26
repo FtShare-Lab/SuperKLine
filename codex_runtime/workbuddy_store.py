@@ -26,7 +26,7 @@ _FRAME_EVENTS = frozenset({"top", "iframe", "child-frame", "result", "waiting-fo
                            "edit_result_received", "edit_observe_received", "edit_draw_begin",
                            "edit_draw_end", "edit_render_deferred", "edit_ack_sent"})
 RETENTION = 7 * 86400
-_FIELDS = {"symbol", "name", "interval", "interval_value", "adjust", "range_key",
+_FIELDS = {"symbol", "name", "interval", "interval_value", "adjust", "range_key", "minute_session_count", "display_window",
            "provider", "volume_unit", "chartCommands", "indicators", "indicators_explicit", "data_meta", "dataMeta"}
 _PRIVATE = re.compile(r"key|token|secret|session|credential|password|authorization|watchlist|context_ref|url", re.I)
 

@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "title": "Super K-Line",
+    "description": "Free market data. Ask FtAi to “open the daily chart for Kweichow Moutai (600519.SH)” to view it in the sidebar, compare stocks or draw a line. Free coverage depends on public sources and account access."
+  },
+  "openPanel": "Open chart sidebar",
+  "panelUnavailable": "Open a conversation before opening the chart sidebar.",
+  "open": "Open the Shanghai Composite daily chart",
+  "horizontal": "Draw a line at the latest close",
+  "undo": "Undo the last drawing",
+  "redo": "Redo the drawing"
+}

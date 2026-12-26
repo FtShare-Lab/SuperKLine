@@ -11,6 +11,16 @@ const entry = catalog.plugins?.find(plugin => plugin.name === 'superkline')
 if (catalog.name !== 'ftshare' || entry?.source?.source !== 'local' || entry.source.path !== './marketplace/ft-kline' ||
     entry.policy?.installation !== 'AVAILABLE' || !entry.category) throw new Error('Invalid public FtShare marketplace entry')
 
+const [npmPackage, codexPlugin, ftaiAdapter, listing] = await Promise.all(
+  ['package.json', 'plugins/ft-kline/plugin.json', 'plugins/ftai/package.json', 'docs/market-listing.json']
+    .map(async path => JSON.parse(await readFile(resolve(root, path), 'utf8')))
+)
+if (npmPackage.name !== entry.name || listing.npm !== entry.name || codexPlugin.name !== entry.name ||
+    codexPlugin.version !== npmPackage.version || ftaiAdapter.version !== npmPackage.version ||
+    ftaiAdapter.name !== `@ftshare-lab/${entry.name}-ftai` || ftaiAdapter.private !== true) {
+  throw new Error('Host manifests must match the superkline release identity and version; keep the FtAi adapter private')
+}
+
 async function files(directory, prefix = '') {
   let entries
   try { entries = await readdir(directory, { withFileTypes: true }) }

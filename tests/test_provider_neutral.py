@@ -336,7 +336,8 @@ class ProviderNeutralTests(unittest.TestCase):
         self.assertEqual(result["capabilities"]["daily"], "available")
         self.assertEqual(result["capabilities"]["minute"], "insufficient_quota")
         self.assertIn("分钟", result["message"])
-        self.assertIn("升级", result["message"])
+        self.assertIn("权限或额度受限", result["message"])
+        self.assertNotIn("升级", result["message"])
         self.assertNotIn("free-tier-key", str(result))
         self.assertEqual(calls, ["Day", "Minute"])
 
@@ -605,6 +606,18 @@ class ChartApiAnalyzeTests(unittest.TestCase):
         self.assertTrue(all(marker.get("text") and marker.get("time") for marker in markers))
         self.assertTrue(any("支撑" in marker.get("text", "") for marker in markers))
         self.assertGreater(result["count"], 0)
+
+    def test_http_comparisons_share_the_mcp_calendar(self):
+        with patch("chart_service.fetch_candles", side_effect=self.canned_fetch):
+            data = _tool_dispatch("analyze_kline", {"symbol": "600519.XSHG", "limit": 60,
+                                  "compare_symbols": ["000858.XSHE", "601318.XSHG"]})
+        self.assertTrue(data["comparison_period"]["ok"], data["comparisons"])
+        self.assertEqual(len(data["comparisons"]), 2)
+        self.assertIn("SET_COMPARISON_SERIES", [c["type"] for c in data["chartCommands"]])
+        for invalid in ("abc", [1], ["A"] * 5):
+            with patch("chart_service.fetch_candles") as fetch:
+                self.assertFalse(_tool_dispatch("analyze_kline", {"symbol": "A", "compare_symbols": invalid})["ok"])
+                fetch.assert_not_called()
 
     def test_chart_api_analyze_kline_validates_before_fetch(self):
         calls = []

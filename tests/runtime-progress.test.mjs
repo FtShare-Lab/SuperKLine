@@ -13,6 +13,10 @@ test('fragmented progress frames preserve detected versions, failures and genuin
   p.recovering()
   assert.equal(p.snapshot().stage, 'blocked')
   assert.match(runtimeGuidance(p.snapshot(), 'zh'), /安装标准 Python/)
+  for (const language of ['zh', 'en']) {
+    assert.match(runtimeGuidance(p.snapshot(), language), /uv python find 3.12/)
+    assert.match(runtimeGuidance(p.snapshot(), language), /DSH_KLINE_PYTHON/)
+  }
   p.reset()
   p.consume(frame({event:'python_available',version:'3.12'}))
   p.consume(frame({event:'installing'}))

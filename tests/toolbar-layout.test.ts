@@ -5,14 +5,15 @@ import test from 'node:test'
 const html = readFileSync(new URL('../view/kline.html', import.meta.url), 'utf8')
 const toolbar = html.slice(html.indexOf('<div class="toolbar">'), html.indexOf('<section class="drawing-workbench"'))
 
-test('six chart actions stay visible without overlapping drawing entrances', () => {
+test('chart actions stay visible without overlapping drawing entrances', () => {
   const primary = toolbar.indexOf('class="toolbar-primary"')
   const drawing = toolbar.indexOf('id="drawingWorkbenchToggle"')
   const indicators = toolbar.indexOf('class="toolbar-indicators"')
   const tools = toolbar.indexOf('class="toolbar-tools"')
   assert.ok(indicators >= 0 && indicators < primary && primary < drawing && drawing < tools)
   assert.match(toolbar, /id="indicatorPopover"[\s\S]*id="indMa"[\s\S]*id="indVwap"[\s\S]*id="indVol"[\s\S]*id="indMacd"[\s\S]*id="indKdj"[\s\S]*id="indBoll"/)
-  assert.match(toolbar, /class="toolbar-tools"[\s\S]*id="levelMenuBtn"[\s\S]*id="alertMenuBtn"[\s\S]*id="compareMenuBtn"/)
+  assert.match(toolbar, /class="toolbar-tools"[\s\S]*id="levelMenuBtn"[\s\S]*id="compareMenuBtn"/)
+  assert.doesNotMatch(toolbar, /id="alertMenuBtn"|id="alertPopover"/)
   assert.doesNotMatch(toolbar, /id="clearBtn"/)
   assert.match(html, /id="drawingWorkbench"[\s\S]*id="clearBtn"/)
   assert.doesNotMatch(toolbar, /id="drawingMenuBtn"|id="keyLevelsBtn"|data-drawing-type=/)

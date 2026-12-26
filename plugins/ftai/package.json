@@ -1,0 +1,76 @@
+{
+  "name": "@ftshare-lab/superkline-ftai",
+  "description": "Free market data for interactive charts in FtAi Desktop. Compare stocks and draw in chat. Free coverage depends on public sources and account access.",
+  "version": "0.10.0",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./remote": {
+      "types": "./lib/remote.d.ts",
+      "default": "./lib/remote.js"
+    },
+    "./package.json": "./package.json",
+    "./types": {
+      "types": "./lib/types.d.ts",
+      "default": "./lib/types.js"
+    }
+  },
+  "files": [
+    "lib/*.js",
+    "lib/*.d.ts",
+    "lib/client.packages.json",
+    "locale",
+    "runtime"
+  ],
+  "ftai": {
+    "contract": "^2.5.0",
+    "host": "./lib/index.js",
+    "capabilities": [
+      "ftshare.token"
+    ],
+    "client": {
+      "entry": "./lib/client.js",
+      "external": [
+        "@ftai/client-app",
+        "@ftai/client-react"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test.mjs test-panel.mjs",
+    "build": "node prepare.mjs && tsc -p tsconfig.json && ftai-plugin-remote && tsc -p tsconfig.client.json && vite build"
+  },
+  "devDependencies": {
+    "@ftai/plugin-sdk": "^2.5.0",
+    "@tabler/icons-react": "3.46.0",
+    "@types/node": "^24.9.0",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "cordis": "4.0.0-rc.12",
+    "klinecharts": "9.6.0",
+    "playwright-core": "1.66.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.6"
+  },
+  "peerDependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "private": true,
+  "author": "FtShare-Lab",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FtShare-Lab/SuperKLine.git",
+    "directory": "plugins/ftai"
+  },
+  "bugs": {
+    "url": "https://github.com/FtShare-Lab/SuperKLine/issues"
+  }
+}

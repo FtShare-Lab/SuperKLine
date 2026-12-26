@@ -4,6 +4,7 @@ const AI_DRAWING_COMMANDS = new Set(['DRAW_HORIZONTAL_LINE', 'DRAW_AGENT_TREND_L
 export function mergeHorizontalLineSnapshot(payload: any, saved: any): any {
   if (payload?.drawing_guard || payload?.view_source_guard || !payload?.drawing_only || saved?.session !== payload.drawing_parent_session
     || saved?.payload?.symbol !== payload.symbol || saved?.payload?.interval !== payload.interval
+    || payload.interval === 'minute' && saved?.payload?.interval_value !== payload.interval_value
     || !Array.isArray(saved?.payload?.chartCommands)) return undefined
   const { _live_chart_session, _live_application_pending, ...savedPayload } = saved.payload
   return {

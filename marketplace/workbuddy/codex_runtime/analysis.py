@@ -14,7 +14,8 @@ from core.indicator_snapshot import indicator_last
 from core.symbol_identity import resolve_identity
 from tools.calc import AVAILABLE_METRICS, run_calc_metrics
 from tools.draw import draw_kline
-from tools.fetch import _canonical_market_symbol, fetch_candles, search_symbols
+from tools.ftshare_pattern_replay import FtSharePattern, add_pattern_annotations, resolve_pattern
+from tools.fetch import _canonical_market_symbol, fetch_candles, fetch_chart_window, search_symbols
 
 SUPPORTED_INTERVALS = ("minute", "day", "week", "month", "quarter", "year")
 SUPPORTED_INDICATORS = frozenset({"ma", "vol", "macd", "kdj", "boll", "rsi", "atr", "vwap"})
@@ -86,10 +87,18 @@ def analyze_rows(rows: list[dict[str, Any]], *, symbol: str, name: str | None, i
                  mark_support_resistance: bool, ma_periods: list[int] | None, rsi_period: int,
                  boll_period: int, boll_std: float, volume_ma: int, atr_period: int,
                  data_source: str | None, data_source_url: str | None = None,
-                 security_workspace: dict[str, Any] | None = None, compact: bool = False) -> dict[str, Any]:
-    normalized = validate_rows(rows, min_len=2)
-    selected = normalized[-max(2, min(int(limit), 4000)):]
-    active, unknown = ([], []) if compact and not indicators else normalized_indicators(indicators)
+                 security_workspace: dict[str, Any] | None = None, compact: bool = False,
+                 ftshare_pattern: FtSharePattern | None = None) -> dict[str, Any]:
+    replay = None
+    if ftshare_pattern is not None:
+        selected, replay = resolve_pattern(ftshare_pattern, rows, symbol, interval=interval, adjust=adjust)
+        fetched_count = len(rows)
+    else:
+        normalized = validate_rows(rows, min_len=2)
+        selected = normalized[-max(2, min(int(limit), 4000)):]
+        fetched_count = len(normalized)
+    plain = (compact and not indicators) or (replay is not None and indicators == [])
+    active, unknown = ([], []) if plain else normalized_indicators(indicators)
     periods = normalized_ma_periods(ma_periods)
     requested_metrics = [str(value).lower() for value in metrics] if metrics is not None else ([] if compact else ["rsi"])
     if mark_support_resistance and "support_resistance" not in requested_metrics: requested_metrics.append("support_resistance")
@@ -102,12 +111,15 @@ def analyze_rows(rows: list[dict[str, Any]], *, symbol: str, name: str | None, i
                          data_source=source, data_source_url=data_source_url, interval=interval, boll_period=boll_period,
                          boll_std=boll_std, volume_ma=volume_ma, rsi_period=rsi_period, atr_period=atr_period)
     payload["adjust"] = adjust
+    if replay is not None and ftshare_pattern is not None:
+        payload = add_pattern_annotations(payload, replay, ftshare_pattern)
     previous, latest = float(selected[-2]["close"]), dict(selected[-1])
     latest["change"] = round(float(latest["close"]) - previous, 6)
     latest["change_pct"] = round((float(latest["close"]) / previous - 1) * 100, 4) if previous else None
     return {"ok": True, "workflow": "codex_analyze_chart", "provider_mode": "external", "symbol": symbol,
             "name": name or symbol, "interval": interval, "adjust": adjust, "source": source, "status": "provided",
-            "count": len(selected), "fetched_count": len(normalized), "freshness": "provided_by_caller",
+            "count": len(selected), "fetched_count": fetched_count, "freshness": "provided_by_caller",
+            **({"interval_value": 15, "shape_import": replay} if replay is not None else {}),
             "latest": latest, "indicator_last": indicator_last(selected, active, ma_periods=periods, rsi_period=rsi_period,
             boll_period=boll_period, boll_std=boll_std, volume_ma=volume_ma, atr_period=atr_period), "metrics": metric_data,
             "chart": {"type": "kline", "interval": interval, "rows": selected, "indicators": active,
@@ -121,22 +133,33 @@ def analyze_symbol(symbol: str, *, interval: str = "day", interval_value: int = 
                    metrics: list[str] | None = None, mark_support_resistance: bool = False,
                    ma_periods: list[int] | None = None, rsi_period: int = DEFAULT_RSI_PERIOD,
                    boll_period: int = DEFAULT_BOLL_PERIOD, boll_std: float = DEFAULT_BOLL_STD,
-                   volume_ma: int = DEFAULT_VOLUME_MA, atr_period: int = DEFAULT_ATR_PERIOD) -> dict[str, Any]:
+                   volume_ma: int = DEFAULT_VOLUME_MA, atr_period: int = DEFAULT_ATR_PERIOD, display_window: dict[str, str] | None = None) -> dict[str, Any]:
     effective_adjust = normalize_adjustment(adjust)
     if effective_adjust is None: return adjustment_error()
     valid_interval, error = validate_interval(interval)
     if error: return {"ok": False, **error}
     resolved, name, symbol_error = resolve_symbol(symbol)
     if symbol_error: return {"ok": False, **symbol_error}
-    fetched = fetch_candles(resolved or symbol, interval=valid_interval or "day", interval_value=interval_value,
+    fetched = fetch_chart_window(resolved or symbol, valid_interval, interval_value, effective_adjust, display_window) if display_window is not None else fetch_candles(resolved or symbol, interval=valid_interval or "day", interval_value=interval_value,
                             session_count=session_count, limit=min(4000, max(2, int(limit))), adjust=effective_adjust)
     if not fetched.get("ok"): return fetched
+    if display_window is not None:
+        limit = len(fetched["rows"])
     result = analyze_rows(list(fetched.get("rows") or []), symbol=str(fetched.get("symbol") or resolved or symbol),
                           name=str(fetched.get("name") or name or symbol), interval=valid_interval or "day", limit=limit,
                           adjust=str(fetched.get("adjust") or effective_adjust), indicators=indicators, metrics=metrics,
                           mark_support_resistance=mark_support_resistance, ma_periods=ma_periods, rsi_period=rsi_period,
                           boll_period=boll_period, boll_std=boll_std, volume_ma=volume_ma, atr_period=atr_period,
                           data_source=str(fetched.get("source") or "ftshare"), data_source_url=fetched.get("source_url"))
+    if display_window is not None:
+        result["chart_payload"].update(range_key="custom", display_window=display_window)
+    result["chart_payload"]["interval_value"] = fetched.get("interval_value", interval_value)
+    if valid_interval == "minute":
+        result["chart_payload"]["minute_session_count"] = fetched.get("available_sessions")
+        result["chart_payload"].setdefault("data_meta", {}).update({
+            key: fetched[key] for key in ("source_interval_value", "timestamp_convention", "exchange_timezone",
+                                        "volume_unit", "volume_adjustment", "price_adjustment") if key in fetched
+        })
     analysis_warnings = result.get("warnings", [])
     result.update({key: fetched.get(key) for key in ("updated_at", "as_of", "exchange_timezone", "freshness", "status", "notice", "warnings", "volume_unit", "volume_adjustment", "price_adjustment", "timestamp_convention", "history_complete", "history_start", "history_end", "coverage_reason", "source_symbol", "requested_count", "requested_symbol", "resolved_symbol", "fallback_from", "fallback_reason", "bar_time_convention", "trading_date", "data_freshness") if key in fetched})
     result["warnings"] = list(fetched.get("warnings") or []) + analysis_warnings

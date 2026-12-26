@@ -31,7 +31,7 @@ class DrawingInteractionTests(unittest.TestCase):
 
     def test_tool_discovery_unambiguously_routes_all_current_chart_writes_without_removing_legacy_tools(self):
         tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
-        self.assertEqual(len(tools), 47)
+        self.assertEqual(len(tools), 49)
         self.assertIn('run_chart_function', tools)
         self.assertIn('list_chart_functions', tools)
         route = 'get_chart_context -> prepare_chart_edit -> apply_chart_edit -> get_chart_edit_status'

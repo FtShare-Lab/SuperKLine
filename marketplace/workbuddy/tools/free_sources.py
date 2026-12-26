@@ -437,18 +437,24 @@ def _parse_tencent_index(code: str, market: str, text: str) -> dict[str, Any] | 
     }
 
 
-def fetch_tencent_ticker_items() -> list[dict[str, Any]]:
+def fetch_tencent_ticker_items(symbols: list[str] | None = None) -> list[dict[str, Any]]:
     """Fetch real-time broad-index quotes for the bottom market strip.
 
     Returns the same item shape the FtShare ticker path uses, so the view
     renders identically. Empty list when the source is unreachable.
     """
-    cache_key = ("tencent_ticker", "all")
-    cached = _cache_get(cache_key)
-    if cached is not None:
-        return cached
+    # Keep the first index independent of all later batches. Only registry
+    # entries supply URL codes; a caller cannot add arbitrary upstream queries.
+    requested = set(symbols) if symbols is not None else None
     items: list[dict[str, Any]] = []
     for symbol, source in TENCENT_TICKER_SOURCES.items():
+        if requested is not None and symbol not in requested:
+            continue
+        cache_key = ("tencent_ticker", symbol)
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            items.append(dict(cached))
+            continue
         url = f"{TENCENT_SOURCE_URL}/q={source['code']}"
         text = _http_get_text(url)
         item = _parse_tencent_index(source["code"], source["market"], text or "")
@@ -460,8 +466,8 @@ def fetch_tencent_ticker_items() -> list[dict[str, Any]]:
             item["session_timezone"] = source.get("timezone", "Asia/Shanghai")
             item["session_open"] = source.get("open", "09:30")
             item["session_close"] = source.get("close", "15:00")
+            _cache_set(cache_key, dict(item))
             items.append(item)
-    _cache_set(cache_key, items)
     return items
 
 

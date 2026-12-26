@@ -385,7 +385,7 @@ test('actual bilingual source status UI uses text only and its retry cannot fetc
       assert.ok(elements.sourceHandoffText.textContent.length>0)
       assert.ok(!elements.sourceHandoffText.textContent.includes('test-secret'))
       assert.equal(elements.sourceHandoffRetry.hidden,status.next_action!=='retry_observation')
-      assert.equal(elements.sourceHandoffStatus.hidden,reason==='chart_not_ready' || reason==='source_matches_view')
+      assert.equal(elements.sourceHandoffStatus.hidden,['chart_not_ready','source_matches_view','source_missing','not_checked','source_handoff_pending'].includes(reason))
     }
   }
   render(sourceStatus('drawing_outcome_unknown'));assert.equal(elements.sourceHandoffRetry.hidden,true)

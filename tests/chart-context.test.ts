@@ -41,6 +41,25 @@ function publication(view='a'.repeat(32),conversation='A',sequence=1,active=true
 }
 function assembly(conversation:string):any { const agent={session:{id:conversation}}; return {agent,scope:agent} }
 
+test('a new annotated import is discoverable before mount and stays distinct from live edits',async()=>{
+  const directory=await mkdtemp(join(tmpdir(),'kline-import-context-'))
+  const broker=new ChartContextBroker(directory)
+  try {
+    const before=broker.prompt(assembly('A'))
+    assert.match(before,/unavailable/)
+    assert.match(before,/fresh context_ref and revision before preparing any edit/)
+    await broker.publish(publication())
+    for(const prompt of [before,broker.prompt(assembly('A'))]){
+      assert.match(prompt,/analyze_kline_rows once/)
+      assert.match(prompt,/import_ftshare_chart.*Never retype rows/)
+      assert.match(prompt,/ftshare_pattern in that call, without a live view/)
+      assert.match(prompt,/Keep the input interval/)
+      assert.match(prompt,/ftshare_pattern\.include_context=true/)
+      assert.match(prompt,/never request Chrome access/)
+    }
+  } finally {await rm(directory,{recursive:true,force:true})}
+})
+
 test('public host context carries a small interaction contract separate from untrusted chart data',async()=>{
   const directory=await mkdtemp(join(tmpdir(),'kline-intent-context-'))
   const broker=new ChartContextBroker(directory)

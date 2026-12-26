@@ -52,7 +52,7 @@ const allowlist = [
   // Only provider/indicator/geometry modules shared by the Codex adapter.
   // DSH context, HTTP application, and snapshot modules are intentionally not
   // present in this archive.
-  'tools/annotations.py', 'tools/calc.py', 'tools/comparisons.py', 'tools/scan.py', 'tools/drawing_templates.py', 'tools/chart_indicators.py', 'tools/channels.py', 'tools/channel_candidates.py',
+  'tools/annotations.py', 'tools/ftshare_pattern_replay.py', 'tools/calc.py', 'tools/comparisons.py', 'tools/scan.py', 'tools/drawing_templates.py', 'tools/chart_indicators.py', 'tools/channels.py', 'tools/channel_candidates.py',
   'tools/baostock_source.py', 'tools/draw.py', 'tools/fetch.py', 'tools/credential_sharing.py', 'tools/fibonacci.py', 'tools/free_sources.py', 'tools/foreign_daily.py', 'tools/lines.py',
   'tools/chart_math.py', 'tools/regression_channels.py', 'tools/pivots.py', 'tools/polylines.py', 'tools/price_bands.py', 'tools/price_series.py',
   'tools/price_sticks.py', 'tools/range_candidates.py', 'tools/rectangles.py', 'tools/trend_lines.py',

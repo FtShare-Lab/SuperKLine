@@ -5,6 +5,10 @@ description: 在 WorkBuddy 右栏看 K 线、对比股票、画线和批量巡�
 
 本插件在 WorkBuddy 中的 MCP 服务名为 ft-kline，工具可能显示为 mcp__ft-kline__analyze_kline_rows 等。普通开图先按下方规则检查可复用行情，无匹配行情或可用连接时调用本插件的 analyze_kline 一次。不要把 context_ref、chart_session 等内部引用输出到对话。修改前读取 get_chart_context，明确指定价格时用 prepare_chart_edit 的 horizontal_line 和 price，按下文区分候选、已提交和渲染回执，不重复提交。
 
+## 查询某天的形态
+
+每个快照日期调用一次 lookup_ftshare_patterns。需要在图上查看时，打开个股图表，点「形态」，选相同日期。FtShare 返回记录后才能报告命中或零条。若当前对话无法操作面板，说明查询停在哪一步，并指出面板入口。日 K 指标和本地候选形态不能代替快照查询。使用插件时无需搜索宿主账号目录。
+
 ## 切回任务后右栏空白
 
 - 用户要求恢复时，用本任务原 context_ref 调用 reopen_chart 一次，随后用 get_chart_context 核对标的、日期、画线和 chart_display。没有可见回执时明确说明，不能仅凭旧回执或标签判断原图可见。不要重新取数、重画或猜测引用。

@@ -101,6 +101,8 @@ def edit_annotation(payload, action, *, kind, annotation_id=None, anchor_time=No
     if kind == "text_annotation": obj["text"] = text
     elif kind == "number_annotation": obj["value"] = value
     else: obj["icon"] = icon
+    if previous and "ftshare_layer" in previous:
+        obj["ftshare_layer"] = previous["ftshare_layer"]
     if previous and previous.get("create_request_id"): obj["create_request_id"] = previous["create_request_id"]
     if action == "create":
         if request_id:

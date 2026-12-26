@@ -105,21 +105,26 @@ test('reopening unchanged key levels reuses the result instead of recalculating'
   runInContext('toggleKeyLevelPlan(); toggleKeyLevelPlan()', context)
   assert.equal(state.calls.length, 1)
 })
-test('real drawing and custom-level clear functions retain other symbols', () => {
+test('clearing chart drawings retains other symbols and minute periods', () => {
   const { state, context } = fixture()
-  state.userDrawings = [{ symbol: 'A' }, { symbol: 'B' }]
-  state.customLevels = [{ symbol: 'A' }, { symbol: 'B' }]
+  state.currentInterval = state.sourceCandleInterval = 'minute'
+  state.sourceCandleIntervalValue = 15
+  const drawings = [{ symbol: 'A', minuteStep: 15 }, { symbol: 'A', minuteStep: 40 }, { symbol: 'B', minuteStep: 15 }]
+  state.userDrawings = [...drawings]
+  state.customLevels = [...drawings]
   state.drawingMode = 'trend'
   state.drawingDraft = { time: 1 }
   state.setDrawingCaptureActive = () => {}
   state.renderUserDrawings = () => {}
+  for (const name of ['activeUserDrawings', 'activeCustomLevels']) {
+    const start = html.indexOf(`function ${name}(`)
+    runInContext(html.slice(start, html.indexOf('function ', start + 9)), context)
+  }
   runInContext(html.slice(html.indexOf('function clearCurrentUserDrawings('), html.indexOf('function resetChartViewport(')), context)
   runInContext(html.slice(html.indexOf('function clearCurrentCustomLevels('), html.indexOf('function persistAnnotationRemoval(')), context)
   runInContext('clearCurrentUserDrawings(); clearCurrentCustomLevels()', context)
-  assert.equal(state.userDrawings.length, 1)
-  assert.equal(state.userDrawings[0].symbol, 'B')
-  assert.equal(state.customLevels.length, 1)
-  assert.equal(state.customLevels[0].symbol, 'B')
+  assert.deepEqual([...state.userDrawings], drawings.slice(1))
+  assert.deepEqual([...state.customLevels], drawings.slice(1))
   assert.equal(state.drawingMode, '')
   assert.equal(state.drawingDraft, null)
 })

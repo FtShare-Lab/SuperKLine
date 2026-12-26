@@ -55,6 +55,7 @@ with tarfile.open(sys.argv[1]) as archive:
 }
 const env = {
   ...process.env,
+  SUPERKLINE_METRICS: 'off',
   DSH_HOME: dshHome,
   DSH_KLINE_CACHE_DIR: cache,
   DSH_KLINE_RUNTIME_DIR: runtime,
@@ -171,7 +172,7 @@ try {
     assert.equal((await fetch(target)).status,401,'assets must share the host admission fence')
     assert.equal((await fetch(target,{headers})).status,200,'authenticated browser assets must remain usable')
   }
-  for(const action of ['data_source_status','watchlist_save','configure_ftshare','fetch_security_workspace','workbench_prepare_edit']) {
+  for(const action of ['data_source_status','ftai_oauth','watchlist_save','configure_ftshare','fetch_security_workspace','workbench_prepare_edit']) {
     const target=new URL('/dsh-kline/api/tools/'+action,webUrl)
     assert.equal((await fetch(target,{method:'POST',body:'{}'})).status,401,action+' must refuse anonymous callers')
     assert.equal((await fetch(target,{method:'POST',headers:{...headers,Origin:'https://untrusted.invalid',
@@ -188,6 +189,10 @@ try {
     const data=await result.json()
     return data.structuredContent || data
   }
+  const patternProbe=await post('fetch_pattern_annotations',{symbol:'000001.XSHG',date:'20261218'})
+  assert.equal(patternProbe.error,'unsupported_symbol','pattern queries must reach the backend stock filter')
+  const oauthStatus=await post('ftai_oauth',{operation:'status'})
+  assert.deepEqual(Object.keys(oauthStatus).sort(),['connected','ok','persistent','phase'])
   const before=await post('watchlist_get',{})
   assert.deepEqual(before.watchlist.items,[],'rejected writes must not change the isolated watchlist')
   const saved=await post('watchlist_save',{watchlist:{groups:[{id:'default',name:'Test'}],

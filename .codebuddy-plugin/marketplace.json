@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "superkline",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "description": "免费行情数据。看日 K、对比股票、请 AI 画线。在右栏看图，接着在对话里调整或撤销画线。也可导入已授权的 FtShare MCP 行情。免费覆盖依公开源与账号权限而定。",
       "description_en": "Free market data. Open daily charts, compare stocks, and ask AI to draw. Keep the chart beside the conversation as you edit or undo drawings. Import candles from an authorized FtShare MCP connection. Free coverage depends on public sources and account access.",
       "source": "./marketplace/workbuddy"

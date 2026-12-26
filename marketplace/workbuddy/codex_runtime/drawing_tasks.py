@@ -1,5 +1,6 @@
 """Codex transport for the shared multi-drawing request contract."""
 from copy import deepcopy
+from core.usage_metrics import record as record_usage
 
 from codex_runtime.functions import run_chart_function
 from tools.drawing_requests import DrawingRequest, analysis_for, request_edits, candidate_diagnostic
@@ -63,6 +64,8 @@ def draw_many(store, context_ref, symbol, request_id, drawings):
                       history_state=applied["history_state"], chart_modified=True, context_ref=context_ref,
                       candidate_chart_session=prepared["chart_session"], chart_payload=applied["chart_payload"],
                       confirmation_scope="server_state_and_optional_ui_receipt_not_pixels", ui_receipt=applied["ui_receipt"], render_verified=False)
+    if result.get("chart_modified") is True:
+        record_usage("draw")
     cached = deepcopy(result)
     cached.pop("chart_payload", None)
     state.drawing_tasks[request_id] = {"intent": intent, "result": cached}

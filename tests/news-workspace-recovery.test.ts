@@ -14,7 +14,7 @@ const notice = source('function reloadIconMarkup(', 'function intelligenceItemsM
 const previous = () => ({ symbol: '000530.XSHE', source: { name: 'FtShare', updated_at: 'old timestamp' },
   news: [{ title: 'Previously loaded article' }], sections: { news: { state: 'available' } } })
 
-test('news errors distinguish service, network, permission and SDK failures and offer an inline retry', () => {
+test('news errors distinguish service, network, permission and SDK failures and direct retries to the global refresh', () => {
   const context = { t: (key: string) => key, escapeHtml: String, securityWorkspaceLoading: false,
     insightEmptyMarkup: (title: string, hint: string, action: string) => `${title} ${hint} ${action}` }
   const render = runInNewContext(notice + '; workspaceSectionNotice', context)
@@ -26,13 +26,14 @@ test('news errors distinguish service, network, permission and SDK failures and 
   ]) {
     const markup = render({ sections: { news: { state: 'error', errors: [{ code }] } } }, 'news')
     assert.ok(markup.includes(expected), code)
-    assert.match(markup, /data-workspace-retry/)
+    assert.match(markup, /workspaceRefreshHint/)
+    assert.doesNotMatch(markup, /data-workspace-retry/)
     if (code !== 'upstream_unavailable') assert.ok(!markup.includes('workspaceConnectionFailed'))
   }
   const anonymous = {code:'capability_limited',ftshare_key_configured:false}
   assert.match(render({sections:{news:{state:'error',errors:[anonymous]}}},'news'),/ftshareAnonymousLimited/)
   context.securityWorkspaceLoading = true
-  assert.match(render({ sections: { news: { state: 'error' } } }, 'news'), /disabled/)
+  assert.doesNotMatch(render({ sections: { news: { state: 'error' } } }, 'news'), /<button/)
 })
 
 test('failed news refresh retains articles and their original timestamp while fresh company data updates', () => {
@@ -120,7 +121,7 @@ test('failed refresh preserves existing news, and inline retry bypasses cached f
   assert.equal(context.securityWorkspaceData.sections.news.retained, undefined)
 })
 
-test('reload visibly replaces a previous error, disables the button and retains loaded articles', () => {
+test('reload visibly replaces a previous error, marks the panel busy and retains loaded articles', () => {
   const panels = Object.fromEntries(['newsWorkspacePanel', 'companyWorkspacePanel'].map(id => [id, {
     innerHTML: '', attributes: {} as Record<string, string>,
     setAttribute(name: string, value: string) { this.attributes[name] = value },
@@ -129,14 +130,14 @@ test('reload visibly replaces a previous error, disables the button and retains 
   const state = { securityWorkspaceLoading: true, currentSecurityWorkspace: () => failed,
     document: { getElementById: (id: string) => panels[id] },
     syncSecurityNavigation() {}, renderMarketTicker() {}, renderMarketWorkspace() {}, renderDragonWorkspace() {}, renderSecurityIntelligence() {},
-    workspaceSourceFooter: () => '', companyWorkspaceMarkup: () => '', escapeHtml: String, t: String,
+    displaySourceTime: String, workspaceSourceFooter: () => '', companyWorkspaceMarkup: () => '', escapeHtml: String, t: String,
   }
   const markup = source('function insightEmptyMarkup(', 'function intelligenceItemsMarkup(')
   const render = runInNewContext(markup + source('function renderSecurityWorkspace(', 'function workspaceHasContent(') + '; renderSecurityWorkspace', state)
   render()
   assert.match(panels.newsWorkspacePanel.innerHTML, /workspaceReloading/)
-  assert.match(panels.newsWorkspacePanel.innerHTML, /reload-icon/)
-  assert.match(panels.newsWorkspacePanel.innerHTML, /disabled/)
+  assert.doesNotMatch(panels.newsWorkspacePanel.innerHTML, /reload-icon|data-news-order/)
+  assert.doesNotMatch(panels.newsWorkspacePanel.innerHTML, /<button/)
   assert.equal(panels.newsWorkspacePanel.attributes['aria-busy'], 'true')
   assert.doesNotMatch(panels.newsWorkspacePanel.innerHTML, /HTTP 502/)
   state.securityWorkspaceLoading = false
@@ -148,7 +149,7 @@ test('reload visibly replaces a previous error, disables the button and retains 
   state.securityWorkspaceLoading = true
   render()
   assert.match(panels.newsWorkspacePanel.innerHTML, /Previously loaded article/)
-  assert.match(panels.newsWorkspacePanel.innerHTML, /workspaceReloading/)
+  assert.equal(panels.newsWorkspacePanel.attributes['aria-busy'], 'true')
 })
 
 test('news and company page refresh dispatch only one forced information request', async () => {

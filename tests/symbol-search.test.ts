@@ -145,3 +145,14 @@ test('search HTTP timeout aborts the request instead of leaving Searching foreve
   await assert.rejects(() => call('search_symbols', { query: '紫金' }, { timeoutMs: 10 }), (error: any) => error.code === 'backend_timeout')
   assert.equal(aborted, true)
 })
+
+test('input shows a known stock before debounce and closing it cancels the remote lookup', () => {
+  const f = fixture()
+  f.state.localMatches = [{symbol:'601899.XSHG', name:'紫金矿业'}]
+  f.api.schedule()
+  assert.match(f.results.innerHTML, /紫金矿业/)
+  assert.equal(f.requests.length, 0)
+  assert.equal(f.pendingTimers.size, 1)
+  f.api.close()
+  assert.equal(f.pendingTimers.size, 0)
+})

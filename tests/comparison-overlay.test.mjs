@@ -7,7 +7,7 @@ const html = readFileSync(new URL('../view/kline.html', import.meta.url), 'utf8'
 const start = html.indexOf('const comparisonDateFormatters = new Map();')
 const end = html.indexOf('function renderComparisonLegend(', start)
 assert.ok(start >= 0 && end > start)
-const context = { exchangeTimezone: 'Asia/Shanghai', isIntradayRange: () => false }
+const context = { exchangeTimezone: 'Asia/Shanghai', comparisonInterval: () => 'day' }
 vm.runInNewContext(`${html.slice(start, end)}\nglobalThis.aligned = comparisonAlignedRows; globalThis.sharedBase = comparisonSharedBase; globalThis.zoneFor = comparisonTimezone;`, context)
 
 const at = (iso) => Date.parse(iso) / 1000
@@ -29,7 +29,7 @@ test('cross-market daily sessions align by local trading date', () => {
 })
 
 test('minute comparison requires the same timestamp', () => {
-  context.isIntradayRange = () => true
+  context.comparisonInterval = () => 'minute'
   const primary = [candle('2026-11-09T01:30:00Z', 100), candle('2026-11-09T01:31:00Z', 101), candle('2026-11-09T01:32:00Z', 102)]
   const series = { symbol: '000300.XSHG', rows: [candle('2026-11-09T01:30:00Z', 4000), candle('2026-11-09T01:32:00Z', 4040)] }
   assert.deepEqual(plain(context.aligned(primary, series, 'Asia/Shanghai', true).map((point) => point?.value ?? null)), [100, null, 101])
@@ -41,7 +41,7 @@ test('US index aliases use New York trading dates without metadata', () => {
 })
 
 test('multiple comparison lines use one shared zero-return date', () => {
-  context.isIntradayRange = () => false
+  context.comparisonInterval = () => 'day'
   const primary = [candle('2026-11-09T07:00:00Z', 100), candle('2026-11-10T07:00:00Z', 105), candle('2026-11-11T07:00:00Z', 110)]
   const first = { symbol: '000300.XSHG', rows: [candle('2026-11-09T07:00:00Z', 4000), candle('2026-11-10T07:00:00Z', 4100), candle('2026-11-11T07:00:00Z', 4200)] }
   const later = { symbol: '100.NDX', exchange_timezone: 'America/New_York', rows: [candle('2026-11-10T21:00:00Z', 20000), candle('2026-11-11T21:00:00Z', 21000)] }

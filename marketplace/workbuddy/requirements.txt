@@ -4,3 +4,5 @@ pydantic-settings==2.14.2
 TA-Lib==0.8.2
 baostock==0.9.4
 ftshare @ https://github.com/FTShare-Lab/FTShare-python-sdk/archive/refs/tags/v1.0.7.tar.gz
+keyring==25.7.0
+filelock==3.32.7

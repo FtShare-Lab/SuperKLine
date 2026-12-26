@@ -30,9 +30,9 @@ test('settings default theme and language to following the host', () => {
 
 test('FtShare setup explains automatic credential sources without rendering secrets', () => {
   assert.match(html, /id="ftshareAdapterHint"/)
-  assert.match(html, /id="settingsSectionFtshare"/)
-  assert.match(html, /id="ftshareManageBtn"/)
-  assert.match(html, /showSettingsSection\("ftshare"\)/)
+  assert.doesNotMatch(html, /id="settingsSectionFtshare"|data-settings-section="ftshare"/)
+  assert.match(html, /id="ftshareKeyDetails"/)
+  assert.match(html, /showSettingsSection\("source"\)/)
   assert.match(html, /data-i18n="sourceAutoload"/)
   assert.match(html, /data-i18n="checkAvailability"/)
   assert.match(html, /data-i18n="sourceIntro"/)

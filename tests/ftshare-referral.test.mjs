@@ -28,7 +28,11 @@ test('all three hosts tag website, login return, docs, SDK/MCP and static fallba
     assert.ok(links.some(l => l.dataset.ftshareDestination === 'docs'))
     const a = api(host, links)
     a.syncFtshareReferralLink()
-    for (const l of links) verify(l.href, host)
+    for (const l of links) {
+      const u = verify(l.href, host)
+      assert.equal(l.dataset.referral, l.dataset.ftshareEntry === 'welcome' ? 'welcome' : 'settings_' + l.dataset.ftshareDestination)
+      if (u.pathname === '/login') verify(decodeURIComponent(u.searchParams.get('redirect_uri')), host)
+    }
     assert.equal(verify(a.ftshareWebsiteUrl(), host).pathname, '/')
     const login = verify(a.ftshareAccountUrl(), host)
     const profile = verify(decodeURIComponent(login.searchParams.get('redirect_uri')), host)
@@ -118,7 +122,8 @@ test('packaged MCP links carry the host campaign even before scripts run', async
   for (const host of ['workbuddy', 'codex']) {
     const page = chartResource(host === 'workbuddy')
     const links = [...page.matchAll(/<a\b[^>]*data-ftshare-entry="[^"]+"[^>]*href="([^"]+)"/g)]
-    assert.ok(links.length >= 5)
+    assert.deepEqual(links.map(([tag]) => tag.match(/data-ftshare-destination="([^"]+)"/)[1]).sort(), ['account', 'docs', 'website', 'website'])
+    assert.equal(links.filter(([tag]) => tag.includes('data-ftshare-entry="welcome"')).length, 1)
     for (const [, href] of links) {
       const url = verify(href.replaceAll('&amp;', '&'), host)
       const redirect = url.searchParams.get('redirect_uri')

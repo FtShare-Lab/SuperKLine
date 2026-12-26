@@ -29,6 +29,8 @@ const CHART_ACTIONS = new Set([
   'fetch_comparison_candles',
   'fetch_security_workspace',
   'fetch_market_pulse',
+  'fetch_pattern_annotations',
+  'fetch_pattern_image',
   'fetch_market_board_detail',
   'fetch_security_intelligence',
   'watchlist_get',
@@ -41,7 +43,9 @@ const CHART_ACTIONS = new Set([
   'search_symbols',
   'symbol_directory',
   'data_source_status',
+  'usage_events',
   'configure_ftshare',
+  'ftai_oauth',
   'share_ftshare',
   'test_ftshare_connection',
   'workbench_run_ta',
@@ -257,7 +261,7 @@ async function serveRuntimeSession(request: IncomingMessage, response: ServerRes
         sendJson(response, 404, { ok: false, error: 'unsupported_chart_action' })
         return
       }
-      if ((action.startsWith('workbench_') || action === 'share_ftshare') && (
+      if ((action.startsWith('workbench_') || action === 'share_ftshare' || action === 'ftai_oauth') && (
         request.headers['content-type']?.split(';')[0] !== 'application/json'
         || request.headers.origin && new URL(request.headers.origin).host !== request.headers.host
         || request.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(String(request.headers['sec-fetch-site']))

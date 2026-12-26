@@ -2,7 +2,7 @@
 
 # Super K-Line
 
-**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
+**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex), [FtAi Desktop](plugins/ftai/README.md) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
 
 [简体中文](README.md) · English · [Install](#install) · [Try five prompts](#try-five-prompts) · [Compare hosts](#compare-hosts) · [FAQ](#faq)
 
@@ -15,6 +15,8 @@
 *In this example, the automatic scan found no qualifying channel. The agent then selected three points from the daily candles and checked the fit over 45 bars. The chat on the left explains the choice.*
 
 Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
+
+For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times. On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date.
 
 ## Install
 
@@ -122,11 +124,14 @@ In DeepSeek Harness, select a group and ask “Show the date, MA60 and RSI for e
 | DeepSeek Harness Desktop | Sidebar or workbench | Watchlist groups persist across chats. Alerts run while the local service is active and the computer is awake. |
 | Codex Desktop | Local chat and right panel | Edit drawings in chat. Charts and watchlists belong to the current connection. |
 | WorkBuddy Desktop | Chat card, then right panel | Reopen a saved chart from **View all artifacts** in the original task. |
+| FtAi Desktop | Right panel | Uses the current FtAi account. Ask “Open the daily chart for Kweichow Moutai” or open the Shanghai Composite from the empty panel. |
 
 ## FAQ
 
 <details>
 <summary>Do I need a FtShare key?</summary>
+
+In the chart, choose **Settings → Data source → Sign in with FtAi** and approve in your browser. An existing FtShare key takes priority. If secure storage is unavailable, sign-in lasts only until the plugin process exits.
 
 Start with daily charts without a key. Minute bars, news and company data depend on the provider and account permissions. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) and test it in **Settings → Data sources**. Keep keys out of chat.
 
@@ -180,6 +185,8 @@ If you already added the FtShare marketplace, open **Plugins** in Codex and choo
 
 Start a new local Codex chat and ask “Open China Merchants Bank's daily chart.” The first chart requests the right panel automatically. When Codex opens the panel, the inline chart collapses. If the panel stays closed, use the chart card’s expand arrow. Custom MCP connections can set `FT_KLINE_CODEX_SURFACE` to `panel` for automatic requests or `inline` for manual expansion. If you still use `ft-kline`, follow the [migration notes](docs/superkline-migration.md#codex-plugin-id-transition) to keep a single active installation.
 
+Drawing, editing and undo require an interactive chart in Codex Desktop. Codex CLI supports market data and analysis. Install `superkline` once. Its MCP server keeps the name `ft-kline` for compatibility.
+
 If ChatGPT Work can mention the plugin but lists zero tools, check the local MCP catalog in Codex on this computer. On `runtime_preparing`, wait for setup and retry the read. Check the status of an uncertain edit before retrying. [Upstream report](https://github.com/openai/codex/issues/68527)
 
 </details>
@@ -232,6 +239,8 @@ Valid until **December 28**, subject to WeChat’s prompt. If expired, request a
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="WeChat invitation for DSH 金融工作台插件讨论三群" width="260"></a>
 
 ## Documentation
+
+DSH, Codex, WorkBuddy and FtAi Desktop include channel tags on official FtShare data requests by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to turn them off. Usage counting is on by default. Builds with a reporting endpoint automatically send daily totals by host, including feature counts, API access tiers and return flags. Aggregates are retained for 30 days. Choose local only or turn counting off in Settings under Usage statistics.
 
 | Topic | Link |
 | --- | --- |

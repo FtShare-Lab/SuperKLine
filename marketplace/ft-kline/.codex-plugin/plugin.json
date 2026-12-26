@@ -1,6 +1,6 @@
 {
   "name": "superkline",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Free market data for daily charts. Compare stocks and ask AI to draw support levels or trend channels. Edit or undo drawings as you work. Free coverage depends on public sources and account access.",
   "interface": {
     "displayName": "Super K-Line",

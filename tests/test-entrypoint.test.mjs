@@ -25,6 +25,7 @@ test('test subprocess environment does not inherit live credentials, host identi
   const isolated = isolatedTestEnvironment(original, join(tmpdir(), 'test-owned'), 'python')
   for (const key of ['FTSHARE_API_KEY','DSH_KLINE_SETTINGS_KEY_FILE','DSH_KLINE_HOST_PID']) assert.equal(key in isolated, false)
   assert.ok(!JSON.stringify(isolated).includes('live-')); assert.ok(!JSON.stringify(isolated).includes('test-secret'))
+  assert.equal(isolated.SUPERKLINE_METRICS, 'off')
   assert.equal(isolated.PATH, 'kept'); assert.equal(isolated.PYTHONUTF8, '1')
   assert.equal(isolated.DSH_KLINE_TEST_PYTHON, 'python'); assert.equal(original.FTSHARE_API_KEY, 'test-secret')
 })

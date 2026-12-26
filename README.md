@@ -2,9 +2,9 @@
 
 # 超级K线助手 · Super K-Line
 
-**免费行情数据，一句话让 AI 画出趋势通道。** 在 [DeepSeek Harness](#deepseek-harness-desktop推荐)、[Codex](#codex) 或 [WorkBuddy](#workbuddy-desktop插件市场) 里，边聊边看 K 线。想调整时，可以只移动一个点，也可以撤销上一步。
+**免费行情数据，一句话让 AI 画出趋势通道。** 在 [DeepSeek Harness](#deepseek-harness-desktop推荐)、[Codex](#codex)、[FtAi Desktop](plugins/ftai/README.md) 或 [WorkBuddy](#workbuddy-desktop插件市场) 里，边聊边看 K 线。想调整时，可以只移动一个点，也可以撤销上一步。
 
-简体中文 · [English](README.en.md) · [安装](#安装) · [试试这五句话](#试试这五句话) · [三端对比](#三端对比) · [常见问题](#常见问题)
+简体中文 · [English](README.en.md) · [安装](#安装) · [试试这五句话](#试试这五句话) · [宿主对比](#宿主对比) · [常见问题](#常见问题)
 
 [![跨平台测试](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml/badge.svg?branch=main)](https://github.com/FtShare-Lab/SuperKLine/actions/workflows/install.yml) [![npm](https://img.shields.io/npm/v/superkline?label=npm)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![npm 月下载量](https://img.shields.io/npm/dm/superkline?label=downloads%2Fmonth)](https://www.npmjs.com/package/superkline?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![最新发布](https://img.shields.io/github/v/release/FtShare-Lab/SuperKLine?label=Release)](https://github.com/FtShare-Lab/SuperKLine/releases/latest?utm_source=dsh_kline&utm_medium=github&utm_campaign=evergreen) [![MIT](https://img.shields.io/github/license/FtShare-Lab/SuperKLine)](LICENSE)
 
@@ -15,6 +15,8 @@
 *这次自动筛选没有找到合格通道。AI 从日 K 中选出三个锚点，用 45 根 K 线核对贴合度。左边是选点依据，右边是画出的通道。*
 
 部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)。
+
+复盘分钟行情时，点 **自定义**，填入每根 K 线的分钟数（例如 19）和起止时间。查看 A 股形态时，点 **K线形态** 并选择日期，即可在 15 分钟图上查看 FtShare 返回的区间和关键点。形态数据依账号权限和当日覆盖而定。
 
 ## 安装
 
@@ -115,18 +117,21 @@
 
 [自选分组](docs/images/superkline/watchlist.png) · [大盘概览](docs/images/superkline/market.png) · [日 K 与指标](docs/images/superkline/chart.png) · [绘图工作台](docs/images/superkline/workbench.png)
 
-## 三端对比
+## 宿主对比
 
 | 宿主 | 在哪里看图 | 使用区别 |
 | --- | --- | --- |
 | DeepSeek Harness Desktop | 侧栏或工作台 | 自选分组跨对话保留。电脑未休眠且本地服务运行时可检查价格预警。 |
 | Codex 桌面版 | 本机对话与右栏 | 在对话中修改图形。图表和自选保留在当前连接中。 |
 | WorkBuddy 桌面版 | 先显示图卡，再请求右栏 | 回到原任务，可从「查看所有产物」重新打开已保存的图表。 |
+| FtAi Desktop | 对话右栏 | 使用当前 FtAi 账号的行情权限。可以说「打开贵州茅台日 K」，也可在空白面板点「打开上证指数日 K」。 |
 
 ## 常见问题
 
 <details>
 <summary>需要 FtShare Key 吗？</summary>
+
+在图表「设置 → 数据源」点 **使用 FtAi 账号登录**，按浏览器提示授权即可。已配置的 FtShare Key 优先使用。系统钥匙串不可用时，登录仅在当前进程有效。
 
 可以先用免 Key 日 K。分钟线、新闻和公司资料取决于数据源和账号权限。需要更多行情时，[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)，在图表「设置 → 数据源」中配置并测试。请勿把 Key 发到对话里。
 
@@ -180,6 +185,8 @@ Agent 需具备插件管理或终端权限；安装确认和重启按宿主提�
 
 在 **Codex → 这台电脑** 开新对话，请求「打开招商银行日 K」。首次开图会自动请求右栏，展开后内嵌图卡会收起。若未展开，可点击图卡的展开箭头。自定义 MCP 可将 `FT_KLINE_CODEX_SURFACE` 设为 `panel` 启用自动请求，或使用 `inline` 保留手动展开。旧版 `ft-kline` 用户请先看[切换说明](docs/superkline-migration.md#codex-插件标识切换)，避免同时启用两份。
 
+画线、编辑和撤销需要 Codex 桌面端的交互图表。Codex CLI 支持行情查询和分析。安装名为 `superkline`，MCP 服务保留 `ft-kline` 以兼容已有配置，无需再装一份。
+
 在 ChatGPT Work 中能 @ 插件但工具数为零时，请切换到本机 Codex 检查 MCP 工具目录。返回 `runtime_preparing` 时，等待依赖就绪后重试只读请求。绘图结果未知时先查状态。[上游反馈](https://github.com/openai/codex/issues/68527)
 
 </details>
@@ -232,6 +239,8 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="DSH 金融工作台插件讨论三群微信群二维码" width="260"></a>
 
 ## 文档
+
+DSH、Codex、WorkBuddy 和 FtAi Desktop 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。使用统计默认开启。有接收端时自动发送按宿主和日期汇总的功能次数、接口档位与回访标记，保留 30 天。可在「设置 → 简介与指引 → 使用统计」选择仅本机或关闭。
 
 | 主题 | 入口 |
 | --- | --- |

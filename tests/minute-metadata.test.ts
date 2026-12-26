@@ -13,7 +13,7 @@ const workspaces=between('function rememberWorkspaceTab(','async function closeW
 const rows=[1,2].map(time=>({time:time*60,open:31,high:33,low:30,close:32,volume:1}))
 function fixture() {
   const c:any={currentSymbol:'TEST.X',currentName:'测试',currentInterval:'minute',currentRangeKey:'custom',currentAdjust:'forward',
-    sourceCandles:rows,sourceCandleInterval:'minute',sourceCandleIntervalValue:null,localChartDataMeta:{source:'ftshare'},lastChartPayload:null,
+    selectedMinuteStep:null,minuteSessionCount:5,symbolOpenRequestId:0,sourceCandles:rows,sourceCandleInterval:'minute',sourceCandleIntervalValue:null,localChartDataMeta:{source:'ftshare'},lastChartPayload:null,
     legacySequenceRowHashes:new Map(),
     sourceRowsForCurrentInterval:()=>c.sourceCandles,cropRowsForRange:(value:any)=>value,buildLocalIndicatorCommands:()=>[],activeIndicators:()=>['vol'],
     indicatorStateVersion:1,INDICATOR_HISTORY_BUFFER_DAYS:0,lastLines:[],lastMarks:[],lastHorizontalLines:[],lastAgentTrendLines:[],lastAgentChannels:[],lastAgentRectangles:[],lastAgentFibonacci:[],lastAgentPolylines:[],lastAgentAnnotations:[],lastAgentSeriesLines:[],lastAgentPriceBands:[],lastAgentPriceSticks:[],lastAgentPricePatterns:[],lastAgentNineCounts:[],
@@ -26,13 +26,13 @@ function fixture() {
   const api=runInNewContext(sequenceHash+build+collect+workspaces+';({build:buildLocalChartPayload,hash:candleSequenceHash,capture:()=>captureChartContext("a".repeat(32)),remember:rememberWorkspaceTab,select:selectWorkspaceTab})',c)
   const receive=(value:any,symbol='TEST.X')=>{
     c.structured={symbol,interval:'minute',interval_value:value,adjust:'forward',data_meta:{source:'ftshare'},chartCommands:[{type:'SET_CANDLES',rows}]}
-    runInNewContext(ingest,c);c.currentSymbol=symbol;c.lastChartPayload=c.structured
+    runInNewContext(ingest,c);c.currentSymbol=symbol;c.lastChartPayload={...c.structured,interval_value:Number.isInteger(value) && value>=1 && value<=240 ? value : null}
   }
   return {c,api,receive}
 }
 
 test('declared minute size survives actual ingestion, repeated local redraw and observation without changing rows',()=>{
-  for(const size of [1,5,15,240]) {
+  for(const size of [1,5,15,20,40,240]) {
     const {c,api,receive}=fixture();receive(size)
     for(let n=0;n<3;n++) {
       c.lastChartPayload=api.build(rows)

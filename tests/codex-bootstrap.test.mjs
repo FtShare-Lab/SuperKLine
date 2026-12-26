@@ -53,6 +53,8 @@ test('a client caching its first catalog can call analyze_kline without refreshi
     assert.equal(f.forwarded.at(-1).id, 3, 'dispatch the original call once ready')
     assert.ok(!f.replies.some(r => r.method === 'notifications/tools/list_changed'))
     f.send({id:5, method:'tools/call', params:{name:'ft_kline_runtime_status', arguments:{}}})
+    assert.equal(f.replies.at(-1).result.structuredContent.request_ready, true)
+    assert.equal(f.replies.at(-1).result.structuredContent.phase, 'ready')
     assert.equal(f.replies.at(-1).result.structuredContent.plugin_version, f.replies[0].result.serverInfo.version)
     f.send({ id: 4, method: 'tools/list' })
     assert.deepEqual(f.replies.at(-1).result.tools, initial)

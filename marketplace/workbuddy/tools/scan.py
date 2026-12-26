@@ -1,5 +1,6 @@
 """Bounded, read-only multi-symbol snapshots; no chart publication or storage access."""
 from concurrent.futures import ThreadPoolExecutor
+from core.usage_metrics import record as record_usage
 from typing import Annotated, Any, Callable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -139,6 +140,8 @@ def scan_symbols(request: ScanRequest, *, fetch: Callable, resolve: Callable) ->
     if request.compact:
         results = [_compact_row(row) if row["ok"] else row for row in results]
     success = sum(item["ok"] for item in results)
+    if success:
+        record_usage("scan")
     report = {"ok": success > 0, "workflow": "read_only_symbol_scan", "chart_changed": False,
             "input_count": len(request.symbols), "unique_count": len(results),
             "duplicate_count": len(request.symbols) - len(results), "success_count": success,
