@@ -4,7 +4,7 @@
 
 1. 传入带交易所后缀的 `symbol`，将 `interval` 设为 `minute`、`adjust` 设为 `none`。
 2. 在 `rows` 中传入同一标的的不复权完整 15 分钟 OHLCV。每根均须带真实开盘和收盘时间，可使用 `open_time` 和 `time`，单位为 Unix 秒。
-3. 将形态记录作为 `ftshare_pattern` 传入。使用 `pattern`、`stock_code`、`start_time`、`end_time` 和 `key_points`，并显式设置 `time_basis` 为 `bar_open`。时间写为北京时间的 `YYYY-MM-DD HH:MM`。可在 `horizontal_levels` 里提供已核实的 `label` 和 `price`，用于参考水平线。旧的 `ftshare_double_top` 和可选的 `neckline_price` 仍可用于双重顶。每次调用只选一种输入形式。
+3. 将形态记录作为 `ftshare_pattern` 传入。使用 `pattern`、`stock_code`、`start_time`、`end_time` 和 `key_points`，并显式设置 `time_basis` 为 `bar_open`。时间写为北京时间的 `YYYY-MM-DD HH:MM`。将接口的 `key_levels`、`support_levels`、`resistance_levels` 原样放入形态记录。插件按价格去重，绘制淡虚线。只有用户另外要求可编辑的水平线时才使用 `horizontal_levels`，避免同一价位再次出现彩色价签。旧的 `ftshare_double_top` 和可选的 `neckline_price` 仍可用于双重顶。每次调用只选一种输入形式。
 
 需要对照原图时，在 `ftshare_pattern` 中设置 `include_context: true` 保留全部输入 K 线，外层传 `indicators: []` 隐藏默认指标。蓝色阴影只覆盖形态范围，`shape_import.highlight` 返回首尾 K 线的收盘时间戳。蓝点定位原始价位，文字框和引线随视口布局。若有原图的水平虚线价位，可用 `guides` 显式传入最多 32 项，每项包含正数 `price` 及 `color`（`red` 或 `green`）。这是插件的可选绘图参数。请把读图估算值和 FtShare 原始字段分开记录。未提供时不会推测虚线。
 

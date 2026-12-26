@@ -853,7 +853,10 @@ async def import_ftshare_chart(
     with a fresh filename using the host's permitted file tools. Never overwrite files or copy
     credentials. Pass only the basename. Do not manually transcribe candles or call analyze_kline_rows
     again. The file specifies the symbol, interval=minute, adjust=none, ordered unadjusted 15m
-    rows (open_time, time, open, high, low, close, volume), and ftshare_pattern with time_basis=bar_open.
+    rows (exactly open_time, time, open, high, low, close, volume), and ftshare_pattern with time_basis=bar_open.
+    The file format implies 15 minutes; omit interval_value. Keep key_levels, support_levels and
+    resistance_levels on ftshare_pattern. The chart renders them as dashed guides automatically.
+    Do not recreate those guides as editable horizontal lines or price tags.
     """
     try:
         chart = await asyncio.to_thread(read_chart_input, filename)

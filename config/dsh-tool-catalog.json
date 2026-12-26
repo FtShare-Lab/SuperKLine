@@ -993,7 +993,7 @@
       "name": "calc_metrics"
     },
     {
-      "description": "Open a user-supplied FtShare JSON chart (rows + ftshare_pattern) in one call. No live view needed.\n\nFor an authorized local input outside ~/SuperKLine/imports/, stage an unchanged copy there\nwith a fresh filename using the host's permitted file tools. Never overwrite files or copy\ncredentials. Pass only the basename. Do not manually transcribe candles or call analyze_kline_rows\nagain. The file specifies the symbol, interval=minute, adjust=none, ordered unadjusted 15m\nrows (open_time, time, open, high, low, close, volume), and ftshare_pattern with time_basis=bar_open.",
+      "description": "Open a user-supplied FtShare JSON chart (rows + ftshare_pattern) in one call. No live view needed.\n\nFor an authorized local input outside ~/SuperKLine/imports/, stage an unchanged copy there\nwith a fresh filename using the host's permitted file tools. Never overwrite files or copy\ncredentials. Pass only the basename. Do not manually transcribe candles or call analyze_kline_rows\nagain. The file specifies the symbol, interval=minute, adjust=none, ordered unadjusted 15m\nrows (exactly open_time, time, open, high, low, close, volume), and ftshare_pattern with time_basis=bar_open.\nThe file format implies 15 minutes; omit interval_value. Keep key_levels, support_levels and\nresistance_levels on ftshare_pattern. The chart renders them as dashed guides automatically.\nDo not recreate those guides as editable horizontal lines or price tags.",
       "inputSchema": {
         "properties": {
           "filename": {
