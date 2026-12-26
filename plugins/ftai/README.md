@@ -31,6 +31,6 @@
 
 Free market data for interactive charts in FtAi Desktop. Free coverage depends on public sources and account access. Click the chart icon in the conversation header or type `/kline`. Ask Super K-Line to open a daily chart and draw a line, then use `/kline-undo` or `/kline-redo`.
 
-Official FtShare requests include channel tags by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to disable them. Local counters are off by default.
+Official FtShare requests include channel tags by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to disable them. Usage counting is enabled by default. In Settings, choose local-only counting or turn it off.
 
 The plugin uses `ftshare.token` for your FtShare subscription. Quotes may use your allowance. Query parameters go to the selected provider. The local Python service does not persist the host token. Clear separately saved credentials before uninstalling. The first chart checks existing Python 3.11+ environments. If dependencies are missing, select an interpreter or create a dedicated environment in the sidebar.

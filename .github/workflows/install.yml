@@ -75,6 +75,14 @@ jobs:
           export SUPERKLINE_TEST_CHROME="$(command -v google-chrome)"
           node scripts/smoke-workbuddy-lifecycle.mjs
 
+      - name: Build and verify the FtAi adapter and isolated chart panel
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        working-directory: plugins/ftai
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm test
+
       - name: Create the release package
         run: |
           pnpm pack:release

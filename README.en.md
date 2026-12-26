@@ -16,7 +16,7 @@
 
 Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
 
-For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times. On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date.
+For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times. On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date. Enable moving averages under **Indicators** to view them alongside the pattern. Switch to the 30-day or 1-year daily view to see its trading dates highlighted. Availability depends on account access and the fields supplied by FtShare. A snapshot with only a time range displays the range.
 
 ## Install
 
