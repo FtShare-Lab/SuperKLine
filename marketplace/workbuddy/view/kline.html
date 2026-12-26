@@ -10185,6 +10185,9 @@ async function applyChartCommands(payload) {
   drawAgentFibonacciCommands(cmds);
   drawAgentPolylineCommands(cmds);
   drawAgentAnnotationCommands(cmds);
+  if (payload.local_render && currentInterval === "day" && !ftshareWindowId) {
+    drawDailyPatternOverview();
+  }
   drawHorizontalLineCommands(cmds);
   drawAgentTrendLineCommands(cmds);
   drawAgentChannelCommands(cmds);
@@ -13790,6 +13793,27 @@ function viewDrawingCheckpointKey(payload) {
   return JSON.stringify([payload.symbol, payload.interval, payload.interval_value ?? null,
     payload.adjust, meta.source, meta.timestamp_convention, meta.volume_unit, meta.volume_adjustment,
     meta.price_adjustment]);
+}
+// A daily candle can summarize the date of a 15-minute pattern, but cannot
+// represent the order or exact price anchors of its intraday key points.
+function drawDailyPatternOverview() {
+  const saved = Array.from(minuteChartCheckpoints.values()).reverse().find(chart =>
+    chart.symbol === currentSymbol && chart.interval === "minute" && chart.interval_value === 15);
+  const layer = saved?.chartCommands.find(cmd => cmd.ftshare_layer)?.ftshare_layer;
+  if (!layer?.highlight || !kchart) return;
+  const firstDay = dateInputValue(layer.highlight.first, "Asia/Shanghai");
+  const lastDay = dateInputValue(layer.highlight.last, "Asia/Shanghai");
+  // A-share trading days use UTC+8 for both intraday and daily timestamps.
+  const bars = currentCandles.filter(row => {
+    const day = new Date((row.time + 8 * 3600) * 1000).toISOString().slice(0, 10);
+    return day >= firstDay && day <= lastDay;
+  });
+  if (!bars.length) return;
+  const first = bars[0], last = bars[bars.length - 1];
+  kchart.createOverlay({ id: "ftshare-daily-overview", name: "ftvFtShareWindow", lock: true, groupId: "agentAnnotations",
+    paneId: "candle_pane", points: [first, last].map(row => ({ timestamp: row.time * 1000, value: row.close })),
+    extendData: { name: layer.name + " · " + minutePeriodLabel(15, true),
+      highlight: { first: first.time, last: last.time }, guides: [] } });
 }
 function restoreMinuteChartCommands(previousPayload) {
   const previousKey = viewDrawingCheckpointKey(previousPayload);

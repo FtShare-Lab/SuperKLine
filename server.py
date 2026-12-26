@@ -871,7 +871,8 @@ async def import_ftshare_chart(
         pattern = pattern.model_copy(update={"include_context": include_context})
     return await analyze_kline_rows(
         rows=chart.rows, symbol=chart.symbol, name=chart.name, interval=chart.interval,
-        adjust=chart.adjust, limit=chart.limit, indicators=chart.indicators,
+        adjust=chart.adjust, limit=chart.limit,
+        indicators=chart.indicators if "indicators" in chart.model_fields_set else None,
         data_source=chart.data_source, ftshare_pattern=pattern,
     )
 

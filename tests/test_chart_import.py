@@ -32,6 +32,7 @@ def test_json_import_preserves_originals_and_uses_one_publish(staged):
         pub.assert_called_once()
         assert result.structuredContent["shape_import"]["status"] == "complete"
         assert result.structuredContent["count"] == 11 and result.structuredContent["chart_ready"]
+        assert "ma" in pub.call_args.args[0]["indicators"]
         commands = pub.call_args.args[0]["chartCommands"]
         annotations = [a for a in commands if a["type"] == "DRAW_AGENT_ANNOTATION"]
         assert len({a["id"] for a in annotations}) == 4
@@ -39,6 +40,10 @@ def test_json_import_preserves_originals_and_uses_one_publish(staged):
         assert annotations[0]["ftshare_layer"]["highlight"] == dict(first=obj["rows"][2]["time"], last=obj["rows"][5]["time"])
         assert asyncio.run(server.import_ftshare_chart(path.name)).structuredContent["count"] == 4
     assert path.read_bytes() == original
+    path.write_text(json.dumps({**obj, "indicators": []}))
+    with patch("server.publish_chart", return_value=("test", "")) as pub:
+        asyncio.run(server.import_ftshare_chart(path.name))
+        assert pub.call_args.args[0]["indicators"] == []
 
 
 def test_json_import_rejects_paths_and_invalid_input_without_echo(staged):
