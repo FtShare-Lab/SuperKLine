@@ -55,6 +55,6 @@ pnpm sync:npm-mirror "${VERSION:?}"
 
 ## 统计口径
 
-市场显示 npm 下载量需市场目录关联本包，发布 npm 本身不会自动改目录。下载包含更新、重复下载和自动构建，不能称为安装人数；本候选未添加用户追踪或安装遥测。
+市场显示 npm 下载量需市场目录关联本包，发布 npm 本身不会自动改目录。下载包含更新、重复下载和自动构建，不能称为安装人数；插件内使用统计与 npm 下载量分开统计。
 
 参考：[npm 公开包](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages/)、[npm publish](https://docs.npmjs.com/cli/commands/npm-publish/)、[cnpmcore 同步 API](https://github.com/cnpm/cnpmcore/blob/master/docs/internal-api.md)。
