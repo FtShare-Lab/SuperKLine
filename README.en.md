@@ -2,7 +2,7 @@
 
 # Super K-Line
 
-**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex), [FtAi Desktop](plugins/ftai/README.md) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
+**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex), [FtAi Desktop](#ftai-desktop) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
 
 [简体中文](README.md) · English · [Install](#install) · [Try five prompts](#try-five-prompts) · [Compare hosts](#compare-hosts) · [FAQ](#faq)
 
@@ -54,7 +54,7 @@ Use WorkBuddy’s built-in plugin commands to install the full superkline@ftshar
 
 ### FtAi Desktop
 
-Marketplace listing pending. Once available, go to **Plugins → Add → Install by package name** and enter `@ftshare-lab/superkline-ftai`. Ask “Open the daily chart for Kweichow Moutai” and allow the plugin to use your FtAi account’s market data access when prompted.
+Marketplace listing pending. Once available, go to **Plugins → Add → Install by package name** and enter `superkline`. Ask “Open the daily chart for Kweichow Moutai” and allow the plugin to use your FtAi account’s market data access when prompted.
 
 ### Open your first chart
 

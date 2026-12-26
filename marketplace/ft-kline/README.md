@@ -2,7 +2,7 @@
 
 # 超级K线助手 · Super K-Line
 
-**免费行情数据，一句话让 AI 画出趋势通道。** 在 [DeepSeek Harness](#deepseek-harness-desktop推荐)、[Codex](#codex)、[FtAi Desktop](plugins/ftai/README.md) 或 [WorkBuddy](#workbuddy-desktop插件市场) 里，边聊边看 K 线。想调整时，可以只移动一个点，也可以撤销上一步。
+**免费行情数据，一句话让 AI 画出趋势通道。** 在 [DeepSeek Harness](#deepseek-harness-desktop推荐)、[Codex](#codex)、[FtAi Desktop](#ftai-desktop) 或 [WorkBuddy](#workbuddy-desktop插件市场) 里，边聊边看 K 线。想调整时，可以只移动一个点，也可以撤销上一步。
 
 简体中文 · [English](README.en.md) · [安装](#安装) · [试试这五句话](#试试这五句话) · [宿主对比](#宿主对比) · [常见问题](#常见问题)
 
@@ -54,7 +54,7 @@
 
 ### FtAi Desktop
 
-市场版待上架。上架后，在 **插件 → 添加 → 按包名安装** 输入 `@ftshare-lab/superkline-ftai`。打开对话，说「打开贵州茅台日 K」，按提示允许插件使用当前 FtAi 账号的行情权限。
+市场版待上架。上架后，在 **插件 → 添加 → 按包名安装** 输入 `superkline`。打开对话，说「打开贵州茅台日 K」，按提示允许插件使用当前 FtAi 账号的行情权限。
 
 ### 打开第一张图
 

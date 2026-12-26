@@ -116,7 +116,10 @@
     "examples/watchlist-reader.mjs",
     "docs/release-notes-v0.8.2.md",
     "docs/release-acceptance-v0.8.2.md",
-    "docs/release-notes-v0.9.0.md"
+    "docs/release-notes-v0.9.0.md",
+    "plugins/ftai/lib",
+    "plugins/ftai/runtime",
+    "!plugins/ftai/lib/*.map"
   ],
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -135,6 +138,14 @@
     "./watchlist": {
       "types": "./lib/types/watchlist-sharing.d.ts",
       "default": "./lib/watchlist-sharing.js"
+    },
+    "./remote": {
+      "types": "./plugins/ftai/lib/remote.d.ts",
+      "default": "./plugins/ftai/lib/remote.js"
+    },
+    "./types": {
+      "types": "./plugins/ftai/lib/types.d.ts",
+      "default": "./plugins/ftai/lib/types.js"
     }
   },
   "dsh": {
@@ -189,7 +200,7 @@
   },
   "scripts": {
     "bootstrap": "node ./scripts/run-dsh-kline.mjs --prepare-project",
-    "pack:release": "node ./scripts/build-release-package.mjs ./release/dsh-kline-v0.10.0.tgz",
+    "pack:release": "pnpm --dir plugins/ftai install --frozen-lockfile && pnpm --dir plugins/ftai build && node ./scripts/build-release-package.mjs ./release/dsh-kline-v0.10.0.tgz",
     "pack:codex": "node ./scripts/build-codex-package.mjs ./release/ft-kline-v0.10.0.zip && node ./scripts/verify-codex-package.mjs ./release/ft-kline-v0.10.0.zip",
     "smoke:codex-package": "python ./scripts/smoke-codex-package.py ./release/ft-kline-v0.10.0.zip",
     "generate:client-view": "node ./scripts/generate-client-view.mjs",
@@ -235,5 +246,19 @@
   "bin": {
     "dsh-kline-doctor": "./scripts/dsh-kline-doctor.mjs"
   },
-  "icon": "./assets/superkline-market.png"
+  "icon": "./assets/superkline-market.png",
+  "ftai": {
+    "contract": "^2.5.0",
+    "host": "./plugins/ftai/lib/index.js",
+    "capabilities": [
+      "ftshare.token"
+    ],
+    "client": {
+      "entry": "./plugins/ftai/lib/client.js",
+      "external": [
+        "@ftai/client-app",
+        "@ftai/client-react"
+      ]
+    }
+  }
 }
