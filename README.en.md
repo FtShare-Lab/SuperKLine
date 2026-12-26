@@ -16,7 +16,9 @@
 
 Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
 
-For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times. On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date. Enable moving averages under **Indicators** to view them alongside the pattern. Switch to the 30-day or 1-year daily view to see its trading dates highlighted. Availability depends on account access and the fields supplied by FtShare. A snapshot with only a time range displays the range.
+For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times.
+
+**Review FtShare patterns.** On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date. Enable moving averages under **Indicators** to view them alongside the pattern. Switch to the 30-day or 1-year daily view to see its trading dates highlighted. Availability depends on account access and the fields supplied by FtShare. A snapshot with only a time range displays the range.
 
 ## Install
 
@@ -49,6 +51,10 @@ Use WorkBuddy’s built-in plugin commands to install the full superkline@ftshar
 ```
 
 **Skills → Bundles → +** → paste the ZIP URL above → confirm → **superkline → Install**.
+
+### FtAi Desktop
+
+Once the plugin is listed, open **Plugins** in the sidebar, search for **Super K-Line**, and install it. In a chat, click the chart icon or ask “Open the daily chart for Kweichow Moutai.” When prompted, allow access to market data through your FtShare account.
 
 ### Open your first chart
 
