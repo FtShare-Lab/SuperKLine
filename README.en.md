@@ -2,7 +2,7 @@
 
 # Super K-Line
 
-**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
+**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex), [FtAi Desktop](plugins/ftai/README.md) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
 
 [简体中文](README.md) · English · [Install](#install) · [Try five prompts](#try-five-prompts) · [Compare hosts](#compare-hosts) · [FAQ](#faq)
 
@@ -15,6 +15,8 @@
 *In this example, the automatic scan found no qualifying channel. The agent then selected three points from the daily candles and checked the fit over 45 bars. The chat on the left explains the choice.*
 
 Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
+
+For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times. On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date.
 
 ## Install
 
@@ -122,6 +124,7 @@ In DeepSeek Harness, select a group and ask “Show the date, MA60 and RSI for e
 | DeepSeek Harness Desktop | Sidebar or workbench | Watchlist groups persist across chats. Alerts run while the local service is active and the computer is awake. |
 | Codex Desktop | Local chat and right panel | Edit drawings in chat. Charts and watchlists belong to the current connection. |
 | WorkBuddy Desktop | Chat card, then right panel | Reopen a saved chart from **View all artifacts** in the original task. |
+| FtAi Desktop | Right panel | Uses the current FtAi account. Ask “Open the daily chart for Kweichow Moutai” or open the Shanghai Composite from the empty panel. |
 
 ## FAQ
 
