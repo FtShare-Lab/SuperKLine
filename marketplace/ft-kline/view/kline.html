@@ -521,6 +521,7 @@
   .settings-popover .settings-section > * + * { margin-top: 14px; }
   .settings-popover .settings-provider-actions { flex-wrap: wrap; gap: 8px; }
   .settings-popover .settings-provider-actions .btn { min-height: 32px; font-size: 12px; }
+  .settings-provider-actions .btn:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; font-family: inherit; line-height: 1.4; text-decoration: none; }
   .settings-popover .settings-provider-input { height: 36px; margin-top: 10px; font-size: 12px; }
   .settings-popover .settings-provider-note, .settings-popover .settings-provider-status-line, .settings-popover .settings-provider-persist { font-size: 11px; }
   .settings-popover .settings-language-select { max-width: 62%; height: 34px; font-size: 12px; }
@@ -12115,7 +12116,7 @@ function renderRuntimeEnvironment() {
   text("runtimeNoticeText", t(model.title));
 }
 async function checkRuntimeEnvironment() {
-  if (window.__FT_KLINE_APP__ || window.__DSH_KLINE_DISPOSED__) return;
+  if (window.__DSH_KLINE_DISPOSED__) return;
   if (runtimeRequest) return runtimeRequest;
   const button = document.getElementById("runtimeCheckBtn");
   if (button) { button.disabled = true; button.textContent = t("runtimeChecking"); }
@@ -12123,6 +12124,11 @@ async function checkRuntimeEnvironment() {
   const timer = window.setTimeout(() => controller.abort(), 2500);
   runtimeRequest = (async () => {
     try {
+      if (window.__FT_KLINE_APP__) {
+        const data = await window.__FT_KLINE_APP__.runtimeStatus();
+        runtimeHealth = {ok:data.phase === "ready", runtime:data.runtime};
+        return runtimeHealth;
+      }
       const response = await fetch("/dsh-kline/healthz", {cache:"no-store", signal:controller.signal});
       const data = await response.json();
       runtimeHealth = response.status === 401 || response.status === 403
@@ -12133,11 +12139,11 @@ async function checkRuntimeEnvironment() {
       window.clearTimeout(timer); runtimeRequest = null;
       if (!window.__DSH_KLINE_DISPOSED__) {
         renderRuntimeEnvironment();
-        if (runtimeHealth?.ok !== true) {
+        if (!window.__FT_KLINE_APP__ && runtimeHealth?.ok !== true) {
           document.getElementById("welcomeHint").hidden = true;
           document.getElementById("welcomeDialog").hidden = true;
         }
-        else if (runtimeOnboardingReady && !embedded && !document.getElementById("settingsPopover")?.classList.contains("open")
+        else if (!window.__FT_KLINE_APP__ && runtimeOnboardingReady && !embedded && !document.getElementById("settingsPopover")?.classList.contains("open")
           && document.getElementById("welcomeDialog")?.hidden && document.getElementById("uiUpgradeDialog")?.hidden) showWelcomeIfFirstRun();
         if (button) { button.disabled = false; button.textContent = t("runtimeCheck"); }
       }
@@ -12169,10 +12175,10 @@ async function monitorRuntimeEnvironment() {
 }
 function showRuntimeEnvironment() {
   setSettingsOpen(true);
-  if (window.__FT_KLINE_APP__) { showSettingsSection("help"); return; }
+  if (window.__FT_KLINE_APP__ && !window.__FT_KLINE_APP__.runtimeStatus) { showSettingsSection("help"); return; }
   const panel = document.getElementById("settingsSectionEnvironment");
   if (panel?.hidden) showSettingsSection("environment");
-  monitorRuntimeEnvironment();
+  else checkRuntimeEnvironment();
 }
 /* ---------- end environment status ---------- */
 
@@ -12537,7 +12543,7 @@ async function copyDiagnosticDraft() {
 function renderSettingsPresentation() {
   const app = Boolean(window.__FT_KLINE_APP__);
   document.querySelectorAll("[data-settings-copy]").forEach(node => { node.textContent = settingsText(node.dataset.settingsCopy); });
-  document.getElementById("runtimeMenuBtn").hidden = app;
+  document.getElementById("runtimeMenuBtn").hidden = app && !window.__FT_KLINE_APP__.runtimeStatus;
   document.getElementById("settingsHosts")?.setAttribute("aria-label", t("settingsSupportedHosts"));
   document.getElementById("settingsHarnessHost")?.setAttribute("aria-current", String(!app));
   const buddy = Boolean(window.__FT_KLINE_APP__?.workBuddy);
@@ -12592,7 +12598,7 @@ function showSettingsSection(section = "") {
   });
   if (section === "interface" && target) loadInterfaceSettings();
   if (section === "source" && target) refreshDataSourceStatus().catch(console.warn);
-  if (section === "environment" && target) monitorRuntimeEnvironment();
+  if (section === "environment" && target) checkRuntimeEnvironment();
 }
 function mountSettingsRail() {
   const shell = document.getElementById("viewShell");
@@ -14719,7 +14725,7 @@ document.getElementById("ftshareClearBtn").addEventListener("click", () => clear
 document.getElementById("ftshareApiKeyInput").addEventListener("keydown", (event) => {
   if (event.key === "Enter") { event.preventDefault(); configureFtshareFromSettings().catch(console.warn); }
 });
-document.getElementById("runtimeCheckBtn").addEventListener("click", monitorRuntimeEnvironment);
+document.getElementById("runtimeCheckBtn").addEventListener("click", checkRuntimeEnvironment);
 document.getElementById("runtimeNoticeBtn").addEventListener("click", showRuntimeEnvironment);
 document.getElementById("welcomeTourBtn").addEventListener("click", () => {
   setSettingsOpen(false);
@@ -15649,7 +15655,7 @@ async function init() {
   installLocalMetrics();
   syncFtshareReferralLink();
   initInterfaceControls();
-  document.getElementById("runtimeMenuBtn").hidden = Boolean(window.__FT_KLINE_APP__);
+  document.getElementById("runtimeMenuBtn").hidden = Boolean(window.__FT_KLINE_APP__ && !window.__FT_KLINE_APP__.runtimeStatus);
   if (!window.__FT_KLINE_APP__) monitorRuntimeEnvironment();
   loadWatchlist();
   loadSymbolDirectory();
