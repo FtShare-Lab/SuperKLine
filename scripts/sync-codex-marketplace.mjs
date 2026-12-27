@@ -17,7 +17,7 @@ const [npmPackage, codexPlugin, ftaiAdapter, listing] = await Promise.all(
 )
 if (npmPackage.name !== entry.name || listing.npm !== entry.name || codexPlugin.name !== entry.name ||
     codexPlugin.version !== npmPackage.version || ftaiAdapter.version !== npmPackage.version ||
-    ftaiAdapter.name !== `@ftshare-lab/${entry.name}-ftai` || ftaiAdapter.private !== true) {
+    ftaiAdapter.name !== entry.name || ftaiAdapter.private !== true) {
   throw new Error('Host manifests must match the superkline release identity and version; keep the FtAi adapter private')
 }
 

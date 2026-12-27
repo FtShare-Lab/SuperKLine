@@ -2,7 +2,7 @@
 
 # Super K-Line
 
-**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex), [FtAi Desktop](plugins/ftai/README.md) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
+**Free market data and charts you can edit in chat.** Open a daily chart in [DeepSeek Harness](#deepseek-harness-desktop-recommended), [Codex](#codex), [FtAi Desktop](#ftai-desktop) or [WorkBuddy](#workbuddy-desktop-plugin-marketplace). Ask AI to draw a channel, adjust a single point or undo the last change.
 
 [简体中文](README.md) · English · [Install](#install) · [Try five prompts](#try-five-prompts) · [Compare hosts](#compare-hosts) · [FAQ](#faq)
 
@@ -16,7 +16,9 @@
 
 Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
 
-For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times. On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date.
+For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times.
+
+**Review FtShare patterns.** On supported A-share charts, **K-line patterns** shows the selected FtShare snapshot on 15-minute candles, including any key points supplied for that date. Enable moving averages under **Indicators** to view them alongside the pattern. Switch to the 30-day or 1-year daily view to see its trading dates highlighted. Availability depends on account access and the fields supplied by FtShare. A snapshot with only a time range displays the range.
 
 ## Install
 
@@ -49,6 +51,10 @@ Use WorkBuddy’s built-in plugin commands to install the full superkline@ftshar
 ```
 
 **Skills → Bundles → +** → paste the ZIP URL above → confirm → **superkline → Install**.
+
+### FtAi Desktop
+
+Marketplace listing pending. Once available, go to **Plugins → Add → Install by package name** and enter `superkline`. Ask “Open the daily chart for Kweichow Moutai” and allow the plugin to use your FtAi account’s market data access when prompted.
 
 ### Open your first chart
 

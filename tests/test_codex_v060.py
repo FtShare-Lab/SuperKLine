@@ -208,9 +208,10 @@ def test_desktop_instructions_preserve_explicit_candidate_confirmation_binding()
     assert "Do not ask for an extra preview, save, or confirmation" in codex_server.INSTRUCTIONS
 
 
-def test_codex_desktop_mcp_resource_app_visibility_and_cli_degradation():
+def test_codex_desktop_mcp_resource_app_visibility_and_cli_degradation(tmp_path):
+    profile = {"HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
     async def desktop() -> None:
-        env = {"FT_KLINE_CLIENT": "desktop", "FT_KLINE_CODEX_MEMORY_ONLY": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        env = {**profile, "FT_KLINE_CLIENT": "desktop", "FT_KLINE_CODEX_MEMORY_ONLY": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         params = StdioServerParameters(command=sys.executable, args=["codex_server.py"], env=env, cwd=ROOT)
         async with stdio_client(params) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:
@@ -261,7 +262,7 @@ def test_codex_desktop_mcp_resource_app_visibility_and_cli_degradation():
                 assert not prepared.isError and prepared.structuredContent["operation_status"] == "prepared"
 
     async def cli() -> None:
-        env = {"FT_KLINE_CLIENT": "cli", "FT_KLINE_CODEX_MEMORY_ONLY": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        env = {**profile, "FT_KLINE_CLIENT": "cli", "FT_KLINE_CODEX_MEMORY_ONLY": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         params = StdioServerParameters(command=sys.executable, args=["codex_server.py"], env=env, cwd=ROOT)
         async with stdio_client(params) as (read_stream, write_stream):
             async with ClientSession(read_stream, write_stream) as session:

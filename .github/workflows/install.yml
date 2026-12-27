@@ -62,6 +62,9 @@ jobs:
       - name: Verify pinned TA-Lib installation
         run: python -c "import talib; assert talib.__version__ == '0.8.2'"
 
+      - name: Build FtAi assets for distribution tests
+        run: pnpm build:ftai
+
       - name: Verify all Node and Python behavior
         env:
           DSH_KLINE_TEST_PYTHON: python
@@ -74,6 +77,11 @@ jobs:
           export SUPERKLINE_TEST_PLAYWRIGHT="$RUNNER_TEMP/canvas/node_modules/playwright-core/index.mjs"
           export SUPERKLINE_TEST_CHROME="$(command -v google-chrome)"
           node scripts/smoke-workbuddy-lifecycle.mjs
+
+      - name: Verify the FtAi adapter and isolated chart panel
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        working-directory: plugins/ftai
+        run: pnpm test
 
       - name: Create the release package
         run: |

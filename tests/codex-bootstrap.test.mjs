@@ -135,6 +135,11 @@ test('WorkBuddy mounts chart opens inline before the optional frame-driven panel
       f.initialize(params)
       f.send({id:2, method:'tools/list'})
       const tools = f.replies.at(-1).result.tools
+      if (enabled) {
+        const background = tools.find(tool => tool.name === 'ft_kline_view_action')
+        assert.deepEqual(background._meta.ui, { visibility: ['app'] })
+        assert.equal(tools.find(tool => tool.name === 'ft_kline_app_action')._meta.ui.resourceUri, 'ui://ft-kline/chart-v8')
+      }
       const launches = tools.filter(t => t._meta?.workbuddy?.ui?.launchSurface)
       assert.deepEqual(launches.map(t=>t.name).sort(), enabled ? ['analyze_kline','analyze_kline_rows','reopen_chart'] : [])
       for (const t of launches) {

@@ -15040,11 +15040,11 @@ function patternButton(label, action) {
   return button;
 }
 let patternDrawVersion = 0;
-async function displayFtPattern(record, requestId) {
+async function displayFtPattern(record, requestId, preview) {
   const version = ++patternDrawVersion, symbol = currentSymbol, chartVersion = symbolOpenRequestId;
   const fresh = () => version === patternDrawVersion && requestId === ftPatternRequest && symbol === currentSymbol && chartVersion === symbolOpenRequestId;
   try {
-    const result = await callMarketTool("fetch_pattern_annotations", {symbol, date:ftPatternDate.value.replaceAll("-", ""), record, indicator_settings:{indicators:activeIndicators(), ...chartIndicatorSettings()}}, 1);
+    const result = preview ?? await callMarketTool("fetch_pattern_annotations", {symbol, date:ftPatternDate.value.replaceAll("-", ""), record, indicator_settings:{indicators:activeIndicators(), ...chartIndicatorSettings()}}, 1);
     const data = result.structuredContent || result;
     if (!fresh()) return;
     if (!data.chart?.chartCommands) throw Error();
@@ -15059,7 +15059,7 @@ async function displayFtPattern(record, requestId) {
     if (fresh()) ftPatternStatus.textContent = workbenchCopy("15 分钟图未加载或未对齐，请重试「查看形态」。", "15-minute chart unavailable or misaligned. Retry View pattern.");
   }
 }
-function showFtPatterns(records, requestId) {
+function showFtPatterns(records, requestId, preview) {
   const select = document.createElement("select");
   select.setAttribute("aria-label", workbenchCopy("选择形态", "Select pattern"));
   const statuses = { candidate: ["候选","Candidate"], confirmed: ["已确认","Confirmed"], forming: ["形成中","Forming"], failed: ["已失效","Failed"] };
@@ -15075,7 +15075,8 @@ function showFtPatterns(records, requestId) {
     actions.replaceChildren();
     ftPatternStatus.textContent = "";
     showFtPatternActions(actions, record, requestId);
-    void displayFtPattern(record, requestId);
+    void displayFtPattern(record, requestId, preview);
+    preview = undefined;
   }
   select.addEventListener("change", selectRecord);
   selectRecord();
@@ -15119,7 +15120,7 @@ async function queryFtPatterns(page = 1, refresh = false) {
     ftPatternStatus.classList.toggle("no-results", !data.records.length);
     ftPatternStatus.textContent = data.records.length ? [currentName, symbol].filter(Boolean).join(" · ")
       : workbenchCopy("未查询到可识别的形态数据", "No patterns for this stock on the selected snapshot date.");
-    if (data.records.length) showFtPatterns(data.records, id);
+    if (data.records.length) showFtPatterns(data.records, id, data.preview);
     if (page > 1) ftPatternList.appendChild(patternButton(workbenchCopy("上一页", "Previous"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page - 1); }));
     if (page < data.pages) ftPatternList.appendChild(patternButton(workbenchCopy("下一页", "Next"), () => { window.__DSH_KLINE_USAGE__?.count("pattern_page"); return queryFtPatterns(page + 1); }));
   } catch (error) {

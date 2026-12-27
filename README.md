@@ -2,7 +2,7 @@
 
 # 超级K线助手 · Super K-Line
 
-**免费行情数据，一句话让 AI 画出趋势通道。** 在 [DeepSeek Harness](#deepseek-harness-desktop推荐)、[Codex](#codex)、[FtAi Desktop](plugins/ftai/README.md) 或 [WorkBuddy](#workbuddy-desktop插件市场) 里，边聊边看 K 线。想调整时，可以只移动一个点，也可以撤销上一步。
+**免费行情数据，一句话让 AI 画出趋势通道。** 在 [DeepSeek Harness](#deepseek-harness-desktop推荐)、[Codex](#codex)、[FtAi Desktop](#ftai-desktop) 或 [WorkBuddy](#workbuddy-desktop插件市场) 里，边聊边看 K 线。想调整时，可以只移动一个点，也可以撤销上一步。
 
 简体中文 · [English](README.en.md) · [安装](#安装) · [试试这五句话](#试试这五句话) · [宿主对比](#宿主对比) · [常见问题](#常见问题)
 
@@ -16,7 +16,9 @@
 
 部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)。
 
-复盘分钟行情时，点 **自定义**，填入每根 K 线的分钟数（例如 19）和起止时间。查看 A 股形态时，点 **K线形态** 并选择日期，即可在 15 分钟图上查看 FtShare 返回的区间和关键点。形态数据依账号权限和当日覆盖而定。
+复盘分钟行情时，点 **自定义**，填入每根 K 线的分钟数（例如 19）和起止时间。
+
+**用 FtShare 形态做量化复盘。** 打开 A 股图表，点 **K线形态** 并选日期，在 15 分钟 K 线上查看 FtShare 形态接口识别的头肩底、双重顶或箱体整理。打开「指标」可同时显示均线。切到「30日」或「1年」日线后，浅色区间标出这次 15 分钟形态覆盖的交易日。形态数据依账号权限、所选日期和正式接口返回的字段而定，仅有区间时只显示区间。
 
 ## 安装
 
@@ -49,6 +51,10 @@
 ```
 
 打开 **技能 → 套件 → ＋**，粘贴上面的 ZIP 地址并确认，再点 **superkline → 安装**。
+
+### FtAi Desktop
+
+市场版待上架。上架后，在 **插件 → 添加 → 按包名安装** 输入 `superkline`。打开对话，说「打开贵州茅台日 K」，按提示允许插件使用当前 FtAi 账号的行情权限。
 
 ### 打开第一张图
 

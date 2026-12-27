@@ -130,15 +130,16 @@ test('timed-out application acknowledgment retries only the same receipt, never 
 test('real HTTP socket loss after real broker delivery stays unconfirmed and subsequent posts do not resend it',async()=>{
   const f=await fixture(),broker=new ChartContextBroker(join(f.runtime,'views',String(process.pid)),()=>Date.now(),f.runtime)
   const nativeFetch=globalThis.fetch,published:any[]=[],statuses:any[]=[],bodies:any[]=[]
-  let publisher:any,applied=0,lost=0
+  let publisher:any,applied=0,lost=0,activeHandlers=0
   const server=createServer(async(req,res)=>{
+    activeHandlers++
     try {
       const chunks=[];for await(const chunk of req)chunks.push(chunk)
       const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));bodies.push(body)
       const response=await broker.publish(body);published.push(response)
       if(response.application) {lost++;res.destroy();return}
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify(response))
-    } catch {res.statusCode=500;res.end('{"ok":false}')}
+    } catch {res.statusCode=500;res.end('{"ok":false}')} finally {activeHandlers--}
   })
   try {
     await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -175,8 +176,10 @@ test('real HTTP socket loss after real broker delivery stays unconfirmed and sub
     assert.equal((await record()).status,'delivered')
     assert.ok(bodies.every(b=>!b.receipt));assert.deepEqual(f.state,base())
   } finally {
-    publisher?.dispose();await new Promise(resolve=>setTimeout(resolve,50));globalThis.fetch=nativeFetch
-    server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()))
+    publisher?.dispose();globalThis.fetch=nativeFetch
+    const closed=new Promise<void>(resolve=>server.close(()=>resolve()))
+    server.closeAllConnections();await closed
+    await until(()=>activeHandlers===0)
     await f.cleanup()
   }
 })

@@ -87,13 +87,13 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
               return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
             }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
-            if (name === 'fetch_pattern_annotations') {
-              if (session === 'pan' && args.record) {
+            if (name === 'ftai_pattern_view' || name === 'fetch_pattern_annotations') {
+              if (session === 'pan' && name === 'ftai_pattern_view') {
                 const bars = rows.map((r, i) => ({...r,time:Date.UTC(2026,1,12,2)/1000 + 900*i}))
                 const layer = {name:'箱体整理',highlight:{first:bars[35].time,last:bars[55].time},guides:[]}
-                return {ok:true,chart:{...data, interval:'minute',interval_value:15, adjust:'none',
+                return {ok:true, records:[{pattern:'箱体整理'}], pages:1, preview:{ok:true,chart:{...data, interval:'minute',interval_value:15, adjust:'none',
                   indicators:[],indicators_explicit:true,
-                  chartCommands:[{type:'SET_CANDLES',rows:bars},{type:'SET_FTSHARE_WINDOW', interval:'minute', ftshare_layer:layer}]}}
+                  chartCommands:[{type:'SET_CANDLES',rows:bars},{type:'SET_FTSHARE_WINDOW', interval:'minute', ftshare_layer:layer}]}}}
               }
               if (args.record) { globalThis.drawnPattern = args.record.pattern; return { ok:false, error:"pattern_alignment" } }
               globalThis.patternRequests = (globalThis.patternRequests || 0) + 1
@@ -245,7 +245,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   assert.equal(await page.locator('#ftPatternDate').inputValue(), '2026-02-13')
   await checkGap('#ftPatternPanel')
   assert.match(await page.locator('#ftPatternList').textContent(), /双重顶/)
-  assert.equal(await page.evaluate(() => globalThis.patternRequests), 1)
+  assert.equal(await page.evaluate(() => globalThis.patternRequests), 2)
   assert.equal(await page.evaluate(() => globalThis.drawnPattern), '双重顶')
   const picker = page.locator('#ftPatternList select')
   await picker.selectOption('1')

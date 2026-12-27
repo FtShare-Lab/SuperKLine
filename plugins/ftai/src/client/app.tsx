@@ -2,7 +2,7 @@ import { chartFeatureId, type ChartTabData } from '../types.js'
 import type { Context } from 'cordis'
 import type { ChatOverlayProps, FeatureTab } from '@ftai/plugin-sdk/features'
 import type {} from '@ftai/plugin-sdk/remote'
-import type {} from '@ftshare-lab/superkline-ftai/remote'
+import type {} from 'superkline/remote'
 import { useSidePanel, useChat, useShellNotice } from '@ftai/plugin-sdk/app'
 import logo from '../../../../assets/superkline-market.png?inline'
 import zh from '../../locale/zh-CN.json'
@@ -12,7 +12,7 @@ import * as klinecharts from 'klinecharts'
 // @ts-ignore generated at build time from the shared chart
 import { mountKlineView } from '../../shared/client/generated-view.js'
 
-export const name = '@ftshare-lab/superkline-ftai'
+export const name = 'superkline'
 export const inject = ['ftaiFeatures', 'remote']
 type Panel = { restored: boolean; command: (args: unknown, entry?: 'auto') => Promise<unknown> }
 type Bridge = Context['remote']['superkline']

@@ -10,7 +10,7 @@
 
 ## 插件资料
 
-- npm 包名 `@ftshare-lab/superkline-ftai`（候选，平台创建后不可修改）
+- npm 包名 `superkline`（四端统一标识，使用仓库根目录的发布包）
 - 原版仓库 [FtShare-Lab/SuperKLine](https://github.com/FtShare-Lab/SuperKLine)
 - 作者 FtShare-Lab，许可证 MIT
 - 中文名 **超级K线助手**
@@ -39,7 +39,7 @@ Version 0.10.0 adds paginated drawing inspection, identifies UTC timestamps sepa
 
 ## 公开发布前仍需处理
 
-- 核实 npm scope 发布权限、最终包名。0.10.0 为本次候选版本，保留 private 防止误发。
+- 从根目录构建并验收 superkline 发布包。适配器开发目录保持 private。
 - 本机已有 Python 环境。普通用户首次安装还要解决依赖准备，验证无 DSH 的全新机器、默认源重启和卸载清理。
 - 复核双语错误提示、隐私说明、运行依赖和开源许可。上架图标使用平台表单支持的方式提供，不能将本机路径填入公开记录。
 - 独立确认发布授权后才可操作。按仓库规则先合入 main，再发布 npm 公共包。网页新建插件、选择精确版本生成草稿、提交审核、等待镜像同步及审核通过，最后手动上架。首次资料和版本一起审核，后续资料变更通过即生效。

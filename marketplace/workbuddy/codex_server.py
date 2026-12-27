@@ -441,6 +441,7 @@ async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_leng
 
 
 @mcp.tool(name="lookup_ftshare_patterns", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("fetch")
 async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[int, Field(ge=1, le=10000)] = 1) -> Annotated[types.CallToolResult, ToolOutput]:
     """Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date."""
     with _session_credential(None):
@@ -752,6 +753,13 @@ if not IS_CLI:
                              "configure_session_key", "clear_session_key", "ftai_oauth", "share_ftshare", "workbench_run_ta", "workbench_run_chart_function",
                              "workbench_prepare_edit", "workbench_apply_edit", "workbench_edit_status", "workbench_draw_many", "ack_render"})
 
+    @mcp.tool(name="ft_kline_view_action", meta={"ui": {"visibility": ["app"]}}, structured_output=True)
+    async def ft_kline_view_action(action: str, arguments: dict[str, Any], app_instance: str) -> Annotated[types.CallToolResult, ToolOutput]:
+        """Operate on the mounted chart without launching another App surface."""
+        if action not in APP_ACTIONS:
+            return result({"ok": False, "error": "unsupported_app_action"}, "unsupported_app_action", error=True)
+        return await ft_kline_app_action(action, arguments, app_instance)
+
     @mcp.tool(name="ft_kline_app_action", meta={"ui": {"resourceUri": APP_RESOURCE_URI, "visibility": ["app"]}}, structured_output=True)
     async def ft_kline_app_action(action: str, arguments: dict[str, Any], app_instance: str) -> Annotated[types.CallToolResult, ToolOutput]:
         """Private MCP App bridge. Model-visible tools cannot invoke this action."""
@@ -1001,7 +1009,7 @@ if not IS_CLI:
                 }[action]
                 with _session_credential(context_ref): data = market_action(**arguments)
             return result(data, "app action ok" if data.get("ok") else str(data.get("message") or data.get("error")),
-                          error=not data.get("ok", False), chart=True,
+                          error=not data.get("ok", False), chart=not WORKBUDDY or action == "open_panel",
                           workbuddy_surface="panel" if action == "open_panel" else None)
         except Exception as exc:
             return failure(exc)
