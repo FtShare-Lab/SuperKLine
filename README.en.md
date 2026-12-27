@@ -240,7 +240,7 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 To report a problem, preview the draft under **Settings → Feedback**. Check it for private information before copying it into an issue.
 
-Valid until **December 28**, subject to WeChat’s prompt. If expired, request an updated code through Issues.
+Open **Settings → Join community** in the plugin to return here. Scan the code with WeChat.
 
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="WeChat invitation for DSH 金融工作台插件讨论三群" width="260"></a>
 

@@ -240,7 +240,7 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 反馈问题时，可从「设置 → 反馈」预览诊断草稿。检查并移除私人信息后，再复制到 Issue。
 
-二维码有效期至 **12 月 28 日**，以微信提示为准；过期请通过 Issues 提醒更新。
+在插件内点「设置 → 加入社群」也能打开本页。请用微信扫码。
 
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="DSH 金融工作台插件讨论三群微信群二维码" width="260"></a>
 

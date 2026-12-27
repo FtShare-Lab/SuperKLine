@@ -486,6 +486,7 @@
   .settings-group-title + .settings-menu-item { border-radius: 9px 9px 0 0; }
   .settings-menu-item:not(:has(~ .settings-menu-item:not([hidden]))) { border-radius: 0 0 9px 9px; }
   .settings-menu-item::after { content: ""; flex: 0 0 6px; width: 6px; height: 6px; margin-right: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: .55; }
+  a.settings-menu-item { box-sizing: border-box; text-decoration: none; }
   .settings-menu-item:hover { background: color-mix(in srgb, var(--text) 7%, var(--bg-soft)); }
   .settings-menu-item:focus-visible { outline: none; outline-offset: 1px; box-shadow: inset 3px 0 var(--accent); text-decoration: underline; text-underline-offset: 3px; }
   .settings-menu-item[aria-expanded="true"] { box-shadow: inset 3px 0 var(--accent); font-weight: 650; }
@@ -1409,6 +1410,7 @@
           <div class="settings-group-title" role="heading" aria-level="2"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.2.9-2 1-2 2.8m0 3h.01"/></svg><span data-i18n="settingsGroupSupport">帮助与更新</span></div>
           <button class="settings-menu-item" type="button" data-settings-section="help" data-i18n="help" aria-expanded="false">帮助</button>
           <button class="settings-menu-item" type="button" data-settings-section="updates" data-i18n="versionUpdates" aria-expanded="false">版本与更新</button>
+          <a class="settings-menu-item" id="settingsCommunityLink" href="https://github.com/FtShare-Lab/SuperKLine/blob/main/README.md#交流与反馈" target="_blank" rel="noopener noreferrer" data-i18n="joinCommunity">加入社群</a>
           <button class="settings-menu-item" type="button" data-settings-section="feedback" data-i18n="settingsMenuFeedback" aria-expanded="false">反馈</button>
           </div>
         </div>
@@ -2269,7 +2271,7 @@ const UI_COPY = {
 function t(key) { return UI_COPY[viewLanguage]?.[key] || UI_COPY.zh[key] || key; }
 Object.assign(UI_COPY.zh, {
   searchUnavailable: "搜索暂不可用，请重试。",
-  settingsMenuOverview: "简介与指引", settingsMenuFeedback: "反馈", settingsMenuDisplay: "图表显示", settingsPriceColors: "涨跌颜色", settingsColorsChina: "红涨绿跌（A股）", settingsColorsGlobal: "绿涨红跌（国际）",
+  settingsMenuOverview: "简介与指引", joinCommunity: "加入社群", settingsMenuFeedback: "反馈", settingsMenuDisplay: "图表显示", settingsPriceColors: "涨跌颜色", settingsColorsChina: "红涨绿跌（A股）", settingsColorsGlobal: "绿涨红跌（国际）",
   ftshareProbeBoth: "日 K 和分钟 K 均可用。", ftshareProbeDailyKey: "日 K 可用；分钟 K 需要有效 API Key 和相应权限。", ftshareProbeDailyPlan: "日 K 可用，分钟 K 权限或额度受限。", ftshareProbeDailyOnly: "日 K 可用；分钟 K 尚未验证成功。", ftshareProbeNone: "尚未验证到可用行情，请检查连接。", ftshareProbeInvalidKey: "API Key 校验失败，请检查后重试。", ftshareProbeAuthRequired: "请配置有效 API Key 后重试。", ftshareProbePlanLimited: "当前套餐未开通此项数据能力。", ftshareProbeRateLimited: "请求过于频繁，请稍后重试。", ftshareProbeUnavailable: "FtShare 暂时无法连接，请稍后重试。", ftshareProbeMissingSdk: "FtShare SDK 未安装。", ftshareProbeSaveFailed: "无法保存本机配置。", ftshareProbeExternalKey: "此凭据由宿主管理，请在宿主设置中修改。",
   market: "市场",
   sector: "板块", marketPulse: "市场脉搏", marketPulseHint: "涨跌停、资金流与热门板块，按当前数据权限展示。", sectorLinkage: "板块与同类股", sectorLinkageHint: "行业归属、行业资金与可用的同类公司。", capitalEvents: "资金与事件", capitalEventsHint: "个股资金流与涨跌停等交易事件。", intelligenceLoading: "正在加载市场与标的情报…", intelligenceUnavailable: "当前数据源暂未返回板块、资金或事件信息。", intelligenceNotApplicable: "该类标的不适用个股板块与资金事件分析。",
@@ -2315,7 +2317,7 @@ Object.assign(UI_COPY.zh, {
 });
 Object.assign(UI_COPY.en, {
   searchUnavailable: "Search is unavailable. Try again.",
-  settingsMenuOverview: "Overview & guide", settingsMenuFeedback: "Feedback", settingsMenuDisplay: "Chart layout", settingsPriceColors: "Price colors", settingsColorsChina: "Red up, green down (China)", settingsColorsGlobal: "Green up, red down (global)",
+  settingsMenuOverview: "Overview & guide", joinCommunity: "Join community", settingsMenuFeedback: "Feedback", settingsMenuDisplay: "Chart layout", settingsPriceColors: "Price colors", settingsColorsChina: "Red up, green down (China)", settingsColorsGlobal: "Green up, red down (global)",
   ftshareProbeBoth: "Daily and minute bars are available.", ftshareProbeDailyKey: "Daily bars are available; minute bars require a valid API key and access.", ftshareProbeDailyPlan: "Daily bars are available. Minute access or quota is limited.", ftshareProbeDailyOnly: "Daily bars are available; minute bars could not be verified.", ftshareProbeNone: "No market data could be verified. Check the connection.", ftshareProbeInvalidKey: "API key validation failed. Check the key and try again.", ftshareProbeAuthRequired: "Configure a valid API key and try again.", ftshareProbePlanLimited: "This data is not included in the current plan.", ftshareProbeRateLimited: "Too many requests. Try again later.", ftshareProbeUnavailable: "FtShare is temporarily unavailable. Try again later.", ftshareProbeMissingSdk: "FtShare SDK is not installed.", ftshareProbeSaveFailed: "Could not save the local configuration.", ftshareProbeExternalKey: "This credential is managed by the host. Change it in the host settings.",
   market: "Market",
   sector: "Sector", marketPulse: "Market pulse", marketPulseHint: "Breadth, capital flow and hot sectors, subject to the active data plan.", sectorLinkage: "Sector & peers", sectorLinkageHint: "Industry, industry flow and available peer companies.", capitalEvents: "Capital & events", capitalEventsHint: "Stock capital flow and trading-event context.", intelligenceLoading: "Loading market and security intelligence…", intelligenceUnavailable: "The current source has not returned sector, capital-flow or event data.", intelligenceNotApplicable: "This instrument does not use equity sector or event analysis.",
@@ -12553,6 +12555,8 @@ function renderSettingsPresentation() {
   copy.onclick = copyDiagnosticDraft;
   document.getElementById("feedbackDraft").setAttribute("aria-label", updateText("draftLabel"));
   renderReleaseStatus();
+  const community = document.getElementById("settingsCommunityLink");
+  if (community) community.href = "https://github.com/FtShare-Lab/SuperKLine/blob/main/" + (viewLanguage === "en" ? "README.en.md#community-and-feedback" : "README.md#交流与反馈");
   const guide = document.getElementById("settingsGuideLink");
   if (guide) guide.href = `https://github.com/FtShare-Lab/SuperKLine/blob/main/docs/guide${viewLanguage === "en" ? ".en" : ""}.md`;
 }
