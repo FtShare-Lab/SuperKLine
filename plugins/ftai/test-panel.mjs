@@ -69,7 +69,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
         mountKlineView(host.attachShadow({ mode: 'open' }), data, {
           resumeSession: true,
           request: async (name, args) => {
-            if (name === 'data_source_status') return { ok: true, local_metrics: true, metrics_mode: "share", metrics_can_share: true, providers: {} }
+            if (name === 'data_source_status') return { ok: true, local_metrics: globalThis.savedMode !== 'off', metrics_mode: globalThis.savedMode || 'share', metrics_can_share: true, providers: {} }
             if (name === 'calculate_chart_indicators' && session === 'pan') {
               return {ok:true,source_hash:args.expected_hash,loaded_bars:args.rows.length,calculation_engine:{wrapper_version:'0.8.2'},chartCommands:[]}
             }
@@ -83,6 +83,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
               globalThis.lastCandleRequest = args
             }
             if (name === 'usage_events' && args.mode) {
+              await new Promise(resolve => { globalThis.finishModeSave = resolve })
               globalThis.savedMode = args.mode
               return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
             }
@@ -217,6 +218,11 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
     el.value = 'off'
     el.dispatchEvent(new Event('change'))
   })
+  await page.waitForFunction(() => typeof globalThis.finishModeSave === 'function')
+  await page.locator('#ftPatternRefresh').evaluate(el => el.click())
+  await page.waitForTimeout(150)
+  assert.equal(await page.evaluate(() => globalThis.events.includes('pattern_refresh')), false)
+  await page.evaluate(() => globalThis.finishModeSave())
   await page.waitForFunction(() => globalThis.savedMode === 'off', null, { timeout: 3000 })
   assert.equal(await page.locator('#welcomeUsage').evaluate(el => el.hidden), true)
   assert.equal(await page.locator('#usageMode').inputValue(), 'off')

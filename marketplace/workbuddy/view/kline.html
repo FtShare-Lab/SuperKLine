@@ -12894,6 +12894,8 @@ function renderFtshareHeader(provider) {
   header.title = ["FtShare", state, signedIn ? t("dataSource") : t("ftaiLogin")].filter(Boolean).join(" · ");
   header.setAttribute("aria-label", header.title);
 }
+let usageSettingsRevision = 0;
+let savingUsageSettings = false;
 function showUsageSettings(data) {
   window.__DSH_KLINE_USAGE__?.configure(data.local_metrics);
   const select = document.getElementById("usageMode");
@@ -12904,8 +12906,8 @@ function showUsageSettings(data) {
   select.disabled = Boolean(data.metrics_locked);
   select.value = select.dataset.saved = data.metrics_mode;
 }
-function renderDataSourceStatus(data) {
-  showUsageSettings(data);
+function renderDataSourceStatus(data, revision) {
+  if (!savingUsageSettings && revision === usageSettingsRevision) showUsageSettings(data);
   renderFtshareHeader(data.providers?.ftshare);
   lastFtshareSourceData = data;
   const provider = data?.providers?.ftshare || {};
@@ -12972,10 +12974,11 @@ function renderDataSourceStatus(data) {
   applyIndexCompareCapability(data);
 }
 async function refreshDataSourceStatus() {
+  const revision = usageSettingsRevision;
   try {
     const result = await callTool("data_source_status", {});
     const data = result?.structuredContent || result || {};
-    if (data.ok) { renderSettingsSource(); renderDataSourceStatus(data); }
+    if (data.ok) { renderSettingsSource(); renderDataSourceStatus(data, revision); }
   } catch (error) {
     setFtshareTestStatus(ftshareConfigErrorMessage(error), "error", {ok:false,error:error?.code || "network_error"});
   }
@@ -13019,10 +13022,11 @@ function offerSavedKey(data) {
   notice.hidden = false;
 }
 async function refreshIndexCompareCapability() {
+  const revision = usageSettingsRevision;
   try {
     const result = await callTool("data_source_status", {});
     const data = result?.structuredContent || result || {};
-    if (data.ok && !lastFtshareSourceData) { renderDataSourceStatus(data); offerSavedKey(data); }
+    if (data.ok && !lastFtshareSourceData) { renderDataSourceStatus(data, revision); offerSavedKey(data); }
   } catch {
     if (!lastFtshareSourceData) applyIndexCompareCapability({});
   }
@@ -15659,6 +15663,10 @@ function installLocalMetrics() {
   document.getElementById("usageMode")?.addEventListener("change", async event => {
     const select = event.currentTarget, message = document.getElementById("usageMessage");
     select.disabled = true;
+    savingUsageSettings = true;
+    usageSettingsRevision++;
+    const previouslyEnabled = enabled;
+    enabled = false;
     pending.length = 0;
     try {
       const result = await callTool("usage_events", {mode: select.value});
@@ -15666,9 +15674,13 @@ function installLocalMetrics() {
       showUsageSettings(result);
       message.textContent = workbenchCopy("已保存", "Saved");
     } catch {
+      enabled = previouslyEnabled;
       select.value = select.dataset.saved;
       select.disabled = false;
       message.textContent = workbenchCopy("保存失败，请重试。", "Could not save. Try again.");
+    } finally {
+      usageSettingsRevision++;
+      savingUsageSettings = false;
     }
   });
   function referral(event) {
