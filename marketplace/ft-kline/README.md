@@ -14,7 +14,7 @@
 
 *这次自动筛选没有找到合格通道。AI 从日 K 中选出三个锚点，用 45 根 K 线核对贴合度。左边是选点依据，右边是画出的通道。*
 
-部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)。
+部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=github_readme_key)。
 
 复盘分钟行情时，点 **自定义**，填入每根 K 线的分钟数（例如 19）和起止时间。
 
@@ -139,7 +139,7 @@
 
 在图表「设置 → 数据源」点 **使用 FtAi 账号登录**，按浏览器提示授权即可。已配置的 FtShare Key 优先使用。系统钥匙串不可用时，登录仅在当前进程有效。
 
-可以先用免 Key 日 K。分钟线、新闻和公司资料取决于数据源和账号权限。需要更多行情时，[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)，在图表「设置 → 数据源」中配置并测试。请勿把 Key 发到对话里。
+可以先用免 Key 日 K。分钟线、新闻和公司资料取决于数据源和账号权限。需要更多行情时，[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=github_readme_key)，在图表「设置 → 数据源」中配置并测试。请勿把 Key 发到对话里。
 
 </details>
 
