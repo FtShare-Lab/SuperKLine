@@ -1,7 +1,7 @@
 // Reuse the compiled sidebar verbatim except at the host boundaries. Refuse a
 // stale adapter if the shared view changes a seam rather than ship a partial UI.
 import { cpSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { resolve, dirname, sep } from 'node:path'
 for (const dir of ['shared', 'runtime']) rmSync(dir, { recursive: true, force: true })
 mkdirSync('runtime/config', { recursive: true })
 for (const path of [
@@ -23,7 +23,7 @@ const lib = resolve('../../lib')
 const seen = new Set()
 function copy(file) {
   if (seen.has(file)) return
-  if (!file.startsWith(lib + '/')) throw Error(file)
+  if (!file.startsWith(lib + sep)) throw Error(file)
   seen.add(file)
   const dest = 'shared/' + file.slice(lib.length + 1)
   mkdirSync(dirname(dest), { recursive: true })
@@ -32,9 +32,9 @@ function copy(file) {
   for (const [, path] of content.matchAll(/^import .* from ['"](\.[^'"]+)['"]/gm))
     copy(resolve(dirname(file), path.endsWith('.js') ? path : path + '.js'))
 }
-copy(lib + '/client/generated-view.js')
+copy(resolve(lib, 'client/generated-view.js'))
 const target = 'shared/client/generated-view.js'
-let source = readFileSync(target, 'utf8')
+let source = readFileSync(target, 'utf8').replace(/\r\n/g, '\n')
 function replace(needle, value) {
   const found = typeof needle === 'string' ? source.includes(needle) : needle.test(source)
   if (!found) throw Error('Check FtAi adapter: ' + needle)
