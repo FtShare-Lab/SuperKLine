@@ -4,7 +4,7 @@
 
 ## 前往 FtShare
 
-官网、登录回跳与 OAuth 授权页使用 `utm_source=dsh_kline`、`utm_medium=AI`。已登记的 `utm_campaign` 为 `dsh`、`codex` 和 `workbuddy`。FtAi Desktop 独立使用 `ftai-desktop`，需向后台确认登记。按钮位置仅用于功能计数，不加第四个 UTM 参数。
+官网、登录回跳与 OAuth 授权页使用 `utm_source=dsh_kline`、`utm_medium=AI`。已登记的 `utm_campaign` 为 `dsh`、`codex`、`workbuddy` 和 `ftai-desktop`。按钮位置仅用于功能计数，不加第四个 UTM 参数。
 
 这些标签随链接交给官网。插件不上传 Key、行情、对话或安装记录。我们验证链接携带字段，无法从插件端独立确认 FtShare 内部是否完成注册、付费归因；本轮未登录用户账号或修改官方统计后台。
 
@@ -39,7 +39,7 @@ K-Line 的官网、注册／登录、申请 Key、API 文档、SDK／MCP 来源�
 
 DSH、Codex、WorkBuddy 和 FtAi Desktop 默认开启，仅给已有的官方 FtShare SDK 数据请求附加固定的产品来源、媒介和宿主渠道。在宿主进程设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启即可关闭，移除该变量或设为 `1` 可恢复。此开关独立于本地行为统计，不上传本地计数，不新增取数请求。自定义网关、其他数据商和已有渠道配置保持原样。
 
-DSH 使用已核实的活动编号 `dsh_kline-chennel`。形态快照查询保留三项基础 UTM，省略额外活动编号。该接口带编号实测返回 HTTP 错误，移除编号后同一查询成功。Codex、WorkBuddy 和 FtAi Desktop 只带来源、媒介和宿主渠道。FtAi Desktop 的渠道名为 `ftai-desktop`，登记和实际落库尚待核实。按来源、渠道、路径、日期核对网关请求。后台刷新、重试、分页和预取都可能产生请求，不能用请求数推算人数、点击数、注册或付费。验证时先确认报表已覆盖测试日期。
+DSH 使用已核实的活动编号 `dsh_kline-chennel`。形态快照查询保留三项基础 UTM，省略额外活动编号。该接口带编号实测返回 HTTP 错误，移除编号后同一查询成功。Codex、WorkBuddy 和 FtAi Desktop 只带来源、媒介和宿主渠道。FtAi Desktop 的渠道名为 `ftai-desktop`，已登记，实际到站和转化仍以后台报表为准。按来源、渠道、路径、日期核对网关请求。后台刷新、重试、分页和预取都可能产生请求，不能用请求数推算人数、点击数、注册或付费。验证时先确认报表已覆盖测试日期。
 
 ## 接口档位和使用统计
 
