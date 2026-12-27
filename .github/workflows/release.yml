@@ -56,11 +56,6 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt pytest
 
-      - name: Verify all Node and Python behavior
-        env:
-          DSH_KLINE_TEST_PYTHON: python
-        run: pnpm test
-
       - name: Build both release assets and checksums
         run: |
           pnpm pack:release
@@ -68,6 +63,11 @@ jobs:
           pnpm verify:codex-marketplace
           (cd release && sha256sum "dsh-kline-v${VERSION}.tgz" > "dsh-kline-v${VERSION}.tgz.sha256")
           (cd release && sha256sum "ft-kline-v${VERSION}.zip" > "ft-kline-v${VERSION}.zip.sha256")
+
+      - name: Verify all Node and Python behavior
+        env:
+          DSH_KLINE_TEST_PYTHON: python
+        run: pnpm test
 
       - name: Smoke-test both clean packages
         run: |
