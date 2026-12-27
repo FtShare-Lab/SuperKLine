@@ -47,7 +47,7 @@ replace(
 replace(
   /const toolArgs = sanitizeToolArguments\(args\);[\s\S]*?\n    }/,
   `const response=await dependencies.request(name,sanitizeToolArguments(args));
-    if(name==='fetch_candles') void refreshDataSourceStatus();
+    if(name==='fetch_candles'||name==='ftai_pattern_view') void refreshDataSourceStatus();
     return response;
     }`,
 )
@@ -73,6 +73,15 @@ replace(
             if(hint) hint.textContent=viewLanguage==='zh'?'行情权限和额度随当前账号。也可以单独登录或使用 API Key。':'Uses your FtAi subscription. You can also sign in separately or use an API key.';
         }
         const clearButton = document.getElementById("ftshareClearBtn");`,
+)
+// The foreground query and its first chart share one host permission decision.
+replace(
+  'const data = await loadPatternPage(symbol, date.replaceAll("-", ""), page, refresh);',
+  `const data = await callMarketTool("ftai_pattern_view", {
+      symbol, date:date.replaceAll("-", ""), page,
+      indicator_settings:{indicators:activeIndicators(), ...chartIndicatorSettings()}
+    }, 1);
+    if (id === ftPatternRequest && symbol === currentSymbol) setPatternHint(Boolean(data.records?.length));`,
 )
 // No speculative paid queries or background permission prompts.
 for (const method of [

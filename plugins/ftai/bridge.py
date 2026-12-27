@@ -25,7 +25,7 @@ ftai_oauth.signed_in = lambda: bool(token) or signed_in()
 ftai_oauth.access_token = lambda: token or access_token()
 
 MARKET = set("""fetch_candles fetch_comparison_candles fetch_security_workspace
-fetch_pattern_annotations fetch_pattern_image fetch_market_pulse fetch_market_board_detail fetch_security_intelligence market_ticker
+ftai_pattern_view fetch_pattern_annotations fetch_pattern_image fetch_market_pulse fetch_market_board_detail fetch_security_intelligence market_ticker
 symbol_directory search_symbols test_ftshare_connection analyze_kline analyze_key_levels scan_kline""".split())
 LOCAL = set("""calculate_chart_indicators calc_range ftai_oauth configure_ftshare
 data_source_status usage_events watchlist_get watchlist_save watchlist_read_v1 price_alerts
@@ -46,8 +46,12 @@ def dispatch(request):
     if name in MARKET:
         source = fetch._ftshare_credential_source()
         if source == "none":
+            if name == "fetch_pattern_annotations" and not args.get("record"):
+                return {"ok": False, "error": "auth_required"}
             send({"needSubscription": True})
             token = json.loads(sys.stdin.readline()).get("token", "")
+            if not token and name in {"ftai_pattern_view", "fetch_pattern_annotations"}:
+                return {"ok": False, "error": "auth_required"}
         identity = hashlib.sha256(token.encode()).digest() if token else source
         if identity != fingerprint:
             fetch.clear_provider_caches()
@@ -56,6 +60,15 @@ def dispatch(request):
         from core.usage_metrics import record
         record("ftai_host_auth")
         host_auth_seen = True
+    if name == "ftai_pattern_view":
+        query = dict(args)
+        indicators = query.pop("indicator_settings", None)
+        result = _tool_dispatch("fetch_pattern_annotations", query)
+        if result.get("ok") and result.get("records"):
+            result["preview"] = _tool_dispatch("fetch_pattern_annotations", {
+                **query, "record": result["records"][0], "indicator_settings": indicators,
+            })
+        return result
     result = _tool_dispatch(name, args)
     if name == "data_source_status":
         result.pop("sharing", None)

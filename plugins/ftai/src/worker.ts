@@ -46,6 +46,7 @@ function launch(ctx: Context, profile: string, cwd: string, python: string) {
   let stopped = false,
     connected = false,
     retryAt = 0
+  let activeRoute = ''
   let complete: ((value: string) => void) | undefined
   const stop = () => {
     stopped = true
@@ -65,7 +66,7 @@ function launch(ctx: Context, profile: string, cwd: string, python: string) {
       const result = JSON.parse(line)
       if (result.needSubscription) {
         let token = ''
-        if (Date.now() >= retryAt) {
+        if (activeRoute === 'ftai_pattern_view' || activeRoute === 'test_ftshare_connection' || Date.now() >= retryAt) {
           try {
             token = (await ctx.ftshare.accessToken()).token
           } catch {
@@ -93,7 +94,6 @@ function launch(ctx: Context, profile: string, cwd: string, python: string) {
   // A request and its optional credential challenge are one pipe transaction.
   let tail = Promise.resolve('')
   return (name: string, args: string) => {
-    if (name === 'test_ftshare_connection') retryAt = 0
     const input = JSON.stringify({ name, args: JSON.parse(args) })
     tail = tail.then(
       () =>
@@ -102,6 +102,7 @@ function launch(ctx: Context, profile: string, cwd: string, python: string) {
             resolve(unavailable)
             return
           }
+          activeRoute = name
           const timer = setTimeout(() => {
             stop()
             child.kill()
