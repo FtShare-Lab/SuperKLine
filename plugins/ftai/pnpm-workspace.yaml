@@ -1,0 +1,5 @@
+# This adapter has its own SDK dependencies and frozen lockfile.
+packages:
+  - '.'
+allowBuilds:
+  esbuild: true

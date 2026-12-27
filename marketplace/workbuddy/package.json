@@ -200,7 +200,8 @@
   },
   "scripts": {
     "bootstrap": "node ./scripts/run-dsh-kline.mjs --prepare-project",
-    "pack:release": "pnpm --dir plugins/ftai install --frozen-lockfile && pnpm --dir plugins/ftai build && node ./scripts/build-release-package.mjs ./release/dsh-kline-v0.10.0.tgz",
+    "build:ftai": "pnpm --dir plugins/ftai install --frozen-lockfile && pnpm --dir plugins/ftai build",
+    "pack:release": "pnpm build:ftai && node ./scripts/build-release-package.mjs ./release/dsh-kline-v0.10.0.tgz",
     "pack:codex": "node ./scripts/build-codex-package.mjs ./release/ft-kline-v0.10.0.zip && node ./scripts/verify-codex-package.mjs ./release/ft-kline-v0.10.0.zip",
     "smoke:codex-package": "python ./scripts/smoke-codex-package.py ./release/ft-kline-v0.10.0.zip",
     "generate:client-view": "node ./scripts/generate-client-view.mjs",
