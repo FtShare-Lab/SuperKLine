@@ -246,7 +246,7 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 ## 文档
 
-DSH、Codex、WorkBuddy 和 FtAi Desktop 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。使用统计默认开启。有接收端时自动发送按宿主和日期汇总的功能次数、接口档位与回访标记，保留 30 天。可在「设置 → 简介与指引 → 使用统计」选择仅本机或关闭。
+DSH、Codex、WorkBuddy 和 FtAi Desktop 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。使用统计默认开启。有接收端时自动发送按宿主和日期汇总的功能次数、接口档位与回访标记，保留 30 天。宿主环境变量 `SUPERKLINE_METRICS` 设为 `local` 可仅在本机累计，设为 `off` 可关闭，重启宿主生效。
 
 | 主题 | 入口 |
 | --- | --- |
