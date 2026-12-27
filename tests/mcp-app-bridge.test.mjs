@@ -286,6 +286,10 @@ test('WorkBuddy fresh charts launch after rendering and only fold after the pane
     assert.equal(summary.hidden,true)
     assert.equal(calls.filter(m=>m.method==='ui/notifications/size-changed').at(-1).params.height,540)
     const open = calls.find(m=>m.params?.arguments?.action==='open_panel')
+    assert.equal(open.params.name, 'ft_kline_app_action')
+    for (const call of calls.filter(m => m.method === 'tools/call' && m.params.arguments.action !== 'open_panel')) {
+      assert.equal(call.params.name, 'ft_kline_view_action', call.params.arguments.action)
+    }
     assert.equal(open.params._meta.workbuddy.ui.launchSurface, 'panel')
     assert.equal(open.params.arguments.arguments.context_ref,'test')
     assert.equal(open.params.arguments.arguments.chart_session,'new')

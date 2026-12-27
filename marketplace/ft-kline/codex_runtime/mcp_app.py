@@ -149,7 +149,7 @@ def _bridge() -> str:
   };
   const action = (actionName, arguments_ = {}, timeout) => hostReady.then(() => request('tools/call', {
     ...(workBuddy && actionName === 'open_panel' ? {_meta: {workbuddy: {ui: {launchSurface: 'panel'}}}} : {}),
-    name: 'ft_kline_app_action', arguments: { action: actionName, arguments: (() => {
+    name: workBuddy && actionName !== 'open_panel' ? 'ft_kline_view_action' : 'ft_kline_app_action', arguments: { action: actionName, arguments: (() => {
       if (actionName === 'observe' && arguments_.context_ref === window.__DSH_CHART_SESSION__?.context_ref) {
         const display = displayReport();
         if (display) arguments_ = { ...arguments_, display };
