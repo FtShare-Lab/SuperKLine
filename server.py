@@ -616,6 +616,7 @@ async def test_ftshare_connection_tool() -> types.CallToolResult:
 
 
 @mcp.tool(name="lookup_ftshare_patterns", annotations=types.ToolAnnotations(readOnlyHint=True))
+@track_tool("fetch")
 async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[int, Field(ge=1, le=10000)] = 1) -> types.CallToolResult:
     """Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date."""
     resolved, _, err = _resolve_symbol_input(symbol)

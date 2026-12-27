@@ -441,6 +441,7 @@ async def search_symbols_tool(query: Annotated[str, Field(min_length=1, max_leng
 
 
 @mcp.tool(name="lookup_ftshare_patterns", annotations=types.ToolAnnotations(readOnlyHint=True), structured_output=True)
+@track_tool("fetch")
 async def lookup_ftshare_patterns_tool(symbol: str, date: str, page: Annotated[int, Field(ge=1, le=10000)] = 1) -> Annotated[types.CallToolResult, ToolOutput]:
     """Look up FtShare 15-minute pattern records for one A-share and snapshot date (YYYY-MM-DD or YYYYMMDD). Empty records mean no matches on that date."""
     with _session_credential(None):
