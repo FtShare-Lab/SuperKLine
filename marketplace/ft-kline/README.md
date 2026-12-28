@@ -22,8 +22,6 @@
 
 ## 安装
 
-选对应的桌面版，复制一句话发给助手，或按下方步骤手动安装。
-
 已装 `@ftshare-lab/dsh-kline` 或金融工作台组合包？请[从原入口升级](docs/superkline-migration.md)。
 
 ### DeepSeek Harness Desktop（推荐）
@@ -46,11 +44,14 @@
 
 ### WorkBuddy Desktop（插件市场）
 
-```text
-请用 WorkBuddy 内置插件命令安装完整套件 superkline@ftshare，市场地址为 https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
-```
+1. 打开左侧 **专家·技能·连接器 → 技能 → 套件**，点市场标签旁的 **＋**。
+2. 在弹窗里粘贴下面的市场地址并确认。
 
-打开 **技能 → 套件 → ＋**，粘贴上面的 ZIP 地址并确认，再点 **superkline → 安装**。
+   ```text
+   https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
+   ```
+
+3. 选 **ftshare → superkline → 安装**。装好后新建任务，说「用 Super K-Line 打开上证指数日 K」。
 
 ### FtAi Desktop
 

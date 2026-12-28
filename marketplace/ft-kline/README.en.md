@@ -22,8 +22,6 @@ For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and
 
 ## Install
 
-Paste the request for your desktop app into chat. If the app can’t install it, use the steps below the request.
-
 Already using `@ftshare-lab/dsh-kline` or FT Financial Workbench? [Update your existing installation](docs/superkline-migration.md#english).
 
 ### DeepSeek Harness Desktop (recommended)
@@ -46,11 +44,14 @@ With the [FtShare marketplace](docs/guide.en.md#use-with-codex) added, select **
 
 ### WorkBuddy Desktop (plugin marketplace)
 
-```text
-Use WorkBuddy’s built-in plugin commands to install the full superkline@ftshare bundle from https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
-```
+1. Open **Skills → Bundles** in the sidebar and select **+** next to the marketplace tabs.
+2. Paste this marketplace URL into the dialog and confirm.
 
-**Skills → Bundles → +** → paste the ZIP URL above → confirm → **superkline → Install**.
+   ```text
+   https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
+   ```
+
+3. Select **ftshare → superkline → Install**. Start a new task and ask “Open a daily chart of the Shanghai Composite with Super K-Line.”
 
 ### FtAi Desktop
 
