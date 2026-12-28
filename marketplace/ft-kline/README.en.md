@@ -54,7 +54,7 @@ Use WorkBuddy’s built-in plugin commands to install the full superkline@ftshar
 
 ### FtAi Desktop
 
-Go to **Plugins → Add → Install by package name** and enter `superkline@0.10.1`. FtAi displays an unlisted-plugin notice while the marketplace listing is pending. Ask “Open the daily chart for Kweichow Moutai” and allow the plugin to use your FtAi account’s market data access when prompted.
+Open the **plugin marketplace** in FtAi Desktop, search for **Super K-Line** (超级K线助手), and install it. In chat, ask “Open the daily chart for Kweichow Moutai.” Allow market data access when prompted to see the chart in the right panel.
 
 ### Open your first chart
 
