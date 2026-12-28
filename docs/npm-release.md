@@ -20,6 +20,8 @@ pnpm publish:npm "./release/dsh-kline-v${VERSION}.tgz" --dry-run
 
 ## 获准发布后
 
+稳定版公开后，从 Release 下载 `superkline-workbuddy-marketplace-v<版本>.zip` 和同名 `.sha256`，核对校验值。在 WorkBuddy 的「技能 → 套件」中用该 ZIP 的公开地址添加市场，安装 `superkline@ftshare`，新建任务打开上证指数日 K。确认图表可见后，将中英文 README 的 WorkBuddy 安装地址更新为已验收的附件链接，并同步市场副本。
+
 对核对过的同一份 TGZ 执行；如 npm 要求身份验证，由维护者完成。版本和校验值从 TGZ 本身读取，不依赖当前工作目录的版本号。使用上一步已核对的稳定版本和附件。
 
 ```sh
