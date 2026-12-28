@@ -45,13 +45,15 @@ With the [FtShare marketplace](docs/guide.en.md#use-with-codex) added, select **
 ### WorkBuddy Desktop (plugin marketplace)
 
 1. Open **Skills → Bundles** in the sidebar and select **+** next to the marketplace tabs.
-2. Paste this marketplace URL into the dialog and confirm.
+2. Paste this WorkBuddy-specific URL into **Marketplace source** and select **Submit**.
 
    ```text
-   https://github.com/FtShare-Lab/SuperKLine/archive/refs/heads/main.zip
+   https://github.com/FtShare-Lab/SuperKLine/releases/download/v0.10.1/superkline-workbuddy-marketplace-v0.10.1.zip
    ```
 
-3. Select **ftshare → superkline → Install**. Start a new task and ask “Open a daily chart of the Shanghai Composite with Super K-Line.”
+3. Select **ftshare** and click **+** on the **superkline** card to install it. Start a new task and ask “Use Super K-Line to open the Shanghai Composite daily chart in the right panel.”
+
+The first chart may take a few minutes while dependencies are installed. If a new task cannot find the chart tool, quit and reopen WorkBuddy, then try again.
 
 ### FtAi Desktop
 
