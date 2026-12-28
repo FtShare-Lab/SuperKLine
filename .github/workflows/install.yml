@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   scope:
-    name: Check changed files
+    name: Check changed files (${{ github.event.pull_request.base.sha || github.sha }})
     permissions:
       contents: read
       actions: read
@@ -29,7 +29,8 @@ jobs:
       - id: classify
         env:
           GH_TOKEN: ${{ github.token }}
-          REUSE_TEST_PUSH: ${{ github.event.action == 'synchronize' && github.head_ref == 'test' && github.event.pull_request.head.repo.full_name == github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REUSE_PR: ${{ github.event.action == 'synchronize' && github.head_ref == 'test' && github.event.pull_request.head.repo.full_name == github.repository }}
           PREVIOUS_HEAD: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -37,8 +38,10 @@ jobs:
         run: |
           suite=$(python3 scripts/ci-change-scope.py "$EVENT" "$BASE" "$HEAD")
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
+      - name: Check CI routing
+        run: python3 -m unittest discover -s tests -p test_ci_change_scope.py
       - name: Verify documentation, attribution and marketplace copies
-        if: steps.classify.outputs.suite == 'docs'
+        if: contains(fromJSON('["docs","branch"]'), steps.classify.outputs.suite)
         run: |
           node scripts/check-brand-spelling.mjs
           node scripts/check-ftshare-links.mjs
@@ -46,13 +49,13 @@ jobs:
 
   install:
     needs: scope
-    if: needs.scope.outputs.suite == 'full'
+    if: contains(fromJSON('["focused","full"]'), needs.scope.outputs.suite)
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-2025]
-        python: ['3.11', '3.12', '3.13']
+        os: ${{ fromJSON(needs.scope.outputs.suite == 'focused' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest","windows-2025"]') }}
+        python: ${{ fromJSON(needs.scope.outputs.suite == 'focused' && '["3.13"]' || '["3.11","3.12","3.13"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out source
@@ -194,7 +197,7 @@ jobs:
   acceptance:
     # Only the PR gate is required on main. A docs-only push cannot satisfy it.
     name: ${{ github.event_name == 'pull_request' && 'PR acceptance' || 'Branch acceptance' }}
-    if: always()
+    if: always() && github.event_name != 'push'
     needs: [scope, install, host-admission]
     runs-on: ubuntu-latest
     steps:
@@ -207,6 +210,6 @@ jobs:
         run: |
           test "$SCOPE_RESULT" = success
           case "$SUITE/$INSTALL/$ADMISSION" in
-            docs/skipped/skipped|full/success/success) exit 0 ;;
+            docs/skipped/skipped|focused/success/skipped|full/success/success) exit 0 ;;
             *) exit 1 ;;
           esac
