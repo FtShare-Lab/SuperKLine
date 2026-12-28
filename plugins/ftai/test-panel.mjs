@@ -69,7 +69,7 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
         mountKlineView(host.attachShadow({ mode: 'open' }), data, {
           resumeSession: true,
           request: async (name, args) => {
-            if (name === 'data_source_status') return { ok: true, local_metrics: true, metrics_mode: "share", metrics_can_share: true, providers: {} }
+            if (name === 'data_source_status') return { ok: true, local_metrics: session !== 'metrics-off', metrics_mode: session === 'metrics-off' ? 'off' : 'share', metrics_can_share: true, providers: {} }
             if (name === 'calculate_chart_indicators' && session === 'pan') {
               return {ok:true,source_hash:args.expected_hash,loaded_bars:args.rows.length,calculation_engine:{wrapper_version:'0.8.2'},chartCommands:[]}
             }
@@ -81,10 +81,6 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
                 return { ok: true, rows: [{time: Date.UTC(2026, 1, 12) / 1000}, {time: Date.UTC(2026, 1, 13) / 1000}] }
               }
               globalThis.lastCandleRequest = args
-            }
-            if (name === 'usage_events' && args.mode) {
-              globalThis.savedMode = args.mode
-              return { ok: true, local_metrics: args.mode !== 'off', metrics_mode: args.mode, metrics_can_share: true }
             }
             if (name === 'usage_events') (globalThis.events ??= []).push(...args.events)
             if (name === 'ftai_pattern_view' || name === 'fetch_pattern_annotations') {
@@ -213,16 +209,11 @@ test('FtAi chart recovery and drawing isolation', { timeout: 30000 }, async (t) 
   await assert.rejects(cmd('open', { symbol: '600519.XSHG', interval_value: 37, start_date: '2026-02-04', end_date: '2026-02-04' }))
   assert.equal(await page.evaluate(() => globalThis.lastCandleRequest.interval_value), 37)
   assert.equal(await page.evaluate(() => globalThis.lastCandleRequest.history_end_date), '2026-02-04')
-  await page.locator('#usageMode').evaluate(el => {
-    el.value = 'off'
-    el.dispatchEvent(new Event('change'))
-  })
-  await page.waitForFunction(() => globalThis.savedMode === 'off', null, { timeout: 3000 })
-  assert.equal(await page.locator('#welcomeUsage').evaluate(el => el.hidden), true)
-  assert.equal(await page.locator('#usageMode').inputValue(), 'off')
+  await mount('metrics-off', true)
+  assert.equal(await page.locator('#usageSettings, #welcomeUsage').count(), 0)
   await page.locator('#ftPatternRefresh').evaluate(el => el.click())
   await page.waitForTimeout(150)
-  assert.equal(await page.evaluate(() => globalThis.events.includes('pattern_refresh')), false)
+  assert.equal(await page.evaluate(() => (globalThis.events || []).includes('pattern_refresh')), false)
   await mount('index-hint', true, '000001.XSHG')
   await page.waitForTimeout(650)
   assert.equal(await page.evaluate(() => globalThis.patternRequests || 0), 0)

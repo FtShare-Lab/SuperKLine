@@ -14,7 +14,7 @@
 
 *这次自动筛选没有找到合格通道。AI 从日 K 中选出三个锚点，用 45 根 K 线核对贴合度。左边是选点依据，右边是画出的通道。*
 
-部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)。
+部分 A 股、港股、美股的历史日 K 和指数行情可免 Key 体验。免费覆盖依公开源与账号权限而定。需要其他周期或更多行情时，可[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=github_readme_key)。
 
 复盘分钟行情时，点 **自定义**，填入每根 K 线的分钟数（例如 19）和起止时间。
 
@@ -139,7 +139,7 @@
 
 在图表「设置 → 数据源」点 **使用 FtAi 账号登录**，按浏览器提示授权即可。已配置的 FtShare Key 优先使用。系统钥匙串不可用时，登录仅在当前进程有效。
 
-可以先用免 Key 日 K。分钟线、新闻和公司资料取决于数据源和账号权限。需要更多行情时，[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh)，在图表「设置 → 数据源」中配置并测试。请勿把 Key 发到对话里。
+可以先用免 Key 日 K。分钟线、新闻和公司资料取决于数据源和账号权限。需要更多行情时，[免费申请 FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=github_readme_key)，在图表「设置 → 数据源」中配置并测试。请勿把 Key 发到对话里。
 
 </details>
 
@@ -240,13 +240,13 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 反馈问题时，可从「设置 → 反馈」预览诊断草稿。检查并移除私人信息后，再复制到 Issue。
 
-二维码有效期至 **12 月 28 日**，以微信提示为准；过期请通过 Issues 提醒更新。
+在插件内点「设置 → 加入社群」也能打开本页。请用微信扫码。
 
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="DSH 金融工作台插件讨论三群微信群二维码" width="260"></a>
 
 ## 文档
 
-DSH、Codex、WorkBuddy 和 FtAi Desktop 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。使用统计默认开启。有接收端时自动发送按宿主和日期汇总的功能次数、接口档位与回访标记，保留 30 天。可在「设置 → 简介与指引 → 使用统计」选择仅本机或关闭。
+DSH、Codex、WorkBuddy 和 FtAi Desktop 向 FtShare 官方网关取数时默认附带渠道标签。设置 `SUPERKLINE_GATEWAY_UTM=0` 并重启宿主即可关闭。使用统计默认开启。有接收端时自动发送按宿主和日期汇总的功能次数、接口档位与回访标记，保留 30 天。宿主环境变量 `SUPERKLINE_METRICS` 设为 `local` 可仅在本机累计，设为 `off` 可关闭，重启宿主生效。
 
 | 主题 | 入口 |
 | --- | --- |

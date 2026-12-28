@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import sys
 import threading
 import time
 from datetime import timedelta
@@ -79,7 +80,13 @@ def post(key, body):
     with requests.Session() as session:
         session.trust_env = False
         # Respect system routing without importing .netrc credentials.
-        session.proxies.update(requests.utils.get_environ_proxies(ENDPOINT))
+        proxies = requests.utils.get_environ_proxies(ENDPOINT)
+        # On macOS a lone NO_PROXY hides System Settings proxies in urllib.
+        # Requests returns an empty mapping for an explicit bypass.
+        if sys.platform == "darwin" and set(proxies) == {"no"}:
+            from _scproxy import _get_proxies
+            proxies = _get_proxies() or {}
+        session.proxies.update(proxies)
         response = session.post(ENDPOINT, json=body, headers={"X-Report-Key": key},
                                 timeout=(3, 5), allow_redirects=False)
         return response.status_code == 200 and response.json() == {"ok": True}

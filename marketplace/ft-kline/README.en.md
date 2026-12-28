@@ -14,7 +14,7 @@
 
 *In this example, the automatic scan found no qualifying channel. The agent then selected three points from the daily candles and checked the fit over 45 bars. The chat on the left explains the choice.*
 
-Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh).
+Try selected mainland China, Hong Kong and US historical daily charts and index quotes without a key. Free coverage depends on public sources and account access. For more symbols or intervals, [get a free FtShare Key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=github_readme_key).
 
 For intraday review, choose **Custom**, enter a bar size such as 19 minutes, and set the start and end times.
 
@@ -139,7 +139,7 @@ In DeepSeek Harness, select a group and ask “Show the date, MA60 and RSI for e
 
 In the chart, choose **Settings → Data source → Sign in with FtAi** and approve in your browser. An existing FtShare key takes priority. If secure storage is unavailable, sign-in lasts only until the plugin process exits.
 
-Start with daily charts without a key. Minute bars, news and company data depend on the provider and account permissions. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh) and test it in **Settings → Data sources**. Keep keys out of chat.
+Start with daily charts without a key. Minute bars, news and company data depend on the provider and account permissions. [Get a free FtShare key](https://ftai.chat/api-keys?utm_source=dsh_kline&utm_medium=AI&utm_campaign=dsh&utm_content=github_readme_key) and test it in **Settings → Data sources**. Keep keys out of chat.
 
 </details>
 
@@ -240,13 +240,13 @@ dsh plugin --profile web add github:FtShare-Lab/SuperKLine
 
 To report a problem, preview the draft under **Settings → Feedback**. Check it for private information before copying it into an issue.
 
-Valid until **December 28**, subject to WeChat’s prompt. If expired, request an updated code through Issues.
+Open **Settings → Join community** in the plugin to return here. Scan the code with WeChat.
 
 <a href="docs/images/wechat-community.jpg"><img src="docs/images/wechat-community.jpg" alt="WeChat invitation for DSH 金融工作台插件讨论三群" width="260"></a>
 
 ## Documentation
 
-DSH, Codex, WorkBuddy and FtAi Desktop include channel tags on official FtShare data requests by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to turn them off. Usage counting is on by default. Builds with a reporting endpoint automatically send daily totals by host, including feature counts, API access tiers and return flags. Aggregates are retained for 30 days. Choose local only or turn counting off in Settings under Usage statistics.
+DSH, Codex, WorkBuddy and FtAi Desktop include channel tags on official FtShare data requests by default. Set `SUPERKLINE_GATEWAY_UTM=0` and restart the host to turn them off. Usage counting is on by default. Builds with a reporting endpoint automatically send daily totals by host, including feature counts, API access tiers and return flags. Aggregates are retained for 30 days. Set `SUPERKLINE_METRICS=local` for local counting or `SUPERKLINE_METRICS=off` to disable it, then restart the host.
 
 | Topic | Link |
 | --- | --- |

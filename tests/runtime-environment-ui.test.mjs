@@ -197,3 +197,21 @@ test('first ready poll recovers an empty market once without discarding loaded q
     } finally {f.close()}
   }
 })
+
+test('Codex settings read bootstrap status and keep preparing distinct from ready', async () => {
+  let requests = 0
+  const f = fixture(() => { throw Error('unexpected HTTP request') })
+  try {
+    let phase = 'preparing'
+    f.ctx.window.__FT_KLINE_APP__ = {runtimeStatus: async () => {
+      requests++
+      return {ok:true, phase, runtime:{stage:phase === 'ready' ? 'ready' : 'installing'}}
+    }}
+    await f.api.checkRuntimeEnvironment()
+    assert.match(f.doc.getElementById('runtimeEnvironmentTitle').textContent, /安装/)
+    phase = 'ready'
+    await f.api.checkRuntimeEnvironment()
+    assert.match(f.doc.getElementById('runtimeEnvironmentTitle').textContent, /就绪/)
+    assert.equal(requests, 2)
+  } finally { f.close() }
+})

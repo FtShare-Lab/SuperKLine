@@ -243,6 +243,26 @@ def test_transport_routes_without_netrc_or_redirects(shared, monkeypatch):
         assert send.call_args.kwargs["proxies"]["https"] == proxy["https"]
 
 
+@pytest.mark.parametrize("routes,expected", [
+    ({"no": "localhost,127.0.0.1"}, {"https": "http://system.invalid"}),
+    ({}, {}),
+    ({"https": "http://explicit.invalid"}, {"https": "http://explicit.invalid"}),
+])
+def test_macos_proxy_with_host_bypass_list(shared, monkeypatch, routes, expected):
+    import sys
+    import requests
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setitem(sys.modules, "_scproxy", SimpleNamespace(
+        _get_proxies=lambda: {"https": "http://system.invalid"}))
+    monkeypatch.setattr(requests.utils, "get_environ_proxies", lambda url: routes)
+    with patch("requests.Session.send") as send:
+        shared.post("a" * 64, {"schema": 2})
+        assert dict(send.call_args.kwargs["proxies"]) == expected
+
+
 def test_no_automatic_upload_in_ci(shared, monkeypatch):
     monkeypatch.setenv("CI", "1")
     assert not metrics.enabled()

@@ -8,6 +8,7 @@ const catalogs = Object.fromEntries(['desktop', 'cli'].map(mode => [mode,
   JSON.parse(readFileSync(new URL(`codex_runtime/catalog-${mode}.json`, root), 'utf8'))]))
 const runtimeTool = {
   name: 'ft_kline_runtime_status', description: 'Check runtime preparation. The complete tool catalog is already available; retry the requested tool when ready.',
+  _meta: { ui: { visibility: ['model', 'app'] } },
   inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true },
 }
 

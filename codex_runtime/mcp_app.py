@@ -731,7 +731,10 @@ def _bridge() -> str:
     throw new Error('App closed');
   };
   const ready = Promise.all([hostReady, payloadReady]);
-  window.__FT_KLINE_APP__ = { workBuddy, ...(workBuddy ? {lifecycle: () => lifecycle.slice()} : {}), appInstance, hostElement, ready: workBuddy ? ready.then(rehydratePanel) : ready, action, refreshObservation,
+  const runtimeStatus = () => hostReady.then(() => request('tools/call', {
+    name: 'ft_kline_runtime_status', arguments: {},
+  }, 4000)).then(result => result?.structuredContent || result?.result?.structuredContent || {});
+  window.__FT_KLINE_APP__ = { workBuddy, runtimeStatus, ...(workBuddy ? {lifecycle: () => lifecycle.slice()} : {}), appInstance, hostElement, ready: workBuddy ? ready.then(rehydratePanel) : ready, action, refreshObservation,
     async mounted() {
       mounted = true;
       syncCredentialPresentation();

@@ -10,12 +10,12 @@ const functions = html.slice(html.indexOf('function settingsText('), html.indexO
 function fixture(app = false, url = 'http://localhost/') {
   const dom = new JSDOM(html, {url})
   const {window} = dom
-  if (app) window.__FT_KLINE_APP__ = {}
+  if (app) window.__FT_KLINE_APP__ = {runtimeStatus:async()=>({phase:"ready"})}
   const UI_COPY = runInNewContext(copy + '\nUI_COPY')
   const ctx = {window, document:window.document, UI_COPY, viewLanguage:'zh',
     escapeHtml:value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
     ftshareWebsiteUrl:()=>`https://ftai.chat/?utm_source=dsh_kline&utm_medium=AI&utm_campaign=${app?'codex':'dsh'}`,
-    refreshDataSourceStatus:()=>Promise.resolve(), monitorRuntimeEnvironment:()=>{},
+    refreshDataSourceStatus:()=>Promise.resolve(), checkRuntimeEnvironment:()=>{},
   }
   ctx.t = key=>UI_COPY[ctx.viewLanguage][key] || key
   const api = runInNewContext(functions+'\n({renderSettingsPresentation,renderHelpPopover,showSettingsSection})',ctx)
@@ -41,8 +41,8 @@ test('Codex settings keep the save choice through Chinese/English switching with
       assert.equal(input.value,'test-only-unsaved-input')
       assert.equal(option.closest('label').hidden,false)
       assert.equal(f.doc.getElementById('ftsharePersistInput').checked,false)
-      assert.equal(f.doc.getElementById('runtimeMenuBtn').hidden,true)
-      assert.equal(f.window.getComputedStyle(f.doc.getElementById('runtimeMenuBtn')).display,'none')
+      assert.equal(f.doc.getElementById('runtimeMenuBtn').hidden,false)
+      assert.notEqual(f.window.getComputedStyle(f.doc.getElementById('runtimeMenuBtn')).display,'none')
       assert.notEqual(f.window.getComputedStyle(option.closest('label')).display,'none')
       assert.equal(f.doc.getElementById('settingsCodexHost').getAttribute('aria-current'),'true')
       const setup=f.doc.querySelector('[data-settings-copy="ftshareConnectSteps"]').textContent

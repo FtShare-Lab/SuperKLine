@@ -17,8 +17,12 @@ function isRetiredLink(u) {
     || u.hostname === 'market.ft.tech' && /^\/gateway\/doc(?:\/|$)/.test(u.pathname)
 }
 
-function validAttribution(params) {
+function validAttribution(params, readmeKey = false) {
   const allowed = ['utm_source', 'utm_medium', 'utm_campaign']
+  if (readmeKey) {
+    allowed.push('utm_content')
+    if (params.get('utm_content') !== 'github_readme_key') return false
+  }
   return params.get('utm_source') === 'dsh_kline'
     && allowed.every(key => params.getAll(key).length === 1 && params.get(key).trim())
     && [...params.keys()].every(key => !/^utm_/i.test(key) || allowed.includes(key))
@@ -39,7 +43,7 @@ export function referralLinkIssues(text, format = 'markdown') {
   for (const value of links) {
     const u = new URL(value)
     if (isRetiredLink(u) || u.protocol !== 'https:' || u.username || u.password || u.port
-        || !validAttribution(u.searchParams)) issues.push(value)
+        || !validAttribution(u.searchParams, format === 'readme' && u.origin === 'https://ftai.chat' && u.pathname === '/api-keys')) issues.push(value)
     if (u.hostname === 'ftai.chat' && u.pathname === '/login' && u.searchParams.has('redirect_uri')) {
       try {
         let target = u.searchParams.get('redirect_uri')
@@ -67,11 +71,11 @@ export async function checkFtshareLinks(root = fileURLToPath(new URL('..', impor
   let links = 0
   const issues = []
   for (const file of files) {
-    const result = referralLinkIssues(await readFile(join(root, file), 'utf8'), file.endsWith('.html') ? 'html' : 'markdown')
+    const result = referralLinkIssues(await readFile(join(root, file), 'utf8'), file.startsWith('README') ? 'readme' : file.endsWith('.html') ? 'html' : 'markdown')
     links += result.links
     issues.push(...result.issues.map(value => `${file}: ${value}`))
   }
-  if (!links || issues.length) throw Error(`FtShare links must use current destinations and carry utm_source=dsh_kline with only utm_medium and utm_campaign as additional UTM fields:\n${issues.join('\n')}`)
+  if (!links || issues.length) throw Error(`FtShare links must use current destinations and carry utm_source=dsh_kline with the expected medium, campaign and README Key attribution:\n${issues.join('\n')}`)
   return { files: files.length, links }
 }
 
