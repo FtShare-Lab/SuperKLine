@@ -35,6 +35,15 @@ class ChangeScopeTests(unittest.TestCase):
                 with patch("subprocess.run", return_value=diff):
                     self.assertEqual(select("pull_request", base, head), expected)
 
+    def test_release_metadata_keeps_runtime_changes_visible(self):
+        normalize = scope["release_metadata"]
+        def manifest(version, dependency="1", extra_file=""):
+            return {"version": version, "scripts": {"pack:release": f"pack out-v{version}.tgz"},
+                    "dependencies": {"runtime": dependency}, "files": ["lib", extra_file] if extra_file else ["lib"]}
+        self.assertEqual(normalize(manifest("0.10.0")), normalize(manifest("0.10.1", extra_file="!docs/images/qa")))
+        self.assertNotEqual(normalize(manifest("0.10.0")), normalize(manifest("0.10.1", dependency="2")))
+        self.assertNotEqual(normalize(manifest("0.10.0")), normalize(manifest("0.10.1", extra_file="!lib")))
+
     @patch.dict(os.environ, {"REUSE_PR": "true", "PREVIOUS_HEAD": "c" * 40})
     def test_incremental_requires_verified_previous_code(self):
         for verified in (False, True):

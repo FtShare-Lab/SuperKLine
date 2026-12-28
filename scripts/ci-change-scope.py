@@ -22,6 +22,43 @@ DISPLAY_OR_TEST = re.compile(
 )
 
 
+# These files run in Linux CI or generate the release archive there.
+PACKAGING = {b"scripts/build-release-package.mjs", b"scripts/ci-change-scope.py",
+             b"lib/types/client/generated-view.d.ts"}
+RELEASE_JSON = re.compile(
+    rb"(?:(?:marketplace/(?:ft-kline|workbuddy)/)?(?:package\.json|codex_runtime/catalog-(?:cli|desktop)\.json)"
+    rb"|config/dsh-tool-catalog\.json|plugins/ftai/package\.json|\.codebuddy-plugin/marketplace\.json"
+    rb"|(?:marketplace|plugins)/(?:ft-kline|workbuddy)/(?:\.(?:codex|codebuddy)-plugin/)?plugin\.json)"
+)
+
+
+def release_metadata(manifest):
+    """Ignore only version pins, archive filenames and documentation image packaging."""
+    version = manifest.pop("version", None)
+    if isinstance(version, str) and re.fullmatch(r"\d+\.\d+\.\d+", version):
+        for key in ("pack:release", "pack:codex", "smoke:codex-package"):
+            scripts = manifest.get("scripts", {})
+            if key in scripts:
+                scripts[key] = scripts[key].replace(f"-v{version}.", "-v<VERSION>.")
+    if "files" in manifest:
+        manifest["files"] = [name for name in manifest["files"]
+                             if not name.lstrip("!").startswith("docs/images/")]
+    for plugin in manifest.get("plugins", []):
+        if isinstance(plugin, dict) and plugin.get("name") == "superkline":
+            plugin.pop("version", None)
+    return manifest
+
+
+def only_release_metadata(path, base, head):
+    try:
+        values = [release_metadata(json.loads(subprocess.check_output(
+            ["git", "show", f"{rev}:{path.decode()}"], stderr=subprocess.DEVNULL,
+        ))) for rev in (base, head)]
+        return values[0] == values[1]
+    except (subprocess.CalledProcessError, ValueError, TypeError, AttributeError):
+        return False
+
+
 def diff_suite(event, base, head):
     if event not in {"push", "pull_request"} or not all(
         re.fullmatch("[0-9a-f]{40}", sha) for sha in (base, head)
@@ -38,8 +75,15 @@ def diff_suite(event, base, head):
     paths = diff.stdout.split(b"\0")[:-1]
     if paths and all(DOCUMENT.fullmatch(path) for path in paths):
         return "docs"
-    if paths and all(DOCUMENT.fullmatch(path) or DISPLAY_OR_TEST.fullmatch(path) for path in paths):
+    remaining = [p for p in paths if not (DOCUMENT.fullmatch(p) or DISPLAY_OR_TEST.fullmatch(p) or p in PACKAGING)]
+    if paths and not remaining:
         return "focused"
+    if remaining and all(RELEASE_JSON.fullmatch(p) for p in remaining):
+        # Use the same merge base as the three-dot PR diff for blob comparisons.
+        if event == "pull_request":
+            base = subprocess.check_output(["git", "merge-base", base, head], text=True).strip()
+        if all(only_release_metadata(p, base, head) for p in remaining):
+            return "focused"
     return "full"
 
 
