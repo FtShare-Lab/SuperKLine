@@ -37,7 +37,7 @@ try {
     // Python bytecode is a runtime cache, not distributable source. Keep this
     // explicit rather than trusting the current checkout to be cache-free.
     relativePath.split('/').includes('__pycache__') || /\.py[cod]$/.test(relativePath)
-      || excludes.some(pattern => pattern === relativePath)
+      || excludes.some(pattern => pattern === relativePath || relativePath.startsWith(pattern + '/'))
   )
   // The adapter is generated from its locked dependencies immediately before packing.
   const generatedDirs = ['plugins/ftai/lib', 'plugins/ftai/runtime']
@@ -83,6 +83,9 @@ try {
   )
   const packed = JSON.parse(output)[0]
   if (typeof packed?.filename !== 'string') throw new Error('npm pack returned no archive filename')
+  if (packed.size > 20 * 1024 * 1024) {
+    throw new Error(`Release package is ${packed.size} bytes; the FtAi marketplace limit is 20 MiB`)
+  }
 
   const paths = new Set(packed.files.map(file => file.path))
   for (const entry of [manifest.ftai.host, manifest.ftai.client.entry, manifest.exports['./remote'].default,
