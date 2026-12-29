@@ -64,21 +64,24 @@ jobs:
           DSH_KLINE_TEST_PYTHON: python
         run: pnpm test
 
-      - name: Build both release assets and checksums
+      - name: Build release assets and checksums
         run: |
           pnpm pack:release
           pnpm pack:codex
           pnpm verify:codex-marketplace
+          git archive --format=zip -9 -o "release/superkline-workbuddy-marketplace-v${VERSION}.zip" HEAD .codebuddy-plugin/marketplace.json marketplace/workbuddy
           (cd release && sha256sum "dsh-kline-v${VERSION}.tgz" > "dsh-kline-v${VERSION}.tgz.sha256")
           (cd release && sha256sum "ft-kline-v${VERSION}.zip" > "ft-kline-v${VERSION}.zip.sha256")
+          (cd release && sha256sum "superkline-workbuddy-marketplace-v${VERSION}.zip" > "superkline-workbuddy-marketplace-v${VERSION}.zip.sha256")
 
-      - name: Smoke-test both clean packages
+      - name: Smoke-test clean packages
         run: |
           node scripts/smoke-packed-install.mjs "release/dsh-kline-v${VERSION}.tgz"
           node scripts/smoke-dsh-profile.mjs "release/dsh-kline-v${VERSION}.tgz"
           node scripts/smoke-dsh-profile.mjs "release/dsh-kline-v${VERSION}.tgz" --nested
           python scripts/smoke-codex-package.py "release/ft-kline-v${VERSION}.zip"
           python scripts/smoke-codex-package.py marketplace/ft-kline
+          python scripts/smoke-codex-package.py "release/superkline-workbuddy-marketplace-v${VERSION}.zip" --workbuddy-marketplace --workbuddy-runtime
 
       - name: Create draft release for manual verification
         env:
@@ -87,6 +90,7 @@ jobs:
           gh release create "$RELEASE_TAG" \
             "release/dsh-kline-v${VERSION}.tgz" "release/dsh-kline-v${VERSION}.tgz.sha256" \
             "release/ft-kline-v${VERSION}.zip" "release/ft-kline-v${VERSION}.zip.sha256" \
+            "release/superkline-workbuddy-marketplace-v${VERSION}.zip" "release/superkline-workbuddy-marketplace-v${VERSION}.zip.sha256" \
             --draft --title "$RELEASE_TAG · Super K-Line" --notes-file "docs/release-notes-v${VERSION}.md"
 
 # Deliberately no published-release trigger: a maintainer verifies hashes and

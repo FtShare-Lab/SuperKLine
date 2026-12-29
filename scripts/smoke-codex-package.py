@@ -203,6 +203,15 @@ def main() -> int:
             with zipfile.ZipFile(archive) as package:
                 package.extractall(destination)
         wb_plugin = "--workbuddy-plugin" in sys.argv[2:]
+        if "--workbuddy-marketplace" in sys.argv[2:]:
+            catalog = json.loads((destination / ".codebuddy-plugin/marketplace.json").read_text(encoding="utf-8"))
+            assert catalog["name"] == "ftshare"
+            [entry] = [plugin for plugin in catalog["plugins"] if plugin["name"] == "superkline"]
+            assert entry["source"] == "./marketplace/workbuddy" and entry["version"] == version
+            destination = destination / entry["source"]
+            manifest = json.loads((destination / ".codebuddy-plugin/plugin.json").read_text(encoding="utf-8"))
+            assert manifest["name"] == entry["name"] and manifest["version"] == version
+            wb_plugin = True
         manifests = (".codebuddy-plugin/plugin.json",) if wb_plugin else ("plugin.json", ".codex-plugin/plugin.json", "mcp.json")
         for required in (*manifests, ".mcp.json", "codex_server.py", "codex_runtime/state.py"):
             if not (destination / required).is_file(): raise SystemExit(f"missing packaged file: {required}")
