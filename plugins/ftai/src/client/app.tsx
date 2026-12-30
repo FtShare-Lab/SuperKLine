@@ -67,10 +67,12 @@ export function apply(ctx: Context) {
     async function choose(prepare: boolean) {
       setWorking(true)
       try {
-        const reply = await remote?.invoke('choose_python', JSON.stringify(prepare ? {prepare:true} : {path}))
+        const reply = await remote?.invoke('choose_python', JSON.stringify({ path: path.trim(), prepare }))
         const result = reply?.ok && JSON.parse(reply.value)
         if (result?.ok) {setIssue('');reload(n=>n+1)}
         else setIssue(result?.message || '图表服务未就绪，请重试')
+      } catch {
+        setIssue('无法连接插件服务，请重新打开超级K线助手后重试。')
       } finally {setWorking(false)}
     }
     const ref = useRef<HTMLDivElement>(null)
@@ -124,9 +126,10 @@ export function apply(ctx: Context) {
       }
     }, [session, tab.id, revision])
     return <>{issue && <section style={{padding:16}}><strong>选择图表 Python 环境</strong><pre style={{whiteSpace:'pre-wrap',maxHeight:120,overflow:'auto'}}>{issue}</pre>
-      <input aria-label="Python 路径" placeholder="已有 Python 的完整路径" value={path} onChange={e=>setPath(e.target.value)}/>
-      <button disabled={working} onClick={()=>void choose(false)}>{path?'使用此环境':'重新检测'}</button>
-      <button disabled={working} onClick={()=>void choose(true)}>{working?'处理中…':'创建专用环境并安装依赖'}</button></section>}
+      <div style={{display:"flex", flexWrap:"wrap", gap:6, alignItems:"center"}}>
+      <input style={{flex:"1 1 220px", minWidth:0}} disabled={working} aria-label="Python 路径" placeholder="已有 Python 的完整路径" value={path} onChange={e=>setPath(e.target.value)}/>
+      <button disabled={working} onClick={()=>void choose(false)}>{path.trim()?'使用此环境':'重新检测'}</button>
+      <button disabled={working} onClick={()=>void choose(true)}>{working?'处理中…':'创建专用环境并安装依赖'}</button></div></section>}
       <div data-embedded="" style={{ width: '100%', height: '100%', overflow: 'hidden' }} ref={ref} /></>
   }
   function Listener({ sessionId, blocked }: ChatOverlayProps) {

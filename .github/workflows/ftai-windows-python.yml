@@ -1,0 +1,29 @@
+name: FtAi Windows Python
+on:
+  push:
+    branches: [test]
+    paths:
+      - 'plugins/ftai/src/python-runtime.ts'
+      - 'plugins/ftai/src/worker.ts'
+      - 'tests/ftai-python-runtime.test.mjs'
+      - '.github/workflows/ftai-windows-python.yml'
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: node --test tests/ftai-python-runtime.test.mjs
+      - name: Prepare the chart runtime with release dependencies
+        shell: pwsh
+        run: |
+          Copy-Item plugins/ftai/bridge.py bridge.py
+          $env:FTAI_TEST_RUNTIME = $pwd.Path
+          node --test --test-name-pattern="release dependencies" tests/ftai-python-runtime.test.mjs

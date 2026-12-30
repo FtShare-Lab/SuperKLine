@@ -10,7 +10,7 @@ const unavailable = JSON.stringify({
   ok: false,
   message: '图表服务不可用，请检查 Super K-Line Python 运行环境',
 })
-import { selectPython } from './python-runtime.js'
+import { bridgeEnvironment, selectPython } from './python-runtime.js'
 
 export function createWorker(ctx: Context) {
   const profile = join(homedir(), '.config', 'superkline-ftai', 'profile')
@@ -26,7 +26,7 @@ export function createWorker(ctx: Context) {
       const choice = name === 'choose_python' ? JSON.parse(args) : {}
       checking = selectPython(profile,cwd,choice.path,choice.prepare === true)
         .then(path => { if (!disposed) worker = launch(ctx,profile,cwd,path) })
-        .catch(error => { issue = String(error.message).includes('Command failed') ? '环境准备失败，请检查网络与 Python 依赖后重试。' : error.message })
+        .catch(error => { issue = error.message })
         .finally(() => { checking = undefined })
     }
     await checking
@@ -36,9 +36,9 @@ export function createWorker(ctx: Context) {
 }
 
 function launch(ctx: Context, profile: string, cwd: string, python: string) {
-  const child = spawn(python, ['-I', '-B', '-u', 'bridge.py'], {
-    cwd,
-    env: { HOME: profile, PATH: process.env.PATH, LANG: 'en_US.UTF-8', FT_KLINE_HOST: 'ftai-desktop',
+  const child = spawn(python, ['-I', '-X', 'utf8', '-B', '-u', 'bridge.py'], {
+    cwd, windowsHide: true,
+    env: { ...bridgeEnvironment(profile),
       SUPERKLINE_GATEWAY_UTM: process.env.SUPERKLINE_GATEWAY_UTM === undefined || process.env.SUPERKLINE_GATEWAY_UTM === '1' ? '1' : '0',
       SUPERKLINE_METRICS: process.env.CI ? 'off' : process.env.SUPERKLINE_METRICS },
     stdio: ['pipe', 'pipe', 'ignore'],
