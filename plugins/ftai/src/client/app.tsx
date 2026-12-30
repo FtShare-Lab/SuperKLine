@@ -1,3 +1,4 @@
+import { PythonEnvironmentNotice } from './PythonEnvironmentNotice.js'
 import { chartFeatureId, type ChartTabData } from '../types.js'
 import type { Context } from 'cordis'
 import type { ChatOverlayProps, FeatureTab } from '@ftai/plugin-sdk/features'
@@ -125,11 +126,7 @@ export function apply(ctx: Context) {
         dispose()
       }
     }, [session, tab.id, revision])
-    return <>{issue && <section style={{padding:16}}><strong>选择图表 Python 环境</strong><pre style={{whiteSpace:'pre-wrap',maxHeight:120,overflow:'auto'}}>{issue}</pre>
-      <div style={{display:"flex", flexWrap:"wrap", gap:6, alignItems:"center"}}>
-      <input style={{flex:"1 1 220px", minWidth:0}} disabled={working} aria-label="Python 路径" placeholder="已有 Python 的完整路径" value={path} onChange={e=>setPath(e.target.value)}/>
-      <button disabled={working} onClick={()=>void choose(false)}>{path.trim()?'使用此环境':'重新检测'}</button>
-      <button disabled={working} onClick={()=>void choose(true)}>{working?'处理中…':'创建专用环境并安装依赖'}</button></div></section>}
+    return <>{issue && <PythonEnvironmentNotice issue={issue} working={working} path={path} setPath={setPath} choose={choose} />}
       <div data-embedded="" style={{ width: '100%', height: '100%', overflow: 'hidden' }} ref={ref} /></>
   }
   function Listener({ sessionId, blocked }: ChatOverlayProps) {
