@@ -36,6 +36,7 @@ from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 from core.adjustment import normalize_adjustment, adjustment_error
 from core import ftai_oauth, usage_metrics
+from core.symbol_identity import is_futures_symbol
 from core.referral import ftshare_referral_url
 from tools import credential_sharing
 from tools.foreign_daily import fetch_foreign_daily, foreign_market, SOURCE_URL as FOREIGN_SOURCE_URL
@@ -221,6 +222,8 @@ CN_BROAD_INDEX_BY_SYMBOL = {item["symbol"]: item for item in CN_BROAD_INDEXES}
 
 _SYMBOL_DIRECTORY_SEED = (
     *({key: value for key, value in item.items() if key != "aliases"} for item in CN_BROAD_INDEXES),
+    {"symbol": "A9999.DCE", "name": "豆一主连", "market": "CN"},
+    {"symbol": "IF9999.CFFEX", "name": "沪深300股指期货主连", "market": "CN"},
     {"symbol": "100.HSI", "name": "恒生指数", "market": "HK_INDEX"},
     {"symbol": "00700.HK", "name": "腾讯控股", "market": "HK"},
     {"symbol": "09988.HK", "name": "阿里巴巴-W", "market": "HK"},
@@ -1551,6 +1554,36 @@ def _aggregate_interval(
     return aggregated
 
 
+def _fetch_futures_daily(market: Any, symbol: str, limit: int) -> list[dict[str, Any]]:
+    # This SDK client belongs to this fetch. The futures endpoint validates
+    # query parameters strictly, including session-level defaults.
+    market.session.params.pop("utm_campaign_id", None)
+    contract = symbol.split(".")[0]
+    end = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+    delivery = contract[-4:]
+    if delivery != "9999" and 1 <= int(delivery[2:]) <= 12:
+        from calendar import monthrange
+        year, month = 2000 + int(delivery[:2]), int(delivery[2:])
+        end = min(end, date(year, month, monthrange(year, month)[1]))
+    start = end - timedelta(days=limit * 2 + 30)
+    rows = []
+    page = 1
+    while True:
+        raw = market.get("api/v1/market/data/futures/daily-kline", raw=True, symbol=symbol,
+                         start_date=start.strftime("%Y%m%d"), end_date=end.strftime("%Y%m%d"),
+                         page=page, page_size=500)
+        data = raw["data"]
+        for item in data["items"]:
+            if str(item["symbol"]).upper() != contract:
+                raise ValueError("Futures contract mismatch")
+            trade_date = datetime.strptime(str(item["trade_date"]), "%Y%m%d").date()
+            rows.append({**item, "date": trade_date.isoformat()})
+        if page * 500 >= int(data["total"]) or not data["items"]:
+            break
+        page += 1
+    return rows
+
+
 def _fetch_us_daily_candles(market: Any, symbol: str, limit: int) -> Any:
     """Use FtShare's dedicated US history endpoint instead of stock_candlesticks.
 
@@ -2755,7 +2788,7 @@ def search_symbols(query: str, *, limit: int = 8, market: str | None = None) -> 
         canonical = _canonical_market_symbol(q)
         # Explicit market identity is usable even if its directory row is
         # missing. Never guess a market for an ambiguous bare numeric code.
-        if re.fullmatch(r"(?:\d{6}\.(?:XSHG|XSHE|BJSE)|\d{5}\.HK|[A-Z][A-Z0-9.-]{0,15}\.(?:US|NASDAQ|NYSE))", canonical):
+        if is_futures_symbol(canonical) or re.fullmatch(r"(?:\d{6}\.(?:XSHG|XSHE|BJSE)|\d{5}\.HK|[A-Z][A-Z0-9.-]{0,15}\.(?:US|NASDAQ|NYSE))", canonical):
             add({"symbol": canonical, "name": canonical})
             if results: results[-1]["verified"] = False
     source = "directory" if isinstance(directory_items, list) else "builtin"
@@ -2868,6 +2901,8 @@ def _market_status(source: Mapping[str, str], now: datetime) -> str:
 def _symbol_market_status(symbol: str, now: datetime | None = None) -> str:
     """Return the market-session state for a symbol without claiming real-time data."""
     normalized = str(symbol or "").upper()
+    if is_futures_symbol(normalized):
+        return "unknown"  # Night sessions and holidays are contract-specific.
     if normalized.endswith((".HK", ".HKG")) or normalized.startswith("100.HSI"):
         source = {"timezone": "Asia/Hong_Kong", "open": "09:30", "close": "16:00"}
     elif normalized.endswith((".US", ".NASDAQ", ".NYSE")) or normalized in {"100.NDX", "100.SPX", "100.DJIA"}:
@@ -3271,6 +3306,13 @@ def _fetch_candles_ftshare(
     # FtShare `global_index_daily_kline` endpoint (free tier per docs).
     is_global_index = sym in GLOBAL_INDEX_SOURCES
     is_etf = _is_etf_symbol(sym)
+    is_future = is_futures_symbol(sym)
+    if is_future and (normalized_interval != "day" or int(interval_value or 1) != 1):
+        return {"ok": False, "error": "unsupported_interval", "symbol": sym,
+                "message": "期货目前支持日 K，请选择日线。", "supported_intervals": ["day"]}
+    if is_future and adjust != "none":
+        return {"ok": False, "error": "unsupported_adjustment", "symbol": sym,
+                "message": "期货日 K 使用交易所原始价格，请选择不复权。"}
 
     fetched_at = int(time.time())
     if not ftshare_available():
@@ -3324,7 +3366,9 @@ def _fetch_candles_ftshare(
             "ok": False, "error": "minute_period_unverified", "source": "ftshare", "symbol": sym,
             "message": "FtShare minute bars could not be verified for this exchange or adjustment.",
         }
-    if is_etf:
+    if is_future:
+        contract_name = "futures_daily"
+    elif is_etf:
         contract_name = "etf_minutes" if normalized_interval == "minute" else "etf_candles"
     elif is_index:
         contract_name = "index_history_minute_candles" if normalized_interval == "minute" else "index_daily_candles"
@@ -3353,7 +3397,9 @@ def _fetch_candles_ftshare(
     for attempt in range(2):
         try:
             used_realtime = False
-            if is_etf and normalized_interval != "minute":
+            if is_future:
+                raw = _fetch_futures_daily(market, sym, lim)
+            elif is_etf and normalized_interval != "minute":
                 raw = _fetch_etf_history(
                     market,
                     symbol=sym,
@@ -3591,7 +3637,7 @@ def _fetch_candles_ftshare(
         "ok": True,
         "symbol": sym,
         "name": name,
-        "instrument_type": "etf" if is_etf else "index" if (is_index or is_global_index) else "stock",
+        "instrument_type": "futures" if is_future else "etf" if is_etf else "index" if (is_index or is_global_index) else "stock",
         "interval": normalized_interval,
         "interval_value": step,
         "session_count": sessions if normalized_interval == "minute" else None,
@@ -3611,6 +3657,9 @@ def _fetch_candles_ftshare(
         "freshness": freshness["freshness"],
         "transport": _FTSHARE_TRANSPORT_STATE.get(contract_name, {}).get("transport", "sdk"),
     }
+    if is_future:
+        result["volume_unit"] = "contracts"
+        result["freshness"] = "official_daily_bar"
     if _is_us_symbol(sym) and normalized_interval != "minute" and (adjust or "none").strip().lower() != "none":
         result["adjust_requested"] = (adjust or "none").strip().lower()
         result["warning"] = "FtShare US daily history is returned unadjusted; adjust was not applied."
@@ -4758,12 +4807,12 @@ def fetch_security_intelligence(symbol: str, *, name: str | None = None, refresh
     sym = _canonical_market_symbol(symbol)
     if not sym:
         return {"ok": False, "error": "invalid_symbol", "message": "symbol is required"}
-    if _broad_index_for_symbol(sym) or sym in GLOBAL_INDEX_SOURCES:
+    if is_futures_symbol(sym) or _broad_index_for_symbol(sym) or sym in GLOBAL_INDEX_SOURCES:
         return {
             "ok": True,
             "symbol": sym,
             "source": {"name": "FtShare", "status": "not_applicable"},
-            "security_intelligence": {"name": name or sym, "instrument_type": "index", "sector": {}, "flows": [], "events": []},
+            "security_intelligence": {"name": name or sym, "instrument_type": "futures" if is_futures_symbol(sym) else "index", "sector": {}, "flows": [], "events": []},
             "sections": {section: {"state": "not_applicable", "errors": []} for section in ("sector", "flows", "events")},
         }
     if _is_etf_symbol(sym):
@@ -5075,15 +5124,16 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
     if not refresh and cached and now - cached[0] < _SECURITY_WORKSPACE_CACHE_TTL_SECONDS:
         return {"ok": True, "cached": True, "security_workspace": cached[1]}
     index = _broad_index_for_symbol(sym) or GLOBAL_INDEX_SOURCES.get(key)
-    if index:
+    future = is_futures_symbol(key)
+    if index or future:
         if not isinstance(index, Mapping):
             index = next((item for item in _SYMBOL_DIRECTORY_SEED if item["symbol"] == key), {})
         workspace = {
-            "symbol": sym, "instrument_type": "index",
+            "symbol": sym, "instrument_type": "futures" if future else "index",
             "source": {"name": "本地标的目录", "status": "reference"},
             "overview": {"company_name": name or index.get("name") or sym,
                          "market": index.get("market") or "--", "metrics": [], "details": [],
-                         "description": "此标的是指数，不是上市公司，不适用公司财报、主营业务或公司股东资料。当前未接入指数编制说明和成分股资料。"},
+                         "description": "期货合约" if future else "此标的是指数，不是上市公司，不适用公司财报、主营业务或公司股东资料。当前未接入指数编制说明和成分股资料。"},
             "news": [], "financials": {}, "holders": {}, "errors": [],
             "sections": {"overview": {"state": "available"}, "news": {"state": "unsupported"},
                          "financials": {"state": "not_applicable"}, "holders": {"state": "not_applicable"}},

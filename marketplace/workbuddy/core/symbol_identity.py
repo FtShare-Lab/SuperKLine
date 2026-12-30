@@ -2,8 +2,13 @@
 import re
 
 
+def is_futures_symbol(symbol):
+    """FtShare contract or 9999 continuous series, explicitly exchange-qualified."""
+    return re.fullmatch(r"[A-Z]{1,3}\d{4}\.(?:CFFEX|DCE|CZCE|SHFE|INE|GFEX)", symbol) is not None
+
+
 def explicit_identity_error(raw, canonical):
-    if "." not in raw:
+    if "." not in raw or is_futures_symbol(canonical):
         return None
     if re.fullmatch(r"(?:\d{6}\.(?:XSHG|XSHE|BJSE)|\d{5}\.HK|[A-Z][A-Z0-9._-]{0,20}\.US|100\.(?:HSI|NDX|SPX|DJIA|N225|GDAXI|FTSE|FCHI))", canonical):
         return None

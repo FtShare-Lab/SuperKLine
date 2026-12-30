@@ -303,10 +303,10 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
         payload["interval_value"] = fetched.get("interval_value", interval_value)
         if interval == "minute":
             payload["minute_session_count"] = fetched.get("available_sessions")
-            payload.setdefault("data_meta", {}).update({
-                key: fetched[key] for key in ("source_interval_value", "timestamp_convention", "exchange_timezone",
-                                            "volume_unit", "volume_adjustment", "price_adjustment") if key in fetched
-            })
+        payload.setdefault("data_meta", {}).update({
+            key: fetched[key] for key in ("source_interval_value", "timestamp_convention", "exchange_timezone",
+                                        "instrument_type", "volume_unit", "volume_adjustment", "price_adjustment") if key in fetched
+        })
         previous = float(rows[-2]["close"])
         latest = dict(rows[-1])
         latest["change"] = round(float(latest["close"]) - previous, 6)
@@ -323,7 +323,7 @@ def _http_analyze_kline(args: dict[str, Any]) -> dict[str, Any]:
                 "latest": latest,
                 "metrics": metric_data,
                 "warnings": [*fetched.get("warnings", []), *([f"ignored unsupported indicators: {', '.join(unknown_indicators)}"] if unknown_indicators else [])],
-                **{key: fetched[key] for key in ("source_url", "notice", "volume_unit", "volume_adjustment", "price_adjustment", "timestamp_convention", "history_complete", "history_start", "history_end", "coverage_reason", "source_symbol", "requested_count") if key in fetched},
+                **{key: fetched[key] for key in ("source_url", "notice", "instrument_type", "volume_unit", "volume_adjustment", "price_adjustment", "timestamp_convention", "history_complete", "history_start", "history_end", "coverage_reason", "source_symbol", "requested_count") if key in fetched},
             }
         )
         if peers:

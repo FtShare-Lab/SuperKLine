@@ -160,6 +160,9 @@ def normalize_rows(rows: Any, *, public_metrics: bool = False) -> list[dict[str,
         )
         if turnover is not None:
             row["turnover"] = float(turnover)
+        open_interest = _to_float(raw.get("open_interest"))
+        if open_interest is not None and math.isfinite(open_interest):
+            row["open_interest"] = open_interest
         out.append(row)
 
     # Contract: sort by time ascending (even if input was shuffled).

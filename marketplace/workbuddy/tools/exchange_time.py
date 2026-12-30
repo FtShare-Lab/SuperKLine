@@ -6,6 +6,9 @@ from zoneinfo import ZoneInfo
 def exchange_clock(symbol):
     from tools.closed_daily import market_for_symbol, MARKETS
     normalized = str(symbol or "").strip().upper()
+    from core.symbol_identity import is_futures_symbol
+    if is_futures_symbol(normalized):
+        return ZoneInfo("Asia/Shanghai"), "exchange_local"
     market = market_for_symbol(normalized)
     if normalized.endswith((".NASDAQ", ".NYSE")) or normalized in {"100.NDX", "100.SPX", "100.DJIA"}:
         market = "US"
