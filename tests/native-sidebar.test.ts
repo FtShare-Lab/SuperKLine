@@ -166,7 +166,9 @@ test('open never throws when the host refuses the navigation', () => {
   const { host } = fakeHost()
   host.navigation.openTab = () => { throw Error('no session on screen') }
   const tab = registerNativeTab(host as never, { body: 'BODY' })
-  assert.doesNotThrow(() => tab.open())
+  let result: boolean | undefined
+  assert.doesNotThrow(() => { result = tab.open() })
+  assert.equal(result, false)
 })
 
 test('the body receives the session through the seat inject function', () => {

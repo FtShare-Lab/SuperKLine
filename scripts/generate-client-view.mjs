@@ -127,13 +127,21 @@ export function mountKlineView(root, payload, dependencies = {}) {
 
 ${runtime}
 
-  // Hand the runtime's window-level bridge to the React host once the view is
-  // live. Absent for the sidebar mount, where nothing outside the shadow root
-  // drives the view.
+  // Hand the legacy embedded bridge to embedded React hosts once the view is
+  // live. Regular sidebar mounts never trigger these embedded-only effects.
   const embed = window.__DSH_KLINE_EMBED__
   if (embed !== undefined && typeof dependencies.onReady === 'function') {
     embed.ready.then(
       () => { if (!controller.signal.aborted) dependencies.onReady(embed) },
+      () => {},
+    )
+  }
+  // Publish the scoped API separately for optional sidebar navigation. This
+  // callback only records an opener; it does not change React readiness.
+  const navigationApi = window.__DSH_KLINE_HOST_API__
+  if (navigationApi !== undefined && typeof dependencies.onHostApiReady === 'function') {
+    navigationApi.ready.then(
+      () => { if (!controller.signal.aborted) dependencies.onHostApiReady(navigationApi) },
       () => {},
     )
   }

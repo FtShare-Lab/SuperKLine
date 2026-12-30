@@ -59,14 +59,16 @@ test('an embedded chart anchors its dialogs to the panel', () => {
   assert.ok(view.includes(':host([data-embedded]) .welcome-backdrop'))
 })
 
-test('the view installs its host bridge only for an embedded mount', () => {
-  // The bridge is what a React host talks to; a sidebar view must not create it.
-  assert.match(view, /if \(embedded\) \{\s*window\.__DSH_KLINE_EMBED__ = \{/)
-  assert.ok(view.includes('window.__DSH_KLINE_EMBED__ = {'))
+test('the view exposes a scoped host API and installs the global bridge only for embedded mounts', () => {
+  assert.match(view, /window\.__DSH_KLINE_HOST_API__ = hostApi/)
+  assert.match(view, /if \(embedded\) window\.__DSH_KLINE_EMBED__ = hostApi/)
+  assert.ok(!view.includes('window.__DSH_KLINE_EMBED__ = {'))
   // Host facts reach the runtime through the dependency bridge, not attributes.
   assert.ok(generator.includes("'__DSH_KLINE_EMBEDDED__'"))
   assert.ok(generator.includes("'__DSH_KLINE_THEME__'"))
+  assert.ok(generator.includes('window.__DSH_KLINE_HOST_API__'))
   assert.ok(generator.includes('dependencies.onReady'))
+  assert.ok(generator.includes('dependencies.onHostApiReady'))
 })
 
 test('the embedded flag is script-scoped, never a free variable at the bridge', () => {
@@ -77,7 +79,7 @@ test('the embedded flag is script-scoped, never a free variable at the bridge', 
   const declaration = 'const embedded = Boolean(window.__DSH_KLINE_EMBEDDED__)'
   const declaredAt = runtime.indexOf(declaration)
   const initAt = runtime.indexOf('async function init()')
-  const bridgeAt = runtime.lastIndexOf('if (embedded) {')
+  const bridgeAt = runtime.lastIndexOf('if (embedded) window.__DSH_KLINE_EMBED__ = hostApi')
   assert.ok(declaredAt >= 0, 'the runtime must declare the embedded flag')
   assert.ok(declaredAt < initAt, 'the declaration belongs above init(), at script scope')
   assert.equal(runtime.split(declaration).length - 1, 1, 'exactly one declaration; a second inside init() would shadow it')
