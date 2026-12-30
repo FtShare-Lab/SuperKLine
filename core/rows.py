@@ -160,6 +160,8 @@ def normalize_rows(rows: Any, *, public_metrics: bool = False) -> list[dict[str,
         )
         if turnover is not None:
             row["turnover"] = float(turnover)
+        if isinstance(raw.get("trading_date"), str):
+            row["trading_date"] = raw["trading_date"]
         open_interest = _to_float(raw.get("open_interest"))
         if open_interest is not None and math.isfinite(open_interest):
             row["open_interest"] = open_interest

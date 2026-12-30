@@ -5,7 +5,7 @@ description: 在 WorkBuddy 右栏看 K 线、对比股票、画线和批量巡�
 
 本插件在 WorkBuddy 中的 MCP 服务名为 ft-kline，工具可能显示为 mcp__ft-kline__analyze_kline_rows 等。普通开图先按下方规则检查可复用行情，无匹配行情或可用连接时调用本插件的 analyze_kline 一次。不要把 context_ref、chart_session 等内部引用输出到对话。修改前读取 get_chart_context，明确指定价格时用 prepare_chart_edit 的 horizontal_line 和 price，按下文区分候选、已提交和渲染回执，不重复提交。
 
-期货日 K 可直接说「打开豆一主连日 K」，或提供完整合约代码，如 A2705.DCE。使用不复权日线。
+期货日 K 可直接说「打开豆一主连日 K」，或提供完整合约代码，如 A2705.DCE。期货使用不复权价格，历史分钟线支持 1、5、15、30、60 分钟，例如「打开 A2705.DCE 的 15 分钟 K 线」。
 
 ## 查询某天的形态
 

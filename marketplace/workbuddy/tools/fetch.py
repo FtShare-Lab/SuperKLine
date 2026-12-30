@@ -26,6 +26,7 @@ import tempfile
 import threading
 import time
 import zipfile
+from bisect import bisect_right
 from copy import deepcopy
 from datetime import date, datetime, time as clock_time, timedelta, timezone
 from importlib.metadata import PackageNotFoundError, version as distribution_version
@@ -170,14 +171,14 @@ FT_CONTRACTS: dict[str, dict[str, Any]] = {
     # separate from stock history: an ETF is a tradable instrument, but not a
     # company and must never be routed through company-information APIs.
     "etf_candles": {
-        "doc": "https://ftai.chat/ftshare-gateway/doc/p/etf-candlesticks",
+        "doc": "https://ftai.chat/ftshare-gateway/doc/p/c3s30whl",
         "tier": "free",
         "verified_sdk_version": "1.0.7",
         "candidates": ["sdk"],
         "candidate_verification": {"sdk": False},
     },
     "etf_minutes": {
-        "doc": "https://ftai.chat/ftshare-gateway/doc/p/etf-minutes",
+        "doc": "https://ftai.chat/ftshare-gateway/doc/p/oj78iq7k",
         "tier": "base+",
         "verified_sdk_version": "1.0.7",
         "candidates": ["sdk"],
@@ -910,6 +911,15 @@ def _ftshare_index_minutes(market: Any, **params: Any) -> Any:
     return _adaptive_ftshare_call("index_history_minute_candles", market, params)
 
 
+def _ftshare_lof_candlesticks(market: Any, **params: Any) -> Any:
+    params["interval_unit"] = "day"
+    return market.get("api/v1/market/data/lof-candlesticks", **params)
+
+
+def _ftshare_lof_minutes(market: Any, **params: Any) -> Any:
+    return market.get("api/v2/market/data/lof_minutes", **params)
+
+
 def _ftshare_etf_candlesticks(market: Any, **params: Any) -> Any:
     """Call FtShare's ETF-native daily-history endpoint.
 
@@ -1483,31 +1493,24 @@ def _is_hk_symbol(symbol: str) -> bool:
     return normalized.endswith((".HK", ".HKG"))
 
 
+def _is_lof_symbol(symbol: str) -> bool:
+    return bool(re.fullmatch(r"(?:(?:50[12]\d{3}|5060\d{2})\.XSHG|16\d{4}\.XSHE)", symbol.upper()))
+
+
 def _is_etf_symbol(symbol: str) -> bool:
     """Return whether an explicitly-qualified mainland symbol is an ETF.
 
-    The FtShare ETF endpoint documents Shanghai 5xxxxx and Shenzhen 15/16xxxx
-    identifiers.  We deliberately require the exchange suffix: a bare
-    six-digit code can be a mutual fund, an equity, or an ETF and must not be
+    Listed open-ended fund ranges are handled by their dedicated LOF endpoint. We require an exchange suffix:
+    a bare six-digit code can be a mutual fund, an equity, or an ETF and must not be
     guessed into the wrong data product.
     """
     normalized = _canonical_market_symbol(symbol)
     code, separator, suffix = normalized.rpartition(".")
-    if not separator or not re.fullmatch(r"\d{6}", code):
+    if _is_lof_symbol(normalized) or not separator or not re.fullmatch(r"\d{6}", code):
         return False
     return (suffix == "XSHG" and code.startswith("5")) or (
         suffix == "XSHE" and code.startswith(("15", "16"))
     )
-
-
-def _etf_minute_symbol(symbol: str) -> str:
-    """Use the short exchange suffix required by FtShare's ETF minute API."""
-    normalized = _canonical_market_symbol(symbol)
-    if normalized.endswith(".XSHG"):
-        return f"{normalized[:-5]}.SH"
-    if normalized.endswith(".XSHE"):
-        return f"{normalized[:-5]}.SZ"
-    return normalized
 
 
 def _bare_us_symbol(symbol: str) -> str:
@@ -1554,17 +1557,68 @@ def _aggregate_interval(
     return aggregated
 
 
-def _fetch_futures_daily(market: Any, symbol: str, limit: int) -> list[dict[str, Any]]:
-    # This SDK client belongs to this fetch. The futures endpoint validates
-    # query parameters strictly, including session-level defaults.
-    market.session.params.pop("utm_campaign_id", None)
-    contract = symbol.split(".")[0]
-    end = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+def _strict_query_params(market):
+    # Some endpoints reject the legacy session parameter. Each fetch owns its client.
+    params = getattr(getattr(market, "session", None), "params", None)
+    if isinstance(params, dict):
+        params.pop("utm_campaign_id", None)
+
+
+def _contract_history_end(contract: str, end: date) -> date:
+    from calendar import monthrange
     delivery = contract[-4:]
     if delivery != "9999" and 1 <= int(delivery[2:]) <= 12:
-        from calendar import monthrange
         year, month = 2000 + int(delivery[:2]), int(delivery[2:])
-        end = min(end, date(year, month, monthrange(year, month)[1]))
+        return min(end, date(year, month, monthrange(year, month)[1]))
+    return end
+
+
+def _fetch_futures_minutes(market: Any, symbol: str, step: int, sessions: int, end_date: str | None) -> list[dict[str, Any]]:
+    """Use provider OHLC and the first/last traded minute in each native bar."""
+    zone = ZoneInfo("Asia/Shanghai")
+    now = datetime.now(zone)
+    published = now.date() if now.time() >= clock_time(16, 10) else now.date() - timedelta(days=1)
+    end = min(date.fromisoformat(end_date), published) if end_date else published
+    contract, exchange = symbol.split(".")
+    end = _contract_history_end(contract, end)
+    start = end - timedelta(days=min(29, sessions * 2 + 7))
+
+    def read(period: int) -> tuple[list[dict[str, Any]], bool]:
+        raw = market.get("api/v2/market/data/futures_minutes/single", raw=True, symbol=contract,
+                         interval=f"{period}min", limit=10000,
+                         start=int(datetime.combine(start, clock_time.min, zone).timestamp()) * 1000,
+                         end=int(datetime.combine(end, clock_time(23, 59, 59), zone).timestamp()) * 1000)
+        data = raw["data"]
+        items = data["items"]
+        if any(str(r["symbol"]).upper() != contract or str(r["exchange"]).upper() != exchange
+               or r["bar_interval"] != f"{period}min" for r in items):
+            raise ValueError("Futures minute contract mismatch")
+        return items, int(data["total"]) > len(items)
+
+    minutes, truncated = read(1)
+    bars = minutes if step == 1 else read(step)[0]
+    # FtShare stamps a native bar with the start of its last one-minute candle.
+    # Breaks and partial buckets make subtracting the nominal period incorrect.
+    stamps = [int(r["datetime"]) for r in minutes]
+    first = 0
+    rows = []
+    for bar in bars:
+        last = int(bar["datetime"])
+        after = bisect_right(stamps, last, lo=first)
+        if after > first and stamps[after - 1] == last and not (step > 1 and truncated and first == 0):
+            trading_date = datetime.strptime(str(bar["trade_date"]), "%Y%m%d").date().isoformat()
+            rows.append({**bar, "ts_millis_open": stamps[first], "ts_millis": last + 60000,
+                         "trading_date": trading_date})
+        first = after
+    days = set(sorted({r["trading_date"] for r in rows})[-sessions:])
+    return [r for r in rows if r["trading_date"] in days]
+
+
+def _fetch_futures_daily(market: Any, symbol: str, limit: int) -> list[dict[str, Any]]:
+    _strict_query_params(market)
+    contract = symbol.split(".")[0]
+    end = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+    end = _contract_history_end(contract, end)
     start = end - timedelta(days=limit * 2 + 30)
     rows = []
     page = 1
@@ -3307,12 +3361,15 @@ def _fetch_candles_ftshare(
     is_global_index = sym in GLOBAL_INDEX_SOURCES
     is_etf = _is_etf_symbol(sym)
     is_future = is_futures_symbol(sym)
-    if is_future and (normalized_interval != "day" or int(interval_value or 1) != 1):
+    is_lof = _is_lof_symbol(sym)
+    future_minutes = is_future and normalized_interval == "minute"
+    if is_future and not ((normalized_interval == "day" and int(interval_value or 1) == 1)
+                          or (future_minutes and int(interval_value or 1) in {1, 5, 15, 30, 60})):
         return {"ok": False, "error": "unsupported_interval", "symbol": sym,
-                "message": "期货目前支持日 K，请选择日线。", "supported_intervals": ["day"]}
+                "message": "期货支持日线及 1、5、15、30、60 分钟线。", "supported_intervals": ["minute", "day"]}
     if is_future and adjust != "none":
         return {"ok": False, "error": "unsupported_adjustment", "symbol": sym,
-                "message": "期货日 K 使用交易所原始价格，请选择不复权。"}
+                "message": "期货 K 线使用交易所原始价格，请选择不复权。"}
 
     fetched_at = int(time.time())
     if not ftshare_available():
@@ -3359,7 +3416,7 @@ def _fetch_candles_ftshare(
             "next_action": "Use daily-or-larger candles for the global index, or pass verified minute rows from another provider.",
             "retryable": False,
         }
-    verified_minute = normalized_interval == "minute" and step not in {1, 5}
+    verified_minute = not is_future and normalized_interval == "minute" and step not in {1, 5}
     source_step = (5 if step % 5 == 0 else 1) if verified_minute and step != 15 else step
     if verified_minute and (exchange_timezone != "Asia/Shanghai" or is_index and adj != "none"):
         return {
@@ -3367,7 +3424,9 @@ def _fetch_candles_ftshare(
             "message": "FtShare minute bars could not be verified for this exchange or adjustment.",
         }
     if is_future:
-        contract_name = "futures_daily"
+        contract_name = "futures_minutes" if future_minutes else "futures_daily"
+    elif is_lof:
+        contract_name = "lof_minutes" if normalized_interval == "minute" else "lof_candles"
     elif is_etf:
         contract_name = "etf_minutes" if normalized_interval == "minute" else "etf_candles"
     elif is_index:
@@ -3392,12 +3451,19 @@ def _fetch_candles_ftshare(
         return fresh_cache
 
     market = _ftshare_market_api(timeout=20)
+    if contract_name in {"index_history_minute_candles", "etf_minutes", "futures_minutes", "lof_minutes", "lof_candles"}:
+        _strict_query_params(market)
     raw: Any = None
     fetch_error: Exception | None = None
     for attempt in range(2):
         try:
             used_realtime = False
-            if is_future:
+            if future_minutes:
+                raw = _fetch_futures_minutes(market, sym, step, sessions, history_end_date)
+            elif is_lof and normalized_interval != "minute":
+                raw = _fetch_calendar_history(_ftshare_lof_candlesticks, market, symbol=sym,
+                                              interval=normalized_interval, adjust_kind=adj, limit=lim)
+            elif is_future:
                 raw = _fetch_futures_daily(market, sym, lim)
             elif is_etf and normalized_interval != "minute":
                 raw = _fetch_etf_history(
@@ -3465,7 +3531,7 @@ def _fetch_candles_ftshare(
                     # parameter: adjusted requests must use history, including
                     # when history fails; never relabel the raw realtime feed.
                     # Multi-session history, ETFs and indexes also retain v2.
-                    if history_cutoff is None and _page == 0 and not is_etf and sessions == 1 and step == 1 and adj == "none":
+                    if history_cutoff is None and _page == 0 and not (is_etf or is_lof) and sessions == 1 and step == 1 and adj == "none":
                         try:
                             realtime_chunk = _complete_intraday_bars(
                                 _normalize_realtime_minute_raw(
@@ -3491,9 +3557,14 @@ def _fetch_candles_ftshare(
                             if _classify_ftshare_error(exc)[0] == "capability_limited":
                                 record_usage("realtime_denied")
                     if not chunk:
-                        page = (_ftshare_etf_minutes if is_etf else _ftshare_stock_minutes)(
+                        fetch_page = _ftshare_stock_minutes
+                        if is_lof:
+                            fetch_page = _ftshare_lof_minutes
+                        elif is_etf:
+                            fetch_page = _ftshare_etf_minutes
+                        page = fetch_page(
                             market,
-                            symbol=_etf_minute_symbol(sym) if is_etf else sym,
+                            symbol=_short_mainland_symbol(sym) if is_lof or is_etf else sym,
                             interval_value=source_step,
                             adjust_kind=adj,
                             since_ts_millis=max(
@@ -3581,7 +3652,7 @@ def _fetch_candles_ftshare(
     rows = _normalize_raw(raw)
     if verified_minute:
         rows = _mainland_minute_bars(rows, source_step=source_step, step=step, closed_at=fetched_at)
-    if normalized_interval == "minute" and rows:
+    if normalized_interval == "minute" and rows and not future_minutes:
         rows = _annotate_intraday_rows(rows, timezone_name=exchange_timezone, interval_value=step)
         complete_dates = _complete_intraday_session_dates(
             rows, timezone_name=exchange_timezone, interval_value=step,
@@ -3594,7 +3665,7 @@ def _fetch_candles_ftshare(
             for row in rows
             if datetime.fromtimestamp(int(row["time"]), tz=ZoneInfo(exchange_timezone)).date() in selected_dates
         ]
-    if (is_etf or _is_us_symbol(sym) or _is_hk_symbol(sym) or is_global_index) and normalized_interval != "minute":
+    if (is_etf or is_lof or _is_us_symbol(sym) or _is_hk_symbol(sym) or is_global_index) and normalized_interval != "minute":
         # Aggregate the complete daily history first, then apply the requested
         # number of bars.  Trimming raw days before aggregation makes the
         # oldest requested week/month/quarter/year incomplete.
@@ -3637,7 +3708,7 @@ def _fetch_candles_ftshare(
         "ok": True,
         "symbol": sym,
         "name": name,
-        "instrument_type": "futures" if is_future else "etf" if is_etf else "index" if (is_index or is_global_index) else "stock",
+        "instrument_type": "futures" if is_future else "lof" if is_lof else "etf" if is_etf else "index" if (is_index or is_global_index) else "stock",
         "interval": normalized_interval,
         "interval_value": step,
         "session_count": sessions if normalized_interval == "minute" else None,
@@ -3659,7 +3730,7 @@ def _fetch_candles_ftshare(
     }
     if is_future:
         result["volume_unit"] = "contracts"
-        result["freshness"] = "official_daily_bar"
+        result["freshness"] = "historical_minutes" if future_minutes else "official_daily_bar"
     if _is_us_symbol(sym) and normalized_interval != "minute" and (adjust or "none").strip().lower() != "none":
         result["adjust_requested"] = (adjust or "none").strip().lower()
         result["warning"] = "FtShare US daily history is returned unadjusted; adjust was not applied."
@@ -3671,9 +3742,9 @@ def _fetch_candles_ftshare(
         sessions_seen = sorted({str(row.get("session") or "") for row in rows if row.get("session")})
         result["timestamp_semantics"] = "time is bar close in Unix seconds; open_time is present only when supplied by FtShare."
         result["sessions"] = sessions_seen
-        if verified_minute:
+        if verified_minute or future_minutes:
             result["timestamp_convention"] = "bar_close"
-            result["source_interval_value"] = source_step
+            result["source_interval_value"] = step if future_minutes else source_step
             result["timestamp_semantics"] = "time is bar close and open_time is bar open in Unix seconds."
     if normalized_interval == "minute":
         record_usage("realtime" if used_realtime else "history")
@@ -3774,7 +3845,7 @@ def _free_stock_candles_result(
     normalized_interval = str(interval or "day").strip().lower()
     if (
         not eligible_stock_code(sym) or _broad_index_for_symbol(sym) is not None
-        or _is_etf_symbol(sym) or normalized_interval not in {"day", "week", "month", "quarter", "year"}
+        or _is_etf_symbol(sym) or _is_lof_symbol(sym) or normalized_interval not in {"day", "week", "month", "quarter", "year"}
         or int(interval_value or 1) != 1
     ):
         return None
@@ -3922,6 +3993,9 @@ def _fetch_minute_window_history(symbol, start, end, interval_value, adjust, lim
         if not page.get("ok"):
             return page
         batch = page.get("rows") or []
+        future = page.get("instrument_type") == "futures"
+        if future and rows:
+            batch = [row for row in batch if row["time"] < rows[0]["time"]]
         if not batch or (rows and batch[-1]["time"] >= rows[0]["time"]):
             break
         if latest is None:
@@ -3933,12 +4007,12 @@ def _fetch_minute_window_history(symbol, start, end, interval_value, adjust, lim
             if len(rows) > limit and datetime.fromtimestamp(rows[-limit - 1]["time"], zone).date() >= start:
                 break
             rows = rows[-limit:]
-            available = len({datetime.fromtimestamp(row["time"], zone).date() for row in rows})
+            available = len({row.get("trading_date") or datetime.fromtimestamp(row["time"], zone).date() for row in rows})
             return {**latest, "rows": rows, "count": len(rows), "available_sessions": available,
                     "history_start_date": start.isoformat()}
         if first > cutoff:
             break
-        cutoff = first - timedelta(days=1)
+        cutoff = first if future and first < cutoff else first - timedelta(days=1)
     return {"ok": False, "error": "custom_window_unavailable", "message": "行情未覆盖所选日期。支持缩短区间后重试。"}
 
 
@@ -3995,7 +4069,7 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
             local = datetime.fromtimestamp(last_row["time"], ZoneInfo(zone))
             anchor = local.strftime("%H:%M")
             convention = {"00:00": "session_date_at_midnight_local", "15:00": "session_date_at_15_local", "16:00": "session_date_at_16_local"}.get(anchor, "provider_daily_anchor")
-            result["trading_date"] = local.date().isoformat()
+            result["trading_date"] = last_row.get("trading_date") or local.date().isoformat()
         except (KeyError, TypeError, ValueError, OverflowError):
             convention = "provider_daily_anchor"
         result["exchange_timezone"] = zone
@@ -4074,7 +4148,7 @@ def _fetch_candles_provider(
         if is_intraday:
             timezone_name = str(primary.get("exchange_timezone") or "Asia/Shanghai")
             available_sessions = len({
-                datetime.fromtimestamp(int(row["time"]), tz=ZoneInfo(timezone_name)).date()
+                row.get("trading_date") or datetime.fromtimestamp(int(row["time"]), tz=ZoneInfo(timezone_name)).date().isoformat()
                 for row in primary.get("rows") or []
             })
             requested_sessions = max(1, min(int(session_count or 1), 10))
@@ -4132,40 +4206,16 @@ def _workspace_rows(raw: Any) -> list[dict[str, Any]]:
     return [dict(item) for item in _rows_from_directory_response(raw)]
 
 
-_US_INCOME_FIELD_MAP = {
-    "revenue": "total_revenue",
-    "tot_revenue": "total_revenue",
-    "net_income": "net_income",
-    "net_incattparesh": "net_income",
-    "gross_profit": "gross_profit",
-    "operating_income": "operating_income",
-    "basic_eps": "basic_eps",
-    "dilute_eps": "diluted_eps",
-}
-
-
-def _pivot_us_income_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Turn FtShare U.S. ``ind_name`` / ``ind_value`` records into report rows."""
-    groups: dict[tuple[str, str], dict[str, Any]] = {}
-    for row in rows:
-        end_date = str(row.get("end_date") or row.get("report_date") or "").strip()
-        period = str(row.get("ind_type") or row.get("report_type") or "").strip()
-        source_name = str(row.get("ind_name") or "").strip().lower()
-        value = row.get("ind_value")
-        target_name = _US_INCOME_FIELD_MAP.get(source_name)
-        if not end_date or not target_name or value in (None, ""):
-            continue
-        item = groups.setdefault(
-            (end_date, period),
-            {
-                "report_date": f"{end_date} {period}".strip(),
-                "end_date": end_date,
-                "report_type": period,
-                "currency": row.get("currency") or row.get("currency_code") or "USD",
-            },
-        )
-        item.setdefault(target_name, value)
-    return [groups[key] for key in sorted(groups, reverse=True)]
+def _sec_income_rows(market, *, stock_code):
+    _strict_query_params(market)
+    raw = market.get("fzt/data/us-financials/income-statement", raw=True,
+                     stock_code=stock_code, report_type="FY", page_size=8)
+    rows = _workspace_rows(raw)
+    if any(str(row["stock_code"]).upper() != stock_code for row in rows):
+        raise ValueError("SEC statement symbol mismatch")
+    return [{**row, "report_date": str(row["period_end"]), "currency": row["report_currency"],
+             "net_income": row.get("consolidated_net_income")}
+            for row in sorted(rows, key=lambda row: row["period_end"], reverse=True)]
 
 
 def _workspace_value(row: Mapping[str, Any], *keys: str) -> Any:
@@ -4815,12 +4865,12 @@ def fetch_security_intelligence(symbol: str, *, name: str | None = None, refresh
             "security_intelligence": {"name": name or sym, "instrument_type": "futures" if is_futures_symbol(sym) else "index", "sector": {}, "flows": [], "events": []},
             "sections": {section: {"state": "not_applicable", "errors": []} for section in ("sector", "flows", "events")},
         }
-    if _is_etf_symbol(sym):
+    if _is_etf_symbol(sym) or _is_lof_symbol(sym):
         return {
             "ok": True,
             "symbol": sym,
             "source": {"name": "FtShare", "status": "not_applicable"},
-            "security_intelligence": {"name": name or sym, "instrument_type": "etf", "sector": {}, "flows": [], "events": []},
+            "security_intelligence": {"name": name or sym, "instrument_type": "lof" if _is_lof_symbol(sym) else "etf", "sector": {}, "flows": [], "events": []},
             "sections": {"sector": {"state": "not_applicable", "errors": []}, "flows": {"state": "unsupported", "errors": []}, "events": {"state": "not_applicable", "errors": []}},
         }
     key = sym.upper()
@@ -5125,15 +5175,16 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
         return {"ok": True, "cached": True, "security_workspace": cached[1]}
     index = _broad_index_for_symbol(sym) or GLOBAL_INDEX_SOURCES.get(key)
     future = is_futures_symbol(key)
-    if index or future:
+    lof = _is_lof_symbol(key)
+    if index or future or lof:
         if not isinstance(index, Mapping):
             index = next((item for item in _SYMBOL_DIRECTORY_SEED if item["symbol"] == key), {})
         workspace = {
-            "symbol": sym, "instrument_type": "futures" if future else "index",
+            "symbol": sym, "instrument_type": "futures" if future else "lof" if lof else "index",
             "source": {"name": "本地标的目录", "status": "reference"},
             "overview": {"company_name": name or index.get("name") or sym,
                          "market": index.get("market") or "--", "metrics": [], "details": [],
-                         "description": "期货合约" if future else "此标的是指数，不是上市公司，不适用公司财报、主营业务或公司股东资料。当前未接入指数编制说明和成分股资料。"},
+                         "description": "期货合约" if future else "上市型开放式基金" if lof else "此标的是指数，不是上市公司，不适用公司财报、主营业务或公司股东资料。当前未接入指数编制说明和成分股资料。"},
             "news": [], "financials": {}, "holders": {}, "errors": [],
             "sections": {"overview": {"state": "available"}, "news": {"state": "unsupported"},
                          "financials": {"state": "not_applicable"}, "holders": {"state": "not_applicable"}},
@@ -5166,7 +5217,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
             section_errors.setdefault(section, []).append({"code": "rate_limited", "message": message})
             errors.append(f"{method_name}: {message}")
             return []
-        method = getattr(market, method_name, None)
+        method = getattr(market, "get" if method_name == "sec_income" else method_name, None)
         if not callable(method):
             message = f"missing endpoint: {method_name}"
             section_errors.setdefault(section, []).append({"code": "unsupported", "message": message})
@@ -5174,6 +5225,8 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
             return []
         for attempt in range(3):
             try:
+                if method_name == "sec_income":
+                    return _sec_income_rows(market, **kwargs)
                 return _workspace_rows(method(as_dataframe=False, **kwargs))
             except Exception as exc:
                 code, message = _classify_ftshare_error(exc)
@@ -5213,7 +5266,7 @@ def fetch_security_workspace(symbol: str, *, name: str | None = None, refresh: b
     if market_name == "US":
         bare = _bare_us_symbol(sym)
         basic_rows = read_section("overview", "us_basic", stock_code=bare, limit=1)
-        financial_rows = _pivot_us_income_rows(read_section("financials", "us_income", stock_code=bare, limit=200))
+        financial_rows = read_section("financials", "sec_income", stock_code=bare + ".US")
     elif market_name == "CN":
         code = _cn_stock_code(sym)
         # Company lookup requires a bare code; financial endpoints use .SH/.SZ.
