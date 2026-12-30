@@ -19,7 +19,7 @@ test('candle selection banner presents aligned market fields as a vertical defin
     currentName: '沪深300ETF', currentSymbol: '510300.XSHG', currentInterval: 'day', sourceCandleInterval: 'day',
     t: (key: string) => key === 'day' ? '日线' : key,
     fmtCandleTimestamp: () => '2026-09-15', fmt: (value: number) => value.toFixed(2),
-    fmtVolumeWan: () => '69,734万', escapeHtml: (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
+    fmtChartPrice: (value: number) => value.toFixed(2), fmtVolumeWan: () => '69,734万', escapeHtml: (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
   })({kind: 'candle', candle: {index: 245, open: 4.54, high: 4.57, low: 4.51, close: 4.52, volume: 697340000}})
   assert.match(markup, /<dl class="selection-candle-values">/)
   assert.match(markup, /<div class="selection-candle-value"><dt>时间<\/dt><dd>2026-09-15<\/dd><\/div>/)
@@ -35,7 +35,7 @@ test('candle selection banner presents aligned market fields as a vertical defin
 test('selection banner escapes a quoted security name before rendering', () => {
   const markup = runInNewContext(`(${html.slice(start, end)})`, {
     currentName: '<img>', currentSymbol: 'TEST.US', currentInterval: 'day', sourceCandleInterval: 'day',
-    t: (key: string) => key, fmtCandleTimestamp: () => '2026-09-15', fmt: () => '1.00', fmtVolumeWan: () => '1万',
+    t: (key: string) => key, fmtCandleTimestamp: () => '2026-09-15', fmt: () => '1.00', fmtChartPrice: (value: number) => value.toFixed(2), fmtVolumeWan: () => '1万',
     escapeHtml: (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;'),
   })({kind: 'candle', candle: {index: 0, open: 1, high: 1, low: 1, close: 1, volume: 1}})
   assert.match(markup, /&lt;img>/)
@@ -61,7 +61,7 @@ test('range statistics render into the chart card with compact formatted details
     viewLanguage: 'zh', t: (key: string) => key === 'day' ? '日线' : key,
     rt: (key: string) => ({ statistics: '区间统计', startTime: '开始时间', endTime: '结束时间', volume: '成交量', return: '区间涨跌', amplitude: '振幅', drawdown: '最大回撤', bars: 'K线数', averageVolume: '均量' }[key] || key),
     fmt: (value: number) => value.toFixed(2),
-    fmtVolumeWan: () => '5,425,243万',
+    fmtChartPrice: (value: number) => value.toFixed(2), fmtVolumeWan: () => '5,425,243万',
     fmtCandleTimestamp: (value: number) => value === 1 ? '2026-08-05' : '2026-08-17',
     positionRangeStatsCard: () => {},
     escapeHtml: (value: string) => value,
@@ -107,4 +107,14 @@ test('range statistics card follows the selected range and stays inside the char
   assert.equal(card.style.left, '290px')
   assert.equal(card.style.top, '218px')
   assert.equal(card.style.transform, 'none')
+})
+
+test('futures price labels retain fractional ticks and ordinary charts keep their precision', () => {
+  const helpers = html.slice(html.indexOf('function candlePriceDigits('), html.indexOf('function volumeUnitDefinition('))
+  const priceLabel = runInNewContext(helpers + '\n(symbol, row) => fmtChartPrice(row.high, candlePriceDigits(symbol, [row]))', {
+    isFuturesContract: (symbol: string) => symbol.endsWith('.CFFEX'),
+  })
+  const candle = { open: 110.64, high: 110.665, low: 110.635, close: 110.66 }
+  assert.equal(priceLabel('T2703.CFFEX', candle), '110.665')
+  assert.equal(priceLabel('600519.XSHG', { ...candle, high: 110.6 }), '110.60')
 })

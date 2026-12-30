@@ -108,7 +108,7 @@ _security_intelligence_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 # substitute for live provider data.
 _CANDLE_CACHE_FRESH_SECONDS = 45.0
 _CANDLE_CACHE_TTL_SECONDS = 15 * 60.0
-CandleCacheKey = tuple[str, str, int, int, int, str, str, str]
+CandleCacheKey = tuple[str, str, int, int, int, str, str, str, bool]
 _candle_cache: dict[CandleCacheKey, tuple[float, dict[str, Any]]] = {}
 _LAST_FTSHARE_CAPABILITIES: dict[str, str] = {}
 _FTSHARE_TRANSPORT_STATE: dict[str, dict[str, Any]] = {}
@@ -1573,7 +1573,8 @@ def _contract_history_end(contract: str, end: date) -> date:
     return end
 
 
-def _fetch_futures_minutes(market: Any, symbol: str, step: int, sessions: int, end_date: str | None) -> list[dict[str, Any]]:
+def _fetch_futures_minutes(market: Any, symbol: str, step: int, sessions: int, end_date: str | None,
+                          *, calendar_window: bool = False) -> list[dict[str, Any]]:
     """Use provider OHLC and the first/last traded minute in each native bar."""
     zone = ZoneInfo("Asia/Shanghai")
     now = datetime.now(zone)
@@ -1610,7 +1611,11 @@ def _fetch_futures_minutes(market: Any, symbol: str, step: int, sessions: int, e
             rows.append({**bar, "ts_millis_open": stamps[first], "ts_millis": last + 60000,
                          "trading_date": trading_date})
         first = after
-    days = set(sorted({r["trading_date"] for r in rows})[-sessions:])
+    # On Friday night a candle can already belong to Monday's trading day.
+    # Dated session queries end on the exchange trading day. A wall-clock
+    # window may also include that evening, up to the last published session.
+    last_day = (published if calendar_window else end).isoformat()
+    days = set(sorted({r["trading_date"] for r in rows if r["trading_date"] <= last_day})[-sessions:])
     return [r for r in rows if r["trading_date"] in days]
 
 
@@ -2026,7 +2031,7 @@ def _ftshare_unavailable_result() -> dict[str, Any]:
 
 def _candle_cache_key(
     symbol: str, interval: str, interval_value: int, session_count: int, limit: int, adjust: str,
-    transport: str = "auto", history_end_date: str | None = None,
+    transport: str = "auto", history_end_date: str | None = None, calendar_window: bool = False,
 ) -> CandleCacheKey:
     return (
         str(symbol).strip().upper(),
@@ -2037,6 +2042,7 @@ def _candle_cache_key(
         str(adjust).strip().lower(),
         str(transport or "auto").strip().lower(),
         history_end_date or "",
+        calendar_window,
     )
 
 
@@ -3317,6 +3323,7 @@ def _fetch_candles_ftshare(
     limit: int = 220,
     adjust: str = "none",
     history_end_date: str | None = None,
+    calendar_window: bool = False,
 ) -> dict[str, Any]:
     """Fetch OHLCV via ftshare SDK (primary implementation).
 
@@ -3444,7 +3451,7 @@ def _fetch_candles_ftshare(
         history_cutoff = min(int(end_close.timestamp() * 1000), _latest_session_close_millis(exchange_timezone))
     cache_key = _candle_cache_key(
         sym, normalized_interval, step, sessions, lim, adjust,
-        _preferred_ftshare_transport(contract_name), history_end_date,
+        _preferred_ftshare_transport(contract_name), history_end_date, calendar_window,
     )
     fresh_cache = _recent_candle_cache(cache_key)
     if fresh_cache is not None:
@@ -3459,7 +3466,7 @@ def _fetch_candles_ftshare(
         try:
             used_realtime = False
             if future_minutes:
-                raw = _fetch_futures_minutes(market, sym, step, sessions, history_end_date)
+                raw = _fetch_futures_minutes(market, sym, step, sessions, history_end_date, calendar_window=calendar_window)
             elif is_lof and normalized_interval != "minute":
                 raw = _fetch_calendar_history(_ftshare_lof_candlesticks, market, symbol=sym,
                                               interval=normalized_interval, adjust_kind=adj, limit=lim)
@@ -3979,17 +3986,23 @@ def fetch_chart_window(symbol, interval, interval_value, adjust, window):
     rows = [r for r in rows if bounds[0] <= r.get("open_time", r["time"]) and r["time"] <= bounds[1]]
     if len(rows) < 2:
         return {"ok": False, "error": "custom_window_empty", "message": "所选范围内不足两根完整 K 线。"}
+    if result.get("instrument_type") == "futures" and interval == "minute":
+        visible_end = {"trading_date": rows[-1]["trading_date"], "as_of": rows[-1]["time"]}
+        result = {**result, **visible_end, "available_sessions": len({r["trading_date"] for r in rows}),
+                  "data_freshness": {**(result.get("data_freshness") or {}), **visible_end}}
     return {**result, "rows": rows, "count": len(rows)}
 
 
 def _fetch_minute_window_history(symbol, start, end, interval_value, adjust, limit):
     """Walk disjoint ten-session pages, retaining warm-up candles up to the caller's row limit."""
     cutoff = end
+    future_window = is_futures_symbol(_canonical_market_symbol(symbol))
     rows = []
     latest = None
     while len(rows) < limit:
         page = fetch_candles(symbol, interval="minute", interval_value=interval_value,
-                             session_count=10, limit=limit, adjust=adjust, history_end_date=cutoff.isoformat())
+                             session_count=10, limit=limit, adjust=adjust, history_end_date=cutoff.isoformat(),
+                             **({"_calendar_window": True} if future_window else {}))
         if not page.get("ok"):
             return page
         batch = page.get("rows") or []
@@ -4018,7 +4031,8 @@ def _fetch_minute_window_history(symbol, start, end, interval_value, adjust, lim
 
 def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1,
                   session_count: int | None = None, limit: int = 220, adjust: str = "none",
-                  history_end_date: str | None = None, history_start_date: str | None = None) -> dict[str, Any]:
+                  history_end_date: str | None = None, history_start_date: str | None = None,
+                  _calendar_window: bool = False) -> dict[str, Any]:
     if history_end_date is not None:
         try:
             valid_date = date.fromisoformat(history_end_date).isoformat() == history_end_date
@@ -4050,6 +4064,7 @@ def fetch_candles(symbol: str, *, interval: str = "day", interval_value: int = 1
     _refresh_persisted_ftshare_key()
     result = _fetch_candles_provider(canonical, interval=interval, interval_value=interval_value,
                                     session_count=session_count, limit=limit, adjust=adjust,
+                                    **({"calendar_window": True} if _calendar_window else {}),
                                     **({"history_end_date": history_end_date} if history_end_date is not None else {}))
     if result.get("ok"):
         actual = _canonical_market_symbol(result.get("symbol") or canonical)
@@ -4089,6 +4104,7 @@ def _fetch_candles_provider(
     limit: int = 220,
     adjust: str = "none",
     history_end_date: str | None = None,
+    calendar_window: bool = False,
 ) -> dict[str, Any]:
     """Public candle entry with bounded, explicitly scoped free fallbacks.
 
@@ -4137,6 +4153,7 @@ def _fetch_candles_provider(
         session_count=session_count,
         limit=limit,
         adjust=adjust,
+        **({"calendar_window": True} if calendar_window else {}),
         **({"history_end_date": history_end_date} if history_end_date is not None else {}),
     )
     # Safe, non-secret context for the UI: a missing credential needs different

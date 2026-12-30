@@ -78,3 +78,40 @@ def test_listed_fund_routes_and_sec_statement_fields():
     report = fetch._workspace_financials(fetch._sec_income_rows(SimpleNamespace(get=get), stock_code="AAPL.US"))
     assert report["unit"] == "USD" and report["rows"][0][0] == "20260926"
     assert report["rows"][0][2] != "--"
+
+
+def test_night_session_cutoff_depends_on_window_kind():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Asia/Shanghai")
+    def bar(hour, minute, trade_date):
+        stamp = datetime(2024, 4, 12, hour, minute, tzinfo=zone)
+        return {"datetime": int(stamp.timestamp()) * 1000, "trade_date": trade_date,
+                "bar_interval": "1min", "symbol": "au2406", "exchange": "SHFE"}
+
+    items = [bar(14, 59, 20240412), bar(21, 0, 20240415)]
+    market = SimpleNamespace(get=lambda *a, **k: {"data": {"total": 2, "items": items}})
+    args = (market, "AU2406.SHFE", 1, 1, "2024-04-12")
+    assert [r["trading_date"] for r in fetch._fetch_futures_minutes(*args)] == ["2024-04-12"]
+    assert [r["trading_date"] for r in fetch._fetch_futures_minutes(*args, calendar_window=True)] == ["2024-04-15"]
+
+
+def test_futures_window_metadata_uses_last_visible_bar(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    zone = ZoneInfo("Asia/Shanghai")
+    def bar(hour, minute, day):
+        start = int(datetime(2024, 4, 12, hour, minute, tzinfo=zone).timestamp())
+        return {"open_time": start, "time": start + 60, "trading_date": day}
+
+    rows = [bar(14, 58, "2024-04-12"), bar(14, 59, "2024-04-12"), bar(21, 0, "2024-04-15")]
+    monkeypatch.setattr(fetch, "fetch_candles", lambda *a, **k: {
+        "ok": True, "instrument_type": "futures", "rows": rows, "available_sessions": 2,
+        "as_of": rows[-1]["time"], "trading_date": "2024-04-15", "data_freshness": {"status": "stale"}})
+    r = fetch.fetch_chart_window("AU2406.SHFE", "minute", 1, "none", {
+        "start_date": "2024-04-12", "end_date": "2024-04-12", "start_time": "14:58", "end_time": "15:00"})
+    assert r["count"] == 2 and r["available_sessions"] == 1
+    assert r["trading_date"] == r["data_freshness"]["trading_date"] == "2024-04-12"
+    assert r["as_of"] == r["data_freshness"]["as_of"] == rows[1]["time"]
