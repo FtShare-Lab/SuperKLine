@@ -110,7 +110,7 @@ replace(
   'if (!isLauncher)\n            startMarketTickerRefresh();',
   'if (!isLauncher && !restored) startMarketTickerRefresh();',
 )
-replace('window.__DSH_KLINE_EMBED__ = {', 'window.__DSH_KLINE_EMBED__ = { command:ftaiCommand, restored,')
+replace('window.__DSH_KLINE_EMBED__ = hostApi;', 'window.__DSH_KLINE_EMBED__ = { ...hostApi, command:ftaiCommand, restored };')
 replace(
   'const embed = window.__DSH_KLINE_EMBED__;',
   readFileSync('panel.js', 'utf8') + '\nconst embed = window.__DSH_KLINE_EMBED__;',
