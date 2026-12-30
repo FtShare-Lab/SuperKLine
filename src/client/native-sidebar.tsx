@@ -9,6 +9,7 @@ import { InterfaceContext, readAutoOpen, readDisplayMode, resolveDisplayMode } f
 import { readHostOptions, subscribeHostOptions } from './host-options.ts'
 import { registerNativeTab, type NativeTabRegistration } from './native-sidebar-register'
 import type { NativeTabBodyProps, SidebarRightService, SidebarRightTabsService, SlotsService } from './native-sidebar-services'
+import { requestSymbolNavigation } from './symbol-navigation'
 
 /**
  * The chart as a tab of the host's own right column.
@@ -74,8 +75,10 @@ export function NativeSidebarBridgeView({ bridge, sessions }: { bridge: NativeSi
 export interface NativeSidebarBridge {
   /** Both stages registered: the host can draw the chart tab. */
   available(): boolean
-  /** Open (or reveal) the chart tab of the session on screen. */
-  open(): void
+  /** Open (or reveal) the chart tab of the session on screen; false when the host refuses. */
+  open(): boolean
+  /** Open (or reveal) the chart tab of the session on screen and select a symbol. */
+  openSymbol(symbol: string, name?: string): boolean
 }
 
 /**
@@ -92,7 +95,15 @@ export function registerNativeSidebar(ctx: ClientContext, onChange: () => void):
   let registration: NativeTabRegistration | undefined
   const bridge: NativeSidebarBridge = {
     available: () => registration?.available() ?? false,
-    open: () => registration?.open(),
+    open: () => registration?.open() ?? false,
+    openSymbol: (symbol, name) => {
+      const sessionId = currentConversationId(ctx.sessions.list.getSnapshot())
+      if (sessionId === undefined || registration === undefined || !registration.available()) return false
+      if (resolveDisplayMode(readDisplayMode(), true, readHostOptions()) === 'classic') return false
+      if (typeof symbol !== 'string' || symbol.trim() === '') return false
+      if (!registration.open()) return false
+      return requestSymbolNavigation(sessionId, symbol, name)
+    },
   }
   ctx.inject(['sidebarRightTabs', 'sidebarRight', 'slots'], scope => {
     scope.effect(() => {
